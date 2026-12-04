@@ -1,0 +1,281 @@
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { toProblem } from '../../../core/http/api.models';
+import {
+  UiButton,
+  UiCheckbox,
+  UiDatePicker,
+  UiDrawerShell,
+  UiFormField,
+  UiIcon,
+  UiInput,
+  UiSelect,
+  UiSwitch,
+} from '../../../shared/ui';
+import {
+  EXAM_ERRORS,
+  type ExamDetail,
+  type ExamInput,
+  type Lookups,
+} from '../data-access/exams.models';
+
+export interface ExamDrawerData {
+  lookups: Lookups;
+  exam: ExamDetail | null;
+  yearStart?: string;
+  yearEnd?: string;
+  save: (input: ExamInput) => Promise<unknown>;
+}
+
+/** Create or edit an exam: its kind, term, dates, grading scale and classes. */
+@Component({
+  selector: 'app-exam-drawer',
+  imports: [
+    FormsModule,
+    UiButton,
+    UiCheckbox,
+    UiDatePicker,
+    UiDrawerShell,
+    UiFormField,
+    UiIcon,
+    UiInput,
+    UiSelect,
+    UiSwitch,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <ui-drawer-shell
+      [title]="data.exam ? 'Edit ' + data.exam.name : 'New exam'"
+      [description]="
+        data.exam
+          ? 'Removing a class drops its papers; classes with marks can’t be removed.'
+          : 'Start with the classes sitting it; the date sheet comes next.'
+      "
+    >
+      @if (problems().length && tried()) {
+        <ul
+          role="alert"
+          class="mb-4 space-y-1 rounded-md bg-danger-soft px-3 py-2.5 text-sm text-danger"
+        >
+          @for (e of problems(); track e) {
+            <li class="flex gap-2">
+              <ui-icon name="circle-alert" [size]="16" class="mt-0.5 shrink-0" />{{ e }}
+            </li>
+          }
+        </ul>
+      }
+      <form class="flex flex-col gap-5" novalidate (submit)="$event.preventDefault(); submit()">
+        <ui-form-field
+          label="Name"
+          for="ex-name"
+          required
+          hint="e.g. First Term 2026, Monthly Test — May"
+        >
+          <input
+            uiInput
+            id="ex-name"
+            name="name"
+            maxlength="80"
+            [ngModel]="name()"
+            (ngModelChange)="name.set($event)"
+          />
+        </ui-form-field>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <ui-form-field label="Kind" for="ex-type" required>
+            <select
+              uiSelect
+              id="ex-type"
+              name="type"
+              [ngModel]="typeId()"
+              (ngModelChange)="typeId.set($event)"
+            >
+              <option value="">Choose…</option>
+              @for (t of data.lookups.assessment_types; track t.id) {
+                <option [value]="t.id">{{ t.name }}</option>
+              }
+            </select>
+          </ui-form-field>
+          <ui-form-field label="Term" for="ex-term">
+            <select
+              uiSelect
+              id="ex-term"
+              name="term"
+              [ngModel]="termId()"
+              (ngModelChange)="termId.set($event)"
+            >
+              <option value="">No term</option>
+              @for (t of data.lookups.terms; track t.id) {
+                <option [value]="t.id">{{ t.name }}</option>
+              }
+            </select>
+          </ui-form-field>
+          <ui-form-field label="Starts" for="ex-start">
+            <ui-date-picker
+              id="ex-start"
+              name="start"
+              [min]="data.yearStart"
+              [max]="data.yearEnd"
+              [ngModel]="start()"
+              (ngModelChange)="start.set($event)"
+            />
+          </ui-form-field>
+          <ui-form-field label="Ends" for="ex-end">
+            <ui-date-picker
+              id="ex-end"
+              name="end"
+              [min]="start() ?? data.yearStart"
+              [max]="data.yearEnd"
+              [ngModel]="end()"
+              (ngModelChange)="end.set($event)"
+            />
+          </ui-form-field>
+        </div>
+        <ui-form-field
+          label="Grading scale"
+          for="ex-scale"
+          hint="Marks turn into grades with this scale."
+        >
+          <select
+            uiSelect
+            id="ex-scale"
+            name="scale"
+            [ngModel]="scaleId()"
+            (ngModelChange)="scaleId.set($event)"
+          >
+            @for (s of data.lookups.grading_scales; track s.id) {
+              <option [value]="s.id">{{ s.name }}{{ s.is_default ? ' (default)' : '' }}</option>
+            }
+          </select>
+        </ui-form-field>
+        <fieldset>
+          <legend class="mb-2 flex w-full items-center justify-between text-sm font-medium text-fg">
+            Classes
+            <button
+              type="button"
+              class="text-xs font-medium text-primary-600 hover:underline"
+              (click)="toggleAll()"
+            >
+              {{ classIds().length === data.lookups.classes.length ? 'Clear' : 'Select all' }}
+            </button>
+          </legend>
+          @if (!data.lookups.classes.length) {
+            <p class="text-sm text-fg-muted">No classes have sections this year.</p>
+          }
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            @for (c of data.lookups.classes; track c.id) {
+              <label
+                class="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm text-fg hover:bg-surface-2"
+              >
+                <input
+                  type="checkbox"
+                  uiCheckbox
+                  [checked]="classIds().includes(c.id)"
+                  (change)="toggle(c.id)"
+                />
+                {{ c.name }}
+              </label>
+            }
+          </div>
+        </fieldset>
+        @if (!data.exam) {
+          <ui-switch
+            name="papers"
+            [ngModel]="withPapers()"
+            (ngModelChange)="withPapers.set($event)"
+            description="A paper for every subject of each class, with its usual marks. Dates come later."
+          >
+            Add papers for every subject
+          </ui-switch>
+        }
+        <ui-switch
+          name="block"
+          [ngModel]="block()"
+          (ngModelChange)="block.set($event)"
+          description="Fee defaulters can’t print admit cards."
+        >
+          Block admit cards for defaulters
+        </ui-switch>
+        <button type="submit" class="hidden" tabindex="-1" aria-hidden="true"></button>
+      </form>
+      <div drawer-footer>
+        <button uiButton variant="ghost" type="button" (click)="ref.close()">Cancel</button>
+        <button uiButton type="button" [loading]="saving()" (click)="submit()">
+          {{ data.exam ? 'Save changes' : 'Create exam' }}
+        </button>
+      </div>
+    </ui-drawer-shell>
+  `,
+})
+export class ExamDrawer {
+  protected readonly data = inject<ExamDrawerData>(DIALOG_DATA);
+  protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
+  private readonly e = this.data.exam;
+
+  protected readonly name = signal(this.e?.name ?? '');
+  protected readonly typeId = signal(
+    this.e?.assessment_type_id ?? this.data.lookups.assessment_types[0]?.id ?? '',
+  );
+  protected readonly termId = signal(this.e?.term_id ?? '');
+  protected readonly start = signal<string | null>(this.e?.start_date ?? null);
+  protected readonly end = signal<string | null>(this.e?.end_date ?? null);
+  protected readonly scaleId = signal(
+    this.e?.grading_scale_id ??
+      this.data.lookups.grading_scales.find((s) => s.is_default)?.id ??
+      this.data.lookups.grading_scales[0]?.id ??
+      '',
+  );
+  protected readonly classIds = signal<string[]>(this.e?.class_list.map((c) => c.id) ?? []);
+  protected readonly withPapers = signal(true);
+  protected readonly block = signal(this.e?.block_defaulters ?? false);
+  protected readonly saving = signal(false);
+  protected readonly tried = signal(false);
+  private readonly serverError = signal<string | null>(null);
+
+  protected readonly problems = computed(() => {
+    const out: string[] = [];
+    if (!this.name().trim()) out.push('Name the exam.');
+    if (!this.typeId()) out.push('Pick the kind of exam.');
+    if (!this.classIds().length) out.push('Pick at least one class.');
+    const s = this.start();
+    const e = this.end();
+    if (s && e && e < s) out.push('The exam must end on or after it starts.');
+    if (this.serverError()) out.push(this.serverError()!);
+    return out;
+  });
+
+  protected toggle(id: string): void {
+    this.classIds.update((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  }
+
+  protected toggleAll(): void {
+    const all = this.data.lookups.classes.map((c) => c.id);
+    this.classIds.set(this.classIds().length === all.length ? [] : all);
+  }
+
+  protected async submit(): Promise<void> {
+    this.tried.set(true);
+    this.serverError.set(null);
+    if (this.problems().length) return;
+    this.saving.set(true);
+    try {
+      await this.data.save({
+        name: this.name().trim(),
+        assessment_type_id: this.typeId(),
+        term_id: this.termId() || null,
+        start_date: this.start() || null,
+        end_date: this.end() || null,
+        grading_scale_id: this.scaleId() || null,
+        block_defaulters: this.block(),
+        class_ids: this.classIds(),
+        ...(this.e ? {} : { with_papers: this.withPapers() }),
+      });
+      this.ref.close(true);
+    } catch (e) {
+      const p = toProblem(e);
+      this.serverError.set(EXAM_ERRORS[p.code] ?? p.detail ?? 'Something went wrong.');
+    } finally {
+      this.saving.set(false);
+    }
+  }
+}

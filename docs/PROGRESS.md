@@ -4,7 +4,7 @@
 
 ## Next up
 
-**F2.2 Timetable is done.** Next: **F2.3 Exams (M10)** waits on backend 2.3 (next up there); once `/exams` lands, build its screens from `docs/UI_MODULES.md ## M10`. Not built yet: attendance leave requests and offline mark queue,
+**F2.3 Exams is done.** Next: **F2.4 Results & report cards (M10)** waits on backend 2.4 (next up there); once results endpoints land, build the result/report-card screens from `docs/UI_MODULES.md ## M10`. Not built yet: attendance leave requests and offline mark queue,
 standalone `/guardians` list page, bulk challan printing, bulk reminders from defaulters, a real-API E2E spec
 (gate on `E2E_API=1`).
 
@@ -46,9 +46,11 @@ standalone `/guardians` list page, bulk challan printing, bulk reminders from de
 | ---- | -------------------------------------------------------------------------------- | ------ | ----------- | ------ |
 | F2.1 | Attendance: today, mark register, monthly register + CSV, student summary, staff | M08    | 2.1         | ✅     |
 | F2.2 | Timetable: periods, week grids, substitutions; per-period attendance             | M09    | 2.2         | ✅     |
+| F2.3 | Exams: grading setup, date sheets, marks entry grid, moderation                  | M10    | 2.3         | ✅     |
 
 ## Session log (newest first)
 
+- 2026-12-04 — F2.3 Exams: `features/exams` — exams list by stage, exam page (status stepper, per-class date sheet with paper drawer: components, pass marks, room, invigilators; mark-sheet matrix with approve-all), mark sheets (mine/everyone, to-do filters), keyboard-first marks grid (A/E flags, components, grades, live total/%/grade, row errors, autosave, submit/approve/return), grading scales + assessment types setup. Demo backend. 150 tests, 12/12 E2E green.
 - 2026-12-04 — F2.2 Timetable: `features/timetable` (section week editor with subject brush, cell drawer, clash highlighting, save/discard draft, publish with effective date, version history; teacher and room weeks; substitutions day with ranked cover candidates; bell schedules CRUD); mark page gains per-period registers (`?period=` pills from the day's lessons). Demo backend. 140 tests, 11/11 E2E green.
 - 2026-12-04 — F2.1 Attendance: `features/attendance` (today registers + figures, keyboard mark grid P/A/L/H/V/E with sticky save and override for closed/old days, monthly register with CSV export, student year summary, staff day marking); dashboard attendance card on real data; demo backend. Initial budget warning raised to 420 kB. Checked against the real API. 131 tests, 9/9 E2E green.
 - 2026-12-04 — F1.15 Mobile switcher: below `sm` the topbar shows a "branch · year" button opening a menu of branches and years (`TenantContext` stays the source). `uiMenuItem` gains `[checked]` (menuitemradio + check mark; on `/dev/ui-kit`). Defaulters table tracks by `student_id` (fixed NG0955). New `e2e/mobile.e2e.ts` at 390px; 119 tests, 7/7 E2E green.

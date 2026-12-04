@@ -63,6 +63,11 @@ export const DEMO_ME: Me = {
     'timetable.timetable.view',
     'timetable.timetable.manage',
     'timetable.substitution.manage',
+    'exams.exam.view',
+    'exams.exam.manage',
+    'exams.setup.manage',
+    'exams.marks.enter',
+    'exams.marks.approve',
   ],
   branches: [
     { id: 'b-main', name: 'Main Campus', code: 'MAIN', is_main: true },

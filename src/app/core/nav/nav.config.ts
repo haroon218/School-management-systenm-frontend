@@ -85,7 +85,7 @@ export const ADMIN_NAV: NavSection[] = [
         label: 'Exams & Results',
         icon: 'clipboard',
         link: '/exams',
-        permissions: ['exams.exam.view'],
+        permissions: ['exams.exam.view', 'exams.exam.manage', 'exams.marks.enter'],
         module: 'M10',
       },
       {
