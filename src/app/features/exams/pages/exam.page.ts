@@ -32,7 +32,7 @@ import {
   UiTabs,
 } from '../../../shared/ui';
 import { ExamDrawer, type ExamDrawerData } from '../components/exam.drawer';
-import { APPROVE, ExamsNav, MANAGE } from '../components/exams-nav';
+import { APPROVE, ExamsNav, MANAGE, RESULTS } from '../components/exams-nav';
 import { PaperDrawer, type PaperDrawerData } from '../components/paper.drawer';
 import { ExamsApi } from '../data-access/exams.api';
 import {
@@ -146,6 +146,17 @@ const toInput = (p: Paper): PaperInput => ({
               >
             }
           </p>
+          @if (hasResults(e.status)) {
+            <a
+              *hasPermission="results"
+              uiButton
+              variant="outline"
+              size="sm"
+              icon="trophy"
+              [routerLink]="['/exams', e.id, 'results']"
+              >Results</a
+            >
+          }
           <span class="flex flex-wrap gap-2" *hasPermission="manage">
             @for (t of e.transitions; track t) {
               <button
@@ -413,6 +424,12 @@ export class ExamPage {
   private readonly drawer = inject(DrawerService);
   private readonly dialogs = inject(DialogService);
   private readonly toast = inject(ToastService);
+  protected readonly results = RESULTS;
+
+  protected hasResults(s: ExamStatus): boolean {
+    return s === 'marks_entry' || s === 'computed' || s === 'published' || s === 'locked';
+  }
+
   private readonly router = inject(Router);
   protected readonly manage = MANAGE;
   protected readonly approve = APPROVE;

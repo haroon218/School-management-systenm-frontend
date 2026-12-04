@@ -29,7 +29,10 @@ test('resolve a clash in a draft timetable and publish it', async ({ page }) => 
 test('arrange cover for an absent teacher', async ({ page }) => {
   await loginDemo(page);
   await openSection(page, 'Timetable');
-  await page.getByRole('navigation', { name: 'Timetable' }).getByRole('link', { name: 'Substitutions' }).click();
+  await page
+    .getByRole('navigation', { name: 'Timetable' })
+    .getByRole('link', { name: 'Substitutions' })
+    .click();
   await expect(page.getByRole('heading', { name: 'Substitutions' })).toBeVisible();
   const find = page.getByRole('button', { name: 'Find cover' });
   // Weekends have no lessons; pick a weekday when today isn't one.
@@ -45,11 +48,17 @@ test('arrange cover for an absent teacher', async ({ page }) => {
   await drawer.getByRole('button', { name: 'Assign cover' }).click();
   await expect(page.getByText('Cover arranged')).toBeVisible();
 
-  await page.getByRole('navigation', { name: 'Timetable' }).getByRole('link', { name: 'Bell schedules' }).click();
+  await page
+    .getByRole('navigation', { name: 'Timetable' })
+    .getByRole('link', { name: 'Bell schedules' })
+    .click();
   await expect(page.getByRole('heading', { name: 'Regular' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Friday' })).toBeVisible();
 
-  await page.getByRole('navigation', { name: 'Timetable' }).getByRole('link', { name: 'Teachers' }).click();
+  await page
+    .getByRole('navigation', { name: 'Timetable' })
+    .getByRole('link', { name: 'Teachers' })
+    .click();
   await page.getByLabel('Teacher').click();
   await page.getByRole('option', { name: /Bilal Ahmed/ }).click();
   await expect(page.getByText(/lessons a week/)).toBeVisible();

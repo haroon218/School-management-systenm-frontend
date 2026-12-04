@@ -28,6 +28,27 @@ import {
   type StudentMark,
   type TypeInput,
 } from './exams.models';
+import {
+  type AggComponent,
+  type Aggregation,
+  type AggregationInput,
+  aggregationErrors,
+  type AggregationList,
+  type CalcStudent,
+  type CalcSubject,
+  type CoRecord,
+  type CoSheet,
+  computeResults,
+  type PromotionSuggestion,
+  type RemarksInput,
+  type ReportCard,
+  type ResultAction,
+  type ResultSheet,
+  resultStats,
+  type StudentResult,
+  type Suggestion,
+  weighted,
+} from './results.models';
 
 const fail = (status: number, code: string, detail: string) =>
   new HttpErrorResponse({ status, error: { type: '', title: detail, status, code, detail } });
@@ -218,6 +239,14 @@ export class ExamsDemoBackend {
   private students: DemoStudent[] = [];
   private marks = new Map<string, MarkEntry & { version: number }>();
   private sheetState = new Map<string, DemoSheet>();
+  /** source (exam or aggregation) id → results */
+  private results = new Map<string, StudentResult[]>();
+  private resultState = new Map<
+    string,
+    { computed_at: string | null; published_at: string | null }
+  >();
+  private aggs: Aggregation[] = [];
+  private coGrades = new Map<string, Record<string, string>>(); // `${enrollment}|${term}`
   private readonly now = new Date().toISOString();
 
   constructor() {
@@ -416,19 +445,29 @@ export class ExamsDemoBackend {
       this.exams.push(ex);
       return ex;
     };
+    const july = mk('Class Test — July', 'marks_entry', 'at-4', '2026-07-13', '2026-07-21', true);
+    const unit = mk('Unit Test — August', 'marks_entry', 'at-4', '2026-08-10', '2026-08-18', true);
     const first = mk('First Term 2026', 'marks_entry', 'at-1', '2026-09-14', '2026-09-23', true);
     mk('Monthly Test — November', 'scheduled', 'at-3', '2026-11-16', '2026-11-25', true);
     mk('Final Term 2027', 'draft', 'at-2', '2027-02-15', '2027-02-26', false);
-    this.types[0].in_use = this.types[1].in_use = this.types[2].in_use = true;
+    this.types[0].in_use =
+      this.types[1].in_use =
+      this.types[2].in_use =
+      this.types[3].in_use =
+        true;
 
+    // Unit test: every sheet approved, results computed and published.
     // First term: most sheets approved, some submitted, a few in progress — Maths in Class 5 untouched.
-    for (const p of first.papers) {
+    const done = new Set([...july.papers, ...unit.papers]);
+    for (const p of [...july.papers, ...unit.papers, ...first.papers]) {
+      const isUnit = done.has(p);
       for (const sec of sectionsOf(p.class_id)) {
         const key = `${p.id}|${sec.id}`;
         const roll = this.roster(p, sec.id);
         const roll01 = r();
-        const fillAll = !(p.subject_id === 'sub-mat' && p.class_id === 'cls-5');
-        const partial = p.subject_id === 'sub-mat' && p.class_id === 'cls-4' && sec.name === 'B';
+        const fillAll = isUnit || !(p.subject_id === 'sub-mat' && p.class_id === 'cls-5');
+        const partial =
+          !isUnit && p.subject_id === 'sub-mat' && p.class_id === 'cls-4' && sec.name === 'B';
         if (!fillAll) continue;
         roll.forEach((st, i) => {
           if (partial && i > roll.length / 2) return;
@@ -442,7 +481,7 @@ export class ExamsDemoBackend {
           else if (p.assessment_mode === 'grade')
             e.grade = ['A+', 'A', 'B', 'B', 'C'][Math.floor(r() * 5)];
           else {
-            const pct = Math.min(1, Math.max(0.18, 0.55 + (r() - 0.35) * 0.9));
+            const pct = Math.min(1, Math.max(0.2, 0.62 + (r() - 0.4) * 0.8));
             if (p.components.length) {
               e.component_marks = Object.fromEntries(
                 p.components.map((c) => [
@@ -455,13 +494,15 @@ export class ExamsDemoBackend {
           this.marks.set(`${p.id}|${st.enrollment_id}`, e);
         });
         p.has_marks = true;
-        const status: SheetStatus = partial
-          ? 'draft'
-          : roll01 < 0.6
-            ? 'approved'
-            : roll01 < 0.85
-              ? 'submitted'
-              : 'draft';
+        const status: SheetStatus = isUnit
+          ? 'approved'
+          : partial
+            ? 'draft'
+            : roll01 < 0.6
+              ? 'approved'
+              : roll01 < 0.85
+                ? 'submitted'
+                : 'draft';
         this.sheetState.set(key, {
           status,
           submitted_at: status !== 'draft' ? '2026-09-28T10:15:00Z' : null,
@@ -472,6 +513,45 @@ export class ExamsDemoBackend {
         });
       }
     }
+    // Current exams first; the finished summer tests after them.
+    this.exams = [...this.exams.filter((e) => e !== july && e !== unit), unit, july];
+    for (const e of [july, unit]) {
+      this.computeExam(e.id);
+      this.examAction(e.id, 'publish');
+    }
+    this.examAction(july.id, 'lock');
+    const notes = [
+      'A bright start to the year.',
+      'Works hard; keep it up.',
+      'Needs to revise tables daily.',
+    ];
+    this.results
+      .get(unit.id)!
+      .slice(0, 3)
+      .forEach((x, i) => (x.teacher_remarks = notes[i]));
+    const agg = (id: string, name: string, components: AggComponent[]): Aggregation => ({
+      id,
+      name,
+      class_ids: CLASSES.map((c) => c[0]),
+      components,
+      grading_scale_id: 'gs-std',
+      grading_scale_name: 'Standard',
+      status: 'draft',
+      computed_at: null,
+      published_at: null,
+      updated_at: this.now,
+    });
+    this.aggs.push(
+      agg('agg-1', 'Summer Tests Combined', [
+        { exam_id: july.id, weight: 40 },
+        { exam_id: unit.id, weight: 60 },
+      ]),
+      agg('agg-2', 'Term 1 Combined', [
+        { exam_id: unit.id, weight: 25 },
+        { exam_id: first.id, weight: 75 },
+      ]),
+    );
+    this.computeAggregation('agg-1');
   }
 
   private teacherOf(subjectId: string): string {
@@ -1093,5 +1173,573 @@ export class ExamsDemoBackend {
       returned_reason: reason.trim(),
     });
     return this.sheet(paperId, sectionId);
+  }
+
+  // ── Results (2.4, D036/D037) ──
+
+  private static actionsFor(status: string, aggregation: boolean): ResultAction[] {
+    switch (status) {
+      case 'marks_entry':
+        return aggregation ? [] : ['compute'];
+      case 'draft':
+        return aggregation ? ['compute'] : [];
+      case 'computed':
+        return aggregation ? ['compute', 'publish'] : ['compute', 'publish', 'reopen'];
+      case 'published':
+        return ['unpublish', 'lock'];
+      default:
+        return [];
+    }
+  }
+
+  private className(id: string): string {
+    return CLASSES.find((c) => c[0] === id)?.[1] ?? '';
+  }
+
+  private sectionName(id: string | null): string {
+    for (const [cid] of CLASSES) {
+      const s = sectionsOf(cid).find((x) => x.id === id);
+      if (s) return s.name;
+    }
+    return '';
+  }
+
+  private studentsOf(classId: string): DemoStudent[] {
+    const secs = sectionsOf(classId).map((s) => s.id);
+    return this.students.filter((s) => secs.includes(s.section_id));
+  }
+
+  private attendanceOf(enrollment: string): number {
+    const n = Number(enrollment.slice(4));
+    return 82 + ((n * 37) % 18) + ((n * 13) % 10) / 10;
+  }
+
+  /** Turns computed rows into stored results, keeping ids and remarks of earlier runs. */
+  private store(source: string, calc: ReturnType<typeof computeResults>): void {
+    const prev = new Map((this.results.get(source) ?? []).map((r) => [r.enrollment_id, r]));
+    this.results.set(
+      source,
+      calc.map((c): StudentResult => {
+        const st = this.students.find((x) => x.enrollment_id === c.enrollment_id)!;
+        const old = prev.get(c.enrollment_id);
+        return {
+          ...c,
+          id: old?.id ?? this.id('res'),
+          student_id: st.student_id,
+          full_name: st.full_name,
+          admission_no: st.admission_no,
+          roll_no: st.roll_no,
+          class_name: this.className(c.class_id),
+          section_name: this.sectionName(c.section_id),
+          subjects: c.subjects.map((sj) => ({
+            ...sj,
+            subject_code: SUBJECTS.find((x) => x[0] === sj.subject_id)?.[2] ?? '',
+          })),
+          attendance_percent: this.attendanceOf(c.enrollment_id),
+          teacher_remarks: old?.teacher_remarks ?? '',
+          principal_remarks: old?.principal_remarks ?? '',
+          published_at: null,
+        };
+      }),
+    );
+    this.resultState.set(source, { computed_at: new Date().toISOString(), published_at: null });
+  }
+
+  private sheetOf(
+    source: 'exam' | 'aggregation',
+    id: string,
+    name: string,
+    status: string,
+    classIds: string[],
+    classId?: string,
+    sectionId?: string,
+  ): ResultSheet {
+    const st = this.resultState.get(id);
+    const all = this.results.get(id) ?? [];
+    const results = all
+      .filter(
+        (r) => (!classId || r.class_id === classId) && (!sectionId || r.section_id === sectionId),
+      )
+      .sort(
+        (a, b) =>
+          a.class_name.localeCompare(b.class_name) ||
+          a.section_name.localeCompare(b.section_name) ||
+          Number(a.roll_no) - Number(b.roll_no),
+      );
+    const done = ['computed', 'published', 'locked'].includes(status);
+    return {
+      source,
+      id,
+      name,
+      status,
+      computed_at: st?.computed_at ?? null,
+      published_at: st?.published_at ?? null,
+      stale: !!st?.computed_at && !done,
+      actions: ExamsDemoBackend.actionsFor(status, source === 'aggregation'),
+      classes: classIds.map((c) => ({ id: c, name: this.className(c) })),
+      sections: classIds.flatMap((c) => sectionsOf(c).map((s) => ({ ...s, class_id: c }))),
+      ...resultStats(results),
+      results,
+    };
+  }
+
+  private bands(scaleId: string) {
+    const s = this.scales.find((x) => x.id === scaleId) ?? this.scales[0];
+    return { bands: s.bands, gpa: s.type === 'gpa' };
+  }
+
+  examResults(id: string, classId?: string, sectionId?: string): ResultSheet {
+    const e = this.exam(id);
+    return this.sheetOf('exam', e.id, e.name, e.status, e.class_ids, classId, sectionId);
+  }
+
+  computeExam(id: string): ResultSheet {
+    const e = this.exam(id);
+    if (e.status === 'locked') throw fail(409, 'results_locked', 'These results are locked.');
+    if (e.status !== 'marks_entry' && e.status !== 'computed')
+      throw fail(409, 'not_computable', 'Results can be computed once the exam is in marks entry.');
+    let pending = 0;
+    for (const p of e.papers)
+      for (const sec of sectionsOf(p.class_id))
+        if (
+          this.roster(p, sec.id).length &&
+          this.sheetState.get(`${p.id}|${sec.id}`)?.status !== 'approved'
+        )
+          pending++;
+    if (pending)
+      throw fail(
+        409,
+        'sheets_pending',
+        `${pending} mark sheet${pending === 1 ? ' isn’t' : 's aren’t'} approved yet.`,
+      );
+    const students: CalcStudent[] = e.class_ids.flatMap((cid) =>
+      this.studentsOf(cid).map((st) => ({
+        enrollment_id: st.enrollment_id,
+        class_id: cid,
+        section_id: st.section_id,
+        subjects: e.papers
+          .filter((p) => p.class_id === cid)
+          .map((p): CalcSubject => {
+            const m = this.marks.get(`${p.id}|${st.enrollment_id}`);
+            const total = m ? entryTotal({ paper: p } as Pick<MarkSheet, 'paper'>, m) : null;
+            return {
+              subject_id: p.subject_id,
+              subject_name: p.subject_name,
+              mode: p.assessment_mode,
+              status: !m
+                ? 'missing'
+                : m.is_exempt
+                  ? 'exempt'
+                  : m.is_absent
+                    ? 'absent'
+                    : p.assessment_mode === 'grade'
+                      ? m.grade
+                        ? 'sat'
+                        : 'missing'
+                      : total == null
+                        ? 'missing'
+                        : 'sat',
+              obtained: total ?? 0,
+              max: p.max_marks,
+              pass: p.pass_marks,
+              grade: m?.grade ?? '',
+            };
+          }),
+      })),
+    );
+    const { bands, gpa } = this.bands(e.grading_scale_id);
+    this.store(e.id, computeResults(students, bands, gpa, 0));
+    e.status = 'computed';
+    e.updated_at = new Date().toISOString();
+    return this.examResults(id);
+  }
+
+  private nextState(status: string, action: ResultAction, aggregation: boolean): string {
+    if (
+      action === 'compute' ||
+      !ExamsDemoBackend.actionsFor(status, aggregation).includes(action)
+    ) {
+      if (status === 'locked') throw fail(409, 'results_locked', 'These results are locked.');
+      throw fail(
+        409,
+        'invalid_transition',
+        `Results that are ${status.replace('_', ' ')} can’t be changed that way.`,
+      );
+    }
+    return { publish: 'published', unpublish: 'computed', lock: 'locked', reopen: 'marks_entry' }[
+      action
+    ];
+  }
+
+  private applyPublish(source: string, to: string): void {
+    const st = this.resultState.get(source)!;
+    if (to === 'published') st.published_at = new Date().toISOString();
+    if (to === 'computed' || to === 'marks_entry') st.published_at = null;
+    for (const r of this.results.get(source) ?? []) r.published_at = st.published_at;
+  }
+
+  examAction(id: string, action: ResultAction): ResultSheet {
+    const e = this.exam(id);
+    const to = this.nextState(e.status, action, false);
+    e.status = to as ExamStatus;
+    e.updated_at = new Date().toISOString();
+    this.applyPublish(e.id, to);
+    return this.examResults(id);
+  }
+
+  private findResult(id: string): { source: string; status: string; r: StudentResult } {
+    for (const [source, list] of this.results) {
+      const r = list.find((x) => x.id === id);
+      if (r) {
+        const status =
+          this.exams.find((e) => e.id === source)?.status ??
+          this.aggs.find((a) => a.id === source)!.status;
+        return { source, status, r };
+      }
+    }
+    throw fail(404, 'not_found', 'Result not found.');
+  }
+
+  result(id: string): StudentResult {
+    return this.findResult(id).r;
+  }
+
+  setRemarks(id: string, input: RemarksInput): StudentResult {
+    const { status, r } = this.findResult(id);
+    if (status === 'locked') throw fail(409, 'results_locked', 'These results are locked.');
+    for (const k of ['teacher_remarks', 'principal_remarks'] as const) {
+      const v = input[k];
+      if (v == null) continue;
+      if (v.length > 1000) throw fail(422, 'validation', 'Remarks can be at most 1000 characters.');
+      r[k] = v.trim();
+    }
+    return r;
+  }
+
+  // ── Aggregations ──
+
+  aggregations(branchId: string, yearId: string): AggregationList {
+    this.scope(branchId, yearId);
+    return {
+      items: this.aggs,
+      exams: this.exams.map((e) => ({
+        id: e.id,
+        name: e.name,
+        status: e.status,
+        default_weight:
+          this.types.find((t) => t.id === e.assessment_type_id)?.default_weight ?? null,
+        class_ids: e.class_ids,
+      })),
+    };
+  }
+
+  private aggregation(id: string): Aggregation {
+    const a = this.aggs.find((x) => x.id === id);
+    if (!a) throw fail(404, 'not_found', 'Combined result not found.');
+    return a;
+  }
+
+  saveAggregation(id: string | null, input: AggregationInput): Aggregation {
+    const errs = aggregationErrors(input, this.aggregations(BRANCH, YEAR).exams);
+    if (errs.length) throw fail(422, 'validation', errs[0]);
+    const name = input.name.trim();
+    if (this.aggs.some((a) => a.id !== id && a.name.toLowerCase() === name.toLowerCase()))
+      throw fail(409, 'name_taken', 'That name is already in use.');
+    const scale =
+      this.scales.find((s) => s.id === input.grading_scale_id) ??
+      this.scales.find((s) => s.is_default)!;
+    const fields = {
+      name,
+      class_ids: [...input.class_ids],
+      components: input.components.map((c) => ({ ...c })),
+      grading_scale_id: scale.id,
+      grading_scale_name: scale.name,
+      updated_at: new Date().toISOString(),
+    };
+    if (!id) {
+      const a: Aggregation = {
+        id: this.id('agg'),
+        ...fields,
+        status: 'draft',
+        computed_at: null,
+        published_at: null,
+      };
+      this.aggs.unshift(a);
+      return a;
+    }
+    const a = this.aggregation(id);
+    if (a.status === 'published' || a.status === 'locked')
+      throw fail(409, 'aggregation_published', 'Unpublish the result before changing it.');
+    Object.assign(a, fields, { status: 'draft' });
+    return a;
+  }
+
+  deleteAggregation(id: string): void {
+    const a = this.aggregation(id);
+    if (a.status === 'published' || a.status === 'locked')
+      throw fail(409, 'aggregation_published', 'Unpublish the result before changing it.');
+    this.aggs = this.aggs.filter((x) => x.id !== id);
+    this.results.delete(id);
+    this.resultState.delete(id);
+  }
+
+  aggregationResults(id: string, classId?: string, sectionId?: string): ResultSheet {
+    const a = this.aggregation(id);
+    return this.sheetOf('aggregation', a.id, a.name, a.status, a.class_ids, classId, sectionId);
+  }
+
+  computeAggregation(id: string): ResultSheet {
+    const a = this.aggregation(id);
+    if (!ExamsDemoBackend.actionsFor(a.status, true).includes('compute')) {
+      if (a.status === 'locked') throw fail(409, 'results_locked', 'These results are locked.');
+      throw fail(409, 'aggregation_published', 'Unpublish the result before changing it.');
+    }
+    const comps = a.components.map((c) => {
+      const e = this.exams.find((x) => x.id === c.exam_id);
+      if (!e)
+        throw fail(
+          409,
+          'component_missing',
+          'An exam in this result was deleted; edit the result.',
+        );
+      if (!['computed', 'published', 'locked'].includes(e.status))
+        throw fail(409, 'component_not_computed', `Compute the results of ${e.name} first.`);
+      return {
+        ...c,
+        e,
+        byEnr: new Map((this.results.get(e.id) ?? []).map((r) => [r.enrollment_id, r])),
+      };
+    });
+    const students: CalcStudent[] = [];
+    for (const cid of a.class_ids) {
+      const sat = comps.filter((c) => c.e.class_ids.includes(cid));
+      for (const st of this.studentsOf(cid)) {
+        const rs = sat.map((c) => c.byEnr.get(st.enrollment_id));
+        const withheld = rs.some((r) => !r || r.result === 'withheld');
+        const subjects: CalcSubject[] = SUBJECTS.flatMap(([sid, sname, , mode]): CalcSubject[] => {
+          const parts = sat
+            .map((c, i) => ({ w: c.weight, sj: rs[i]?.subjects.find((x) => x.subject_id === sid) }))
+            .filter((x) => x.sj);
+          if (!parts.length) return [];
+          if (mode === 'grade') {
+            const last = parts[parts.length - 1].sj!;
+            return [
+              {
+                subject_id: sid,
+                subject_name: sname,
+                mode,
+                status: last.status,
+                obtained: 0,
+                max: 0,
+                pass: 0,
+                grade: last.grade,
+              },
+            ];
+          }
+          const counted = parts.filter((x) => x.sj!.status === 'sat' || x.sj!.status === 'absent');
+          if (!counted.length)
+            return [
+              {
+                subject_id: sid,
+                subject_name: sname,
+                mode,
+                status: parts.some((x) => x.sj!.status === 'missing') ? 'missing' : 'exempt',
+                obtained: 0,
+                max: 100,
+                pass: 0,
+                grade: '',
+              },
+            ];
+          const ws = counted.map((x) => x.w);
+          const pct = weighted(
+            counted.map((x) => x.sj!.percentage ?? 0),
+            ws,
+          );
+          const pass = weighted(
+            counted.map((x) => (100 * (x.sj!.pass_marks ?? 0)) / (x.sj!.max || 1)),
+            ws,
+          );
+          const absentAll = counted.every((x) => x.sj!.status === 'absent');
+          return [
+            {
+              subject_id: sid,
+              subject_name: sname,
+              mode,
+              status: absentAll ? 'absent' : 'sat',
+              obtained: pct,
+              max: 100,
+              pass,
+              grade: '',
+            },
+          ];
+        });
+        students.push({
+          enrollment_id: st.enrollment_id,
+          class_id: cid,
+          section_id: st.section_id,
+          subjects,
+          withheld,
+          overall: withheld
+            ? 0
+            : weighted(
+                rs.map((r) => r!.percentage),
+                sat.map((c) => c.weight),
+              ),
+        });
+      }
+    }
+    const { bands, gpa } = this.bands(a.grading_scale_id);
+    this.store(a.id, computeResults(students, bands, gpa, 0));
+    a.status = 'computed';
+    a.computed_at = this.resultState.get(a.id)!.computed_at;
+    a.published_at = null;
+    return this.aggregationResults(id);
+  }
+
+  aggregationAction(id: string, action: ResultAction): ResultSheet {
+    const a = this.aggregation(id);
+    a.status = this.nextState(a.status, action, true) as Aggregation['status'];
+    this.applyPublish(a.id, a.status);
+    a.published_at = this.resultState.get(a.id)!.published_at;
+    return this.aggregationResults(id);
+  }
+
+  // ── Co-scholastic grades & report cards ──
+
+  private static readonly CO_AREAS = [
+    'Discipline',
+    'Punctuality',
+    'Neatness',
+    'Sports',
+    'Communication',
+  ];
+  private static readonly CO_GRADES = ['A', 'B', 'C', 'D'];
+
+  coScholastic(sectionId: string, termId: string | null): CoSheet {
+    const cid = CLASSES.find(([c]) => sectionsOf(c).some((s) => s.id === sectionId))?.[0];
+    if (!cid) throw fail(404, 'not_found', 'Section not found.');
+    return {
+      section_id: sectionId,
+      section_name: this.sectionName(sectionId),
+      class_name: this.className(cid),
+      term_id: termId,
+      areas: ExamsDemoBackend.CO_AREAS,
+      grades: ExamsDemoBackend.CO_GRADES,
+      editable: true,
+      students: this.students
+        .filter((s) => s.section_id === sectionId)
+        .map((s) => ({
+          enrollment_id: s.enrollment_id,
+          full_name: s.full_name,
+          admission_no: s.admission_no,
+          roll_no: s.roll_no,
+          grades: { ...(this.coGrades.get(`${s.enrollment_id}|${termId ?? ''}`) ?? {}) },
+        })),
+    };
+  }
+
+  saveCoScholastic(sectionId: string, termId: string | null, records: CoRecord[]): CoSheet {
+    const sheet = this.coScholastic(sectionId, termId);
+    for (const rec of records) {
+      if (!sheet.students.some((s) => s.enrollment_id === rec.enrollment_id))
+        throw fail(422, 'validation', 'A student isn’t in this section.');
+      const key = `${rec.enrollment_id}|${termId ?? ''}`;
+      const cur = { ...(this.coGrades.get(key) ?? {}) };
+      for (const [area, g] of Object.entries(rec.grades)) {
+        if (!sheet.areas.includes(area)) throw fail(422, 'validation', `Unknown area “${area}”.`);
+        if (!g) delete cur[area];
+        else if (!sheet.grades.includes(g)) throw fail(422, 'validation', `Unknown grade “${g}”.`);
+        else cur[area] = g;
+      }
+      this.coGrades.set(key, cur);
+    }
+    return this.coScholastic(sectionId, termId);
+  }
+
+  reportCard(resultId: string): ReportCard {
+    const { source, r } = this.findResult(resultId);
+    const exam = this.exams.find((e) => e.id === source);
+    const agg = this.aggs.find((a) => a.id === source);
+    const columns = (agg?.components ?? []).map((c) => ({
+      exam_id: c.exam_id,
+      name: this.exams.find((e) => e.id === c.exam_id)?.name ?? '',
+      weight: c.weight,
+    }));
+    const component_scores: Record<string, (number | null)[]> = {};
+    for (const sj of r.subjects) {
+      component_scores[sj.subject_id] = columns.map((col) => {
+        const cr = this.results.get(col.exam_id)?.find((x) => x.enrollment_id === r.enrollment_id);
+        return cr?.subjects.find((x) => x.subject_id === sj.subject_id)?.percentage ?? null;
+      });
+    }
+    const co = this.coGrades.get(`${r.enrollment_id}|`) ?? {};
+    return {
+      school: {
+        name: 'Greenfield Grammar School',
+        motto: 'Learn · Lead · Serve',
+        affiliation: 'Affiliated with the Federal Board',
+        branch: 'Main campus',
+        address: '12 Canal Road, Lahore',
+        phone: '042-1234567',
+        email: 'office@greenfield.example',
+        principal_name: 'Shazia Hameed',
+      },
+      title: exam?.name ?? agg!.name,
+      academic_year_name: YEAR_NAME,
+      term_name: '',
+      published: !!r.published_at,
+      dob: null,
+      guardian_name: '',
+      class_teacher_name: STAFF[Number(r.enrollment_id.slice(4)) % STAFF.length][1],
+      result: r,
+      columns,
+      component_scores,
+      co_scholastic: ExamsDemoBackend.CO_AREAS.filter((a) => co[a]).map((a) => ({
+        area: a,
+        grade: co[a],
+      })),
+    };
+  }
+
+  promotion(aggId: string): PromotionSuggestion[] {
+    const a = this.aggregation(aggId);
+    if (a.status === 'draft' || !a.computed_at)
+      throw fail(409, 'not_computed', 'Compute this result first.');
+    return (this.results.get(a.id) ?? []).map((r) => {
+      const idx = CLASSES.findIndex((c) => c[0] === r.class_id);
+      const next = CLASSES[idx + 1];
+      let suggestion: Suggestion;
+      let reason: string;
+      if (r.result === 'pass') {
+        suggestion = next ? 'promote' : 'graduate';
+        reason = next ? `Passed with ${r.percentage}%.` : 'Passed the final class.';
+      } else if (r.result === 'fail') {
+        suggestion = 'detain';
+        reason = `Below pass in ${r.failed_subjects} subject${r.failed_subjects === 1 ? '' : 's'}.`;
+      } else {
+        suggestion = 'review';
+        reason =
+          r.result === 'withheld'
+            ? 'Result withheld — marks are missing.'
+            : 'Compartment — re-exam due.';
+      }
+      return {
+        enrollment_id: r.enrollment_id,
+        student_id: r.student_id,
+        full_name: r.full_name,
+        admission_no: r.admission_no,
+        roll_no: r.roll_no,
+        class_id: r.class_id,
+        class_name: r.class_name,
+        section_name: r.section_name,
+        result: r.result,
+        percentage: r.percentage,
+        class_rank: r.class_rank,
+        suggestion,
+        reason,
+        next_class_id: suggestion === 'promote' ? next[0] : null,
+        next_class_name: suggestion === 'promote' ? next[1] : '',
+      };
+    });
   }
 }

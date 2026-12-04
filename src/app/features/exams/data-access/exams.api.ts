@@ -1,6 +1,7 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, defer, delay, map, of } from 'rxjs';
+import { Observable, defer, delay, map, of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/auth/auth.service';
 import { cleanParams, type ItemResponse, type ListParams } from '../../../core/http/api.models';
@@ -21,6 +22,19 @@ import type {
   SheetProgress,
   TypeInput,
 } from './exams.models';
+import type {
+  Aggregation,
+  AggregationInput,
+  AggregationList,
+  CoRecord,
+  CoSheet,
+  PromotionSuggestion,
+  RemarksInput,
+  ReportCard,
+  ResultAction,
+  ResultSheet,
+  StudentResult,
+} from './results.models';
 
 const silent = () => new HttpContext().set(SILENT_ERRORS, true);
 
@@ -205,5 +219,148 @@ export class ExamsApi {
         reason,
       })
     );
+  }
+
+  // ── Results (2.4) ──
+
+  examResults(id: string, classId?: string, sectionId?: string): Observable<ResultSheet> {
+    return (
+      this.demo((d) => d.examResults(id, classId, sectionId)) ??
+      this.req<ResultSheet>('GET', `/exams/${id}/results`, undefined, {
+        class_id: classId,
+        section_id: sectionId,
+      })
+    );
+  }
+
+  examAction(id: string, action: ResultAction): Observable<ResultSheet> {
+    return (
+      this.demo((d) => (action === 'compute' ? d.computeExam(id) : d.examAction(id, action))) ??
+      this.req<ResultSheet>('POST', `/exams/${id}/results/${action}`)
+    );
+  }
+
+  result(id: string): Observable<StudentResult> {
+    return this.demo((d) => d.result(id)) ?? this.req<StudentResult>('GET', `/exams/results/${id}`);
+  }
+
+  setRemarks(id: string, input: RemarksInput): Observable<StudentResult> {
+    return (
+      this.demo((d) => d.setRemarks(id, input)) ??
+      this.req<StudentResult>('PUT', `/exams/results/${id}/remarks`, input)
+    );
+  }
+
+  aggregations(branchId: string, yearId: string): Observable<AggregationList> {
+    return (
+      this.demo((d) => d.aggregations(branchId, yearId)) ??
+      this.req<AggregationList>('GET', '/exams/aggregations', undefined, {
+        branch_id: branchId,
+        academic_year_id: yearId,
+      })
+    );
+  }
+
+  saveAggregation(id: string | null, input: AggregationInput): Observable<Aggregation> {
+    return (
+      this.demo((d) => d.saveAggregation(id, input)) ??
+      (id
+        ? this.req<Aggregation>('PUT', `/exams/aggregations/${id}`, input)
+        : this.req<Aggregation>('POST', '/exams/aggregations', input))
+    );
+  }
+
+  deleteAggregation(id: string): Observable<void> {
+    return (
+      this.demo((d) => d.deleteAggregation(id)) ??
+      this.req<void>('DELETE', `/exams/aggregations/${id}`)
+    );
+  }
+
+  aggregationResults(id: string, classId?: string, sectionId?: string): Observable<ResultSheet> {
+    return (
+      this.demo((d) => d.aggregationResults(id, classId, sectionId)) ??
+      this.req<ResultSheet>('GET', `/exams/aggregations/${id}/results`, undefined, {
+        class_id: classId,
+        section_id: sectionId,
+      })
+    );
+  }
+
+  aggregationAction(id: string, action: ResultAction): Observable<ResultSheet> {
+    return (
+      this.demo((d) =>
+        action === 'compute' ? d.computeAggregation(id) : d.aggregationAction(id, action),
+      ) ?? this.req<ResultSheet>('POST', `/exams/aggregations/${id}/${action}`)
+    );
+  }
+
+  promotion(aggregationId: string): Observable<PromotionSuggestion[]> {
+    return (
+      this.demo((d) => d.promotion(aggregationId)) ??
+      this.req<PromotionSuggestion[]>('GET', `/exams/aggregations/${aggregationId}/promotion`)
+    );
+  }
+
+  coScholastic(sectionId: string, termId: string | null): Observable<CoSheet> {
+    return (
+      this.demo((d) => d.coScholastic(sectionId, termId)) ??
+      this.req<CoSheet>('GET', '/exams/co-scholastic', undefined, {
+        section_id: sectionId,
+        term_id: termId ?? undefined,
+      })
+    );
+  }
+
+  saveCoScholastic(
+    sectionId: string,
+    termId: string | null,
+    records: CoRecord[],
+  ): Observable<CoSheet> {
+    return (
+      this.demo((d) => d.saveCoScholastic(sectionId, termId, records)) ??
+      this.req<CoSheet>('PUT', '/exams/co-scholastic', {
+        section_id: sectionId,
+        term_id: termId,
+        records,
+      })
+    );
+  }
+
+  reportCard(resultId: string): Observable<ReportCard> {
+    return (
+      this.demo((d) => d.reportCard(resultId)) ??
+      this.req<ReportCard>('GET', `/exams/results/${resultId}/report-card`)
+    );
+  }
+
+  /**
+   * Report card PDF(s): one result, or a whole section of an exam / aggregation.
+   * The demo has no PDF renderer, so it answers like a server without one (use Print).
+   */
+  reportCardPdf(
+    target:
+      | { result: string }
+      | { exam: string; section: string }
+      | { aggregation: string; section: string },
+  ): Observable<Blob> {
+    if (this.auth.isDemo()) {
+      const detail = 'PDF downloads aren’t set up on this server — use Print instead.';
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 503,
+            error: { type: '', title: detail, status: 503, code: 'pdf_unavailable', detail },
+          }),
+      ).pipe(delay(300));
+    }
+    const path =
+      'result' in target
+        ? `/exams/results/${target.result}/report-card.pdf`
+        : 'exam' in target
+          ? `/exams/${target.exam}/report-cards.pdf`
+          : `/exams/aggregations/${target.aggregation}/report-cards.pdf`;
+    const params = 'section' in target ? { section_id: target.section } : undefined;
+    return this.http.get(`${this.api}${path}`, { params, responseType: 'blob', context: silent() });
   }
 }

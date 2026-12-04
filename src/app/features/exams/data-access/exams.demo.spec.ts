@@ -8,7 +8,13 @@ describe('ExamsDemoBackend', () => {
   it('seeds exams at different stages with marks in the first term', () => {
     const d = new ExamsDemoBackend();
     const list = d.list(B, Y);
-    expect(list.map((e) => e.status)).toEqual(['marks_entry', 'scheduled', 'draft']);
+    expect(list.map((e) => e.status)).toEqual([
+      'marks_entry',
+      'scheduled',
+      'draft',
+      'published',
+      'locked',
+    ]);
     const first = d.get(list[0].id);
     expect(first.sheets.length).toBe(first.paper_list.length * 2);
     expect(first.sheets.some((s) => s.status === 'approved')).toBe(true);
@@ -133,5 +139,109 @@ describe('ExamsDemoBackend', () => {
         .map((s) => s.id),
     ).toEqual([gpa.id]);
     expect(() => d.deleteType(d.listTypes()[0].id)).toThrow(); // in use
+  });
+});
+
+describe('ExamsDemoBackend results', () => {
+  const exam = (d: ExamsDemoBackend, name: string) => d.list(B, Y).find((e) => e.name === name)!;
+
+  it('seeds published unit-test results and a computed combined result', () => {
+    const d = new ExamsDemoBackend();
+    const unit = d.examResults(exam(d, 'Unit Test — August').id);
+    expect(unit.status).toBe('published');
+    expect(unit.actions).toEqual(['unpublish', 'lock']);
+    expect(unit.results.length).toBe(unit.stats.students);
+    expect(unit.results.every((r) => r.published_at)).toBe(true);
+    const ranked = unit.results.filter((r) => r.class_rank === 1);
+    expect(ranked.length).toBeGreaterThanOrEqual(3); // one topper per class at least
+    const agg = d.aggregationResults('agg-1');
+    expect(agg.status).toBe('computed');
+    expect(agg.results[0].total_max).toBe(100);
+    expect(d.promotion('agg-1').length).toBe(agg.results.length);
+    expect(() => d.promotion('agg-2')).toThrow();
+  });
+
+  it('refuses to compute while sheets are pending, then computes, publishes and locks', () => {
+    const d = new ExamsDemoBackend();
+    const id = exam(d, 'First Term 2026').id;
+    expect(() => d.computeExam(id)).toThrowError(expect.objectContaining({ status: 409 }));
+    expect(() => d.computeAggregation('agg-2')).toThrow();
+    // Fill and approve everything.
+    for (const s of d.get(id).sheets) {
+      const sheet = d.sheet(s.paper_id, s.section_id);
+      if (s.status !== 'approved') {
+        if (s.status === 'draft') {
+          d.saveMarks(
+            s.paper_id,
+            s.section_id,
+            sheet.students.map((st) => ({
+              enrollment_id: st.enrollment_id,
+              is_absent: false,
+              is_exempt: false,
+              ...(sheet.paper.assessment_mode === 'grade'
+                ? { grade: 'A' }
+                : sheet.paper.components.length
+                  ? {
+                      component_marks: Object.fromEntries(
+                        sheet.paper.components.map((c) => [c.code, c.max / 2]),
+                      ),
+                    }
+                  : { marks_obtained: sheet.paper.max_marks / 2 }),
+            })),
+            true,
+          );
+        }
+        d.approve(s.paper_id, s.section_id);
+      }
+    }
+    let rs = d.computeExam(id);
+    expect(rs.status).toBe('computed');
+    expect(rs.actions).toContain('reopen');
+    const r = rs.results[0];
+    d.setRemarks(r.id, { teacher_remarks: 'Good term.' });
+    rs = d.examAction(id, 'reopen');
+    expect(rs.stale).toBe(true);
+    rs = d.computeExam(id);
+    expect(rs.results.find((x) => x.id === r.id)!.teacher_remarks).toBe('Good term.');
+    d.examAction(id, 'publish');
+    d.examAction(id, 'lock');
+    expect(() => d.setRemarks(r.id, { teacher_remarks: 'x' })).toThrow();
+    // The term aggregation can be computed now.
+    expect(d.computeAggregation('agg-2').results.length).toBeGreaterThan(0);
+    const card = d.reportCard(d.aggregationResults('agg-2').results[0].id);
+    expect(card.columns.map((c) => c.weight)).toEqual([25, 75]);
+  });
+
+  it('validates and edits combined results and co-scholastic grades', () => {
+    const d = new ExamsDemoBackend();
+    const list = d.aggregations(B, Y);
+    expect(() =>
+      d.saveAggregation(null, {
+        name: 'X',
+        class_ids: ['cls-3'],
+        components: [{ exam_id: list.exams[0].id, weight: 50 }],
+        grading_scale_id: null,
+      }),
+    ).toThrow();
+    const a = d.saveAggregation(null, {
+      name: 'Summer only',
+      class_ids: ['cls-3'],
+      components: [{ exam_id: exam(d, 'Unit Test — August').id, weight: 100 }],
+      grading_scale_id: null,
+    });
+    expect(a.grading_scale_name).toBe('Standard');
+    d.computeAggregation(a.id);
+    d.aggregationAction(a.id, 'publish');
+    expect(() => d.deleteAggregation(a.id)).toThrow();
+    d.aggregationAction(a.id, 'unpublish');
+    d.deleteAggregation(a.id);
+
+    const sheet = d.coScholastic('sec-3-a', null);
+    const enr = sheet.students[0].enrollment_id;
+    d.saveCoScholastic('sec-3-a', null, [{ enrollment_id: enr, grades: { Discipline: 'A' } }]);
+    expect(d.coScholastic('sec-3-a', null).students[0].grades).toEqual({ Discipline: 'A' });
+    expect(() =>
+      d.saveCoScholastic('sec-3-a', null, [{ enrollment_id: enr, grades: { Discipline: 'Z' } }]),
+    ).toThrow();
   });
 });

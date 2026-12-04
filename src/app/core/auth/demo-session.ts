@@ -68,6 +68,9 @@ export const DEMO_ME: Me = {
     'exams.setup.manage',
     'exams.marks.enter',
     'exams.marks.approve',
+    'exams.results.view',
+    'exams.results.manage',
+    'exams.results.remark',
   ],
   branches: [
     { id: 'b-main', name: 'Main Campus', code: 'MAIN', is_main: true },

@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/auth/guards';
-import { MARKS, SETUP_VIEW, VIEW } from './components/exams-nav';
+import { MARKS, RESULTS, SETUP_VIEW, VIEW } from './components/exams-nav';
 
 const routes: Routes = [
   {
@@ -24,6 +24,41 @@ const routes: Routes = [
     canMatch: [permissionGuard],
     data: { permissions: SETUP_VIEW },
     loadComponent: () => import('./pages/setup.page').then((m) => m.ExamsSetupPage),
+  },
+  {
+    path: 'combined',
+    title: 'Combined results',
+    canMatch: [permissionGuard],
+    data: { permissions: RESULTS },
+    loadComponent: () => import('./pages/aggregations.page').then((m) => m.AggregationsPage),
+  },
+  {
+    path: 'combined/:id',
+    title: 'Combined result',
+    canMatch: [permissionGuard],
+    data: { permissions: RESULTS, source: 'aggregation' },
+    loadComponent: () => import('./pages/results.page').then((m) => m.ResultsPage),
+  },
+  {
+    path: 'co-scholastic',
+    title: 'Co-scholastic grades',
+    canMatch: [permissionGuard],
+    data: { permissions: RESULTS },
+    loadComponent: () => import('./pages/co-scholastic.page').then((m) => m.CoScholasticPage),
+  },
+  {
+    path: 'report-cards/:resultId',
+    title: 'Report card',
+    canMatch: [permissionGuard],
+    data: { permissions: RESULTS },
+    loadComponent: () => import('./pages/report-card.page').then((m) => m.ReportCardPage),
+  },
+  {
+    path: ':id/results',
+    title: 'Results',
+    canMatch: [permissionGuard],
+    data: { permissions: RESULTS, source: 'exam' },
+    loadComponent: () => import('./pages/results.page').then((m) => m.ResultsPage),
   },
   {
     path: 'papers/:paperId/sections/:sectionId',
