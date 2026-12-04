@@ -17,6 +17,7 @@ const DESK = ['fees.invoice.view', 'fees.payment.create'];
           *hasPermission="l.perm"
           [routerLink]="l.link"
           routerLinkActive="!border-primary-600 !text-fg"
+          [routerLinkActiveOptions]="{ exact: !!l.exact }"
           ariaCurrentWhenActive="page"
           class="border-b-2 border-transparent px-3 py-2.5 text-sm font-medium whitespace-nowrap text-fg-muted transition-colors hover:text-fg"
           >{{ l.label }}</a
@@ -26,7 +27,13 @@ const DESK = ['fees.invoice.view', 'fees.payment.create'];
   `,
 })
 export class FeesNav {
-  protected readonly links = [
+  protected readonly links: {
+    label: string;
+    link: string;
+    perm: string | string[];
+    exact?: boolean;
+  }[] = [
+    { label: 'Overview', link: '/fees', perm: 'reports.dashboard.view', exact: true },
     { label: 'Collect', link: '/fees/collect', perm: 'fees.payment.create' },
     { label: 'Invoices', link: '/fees/invoices', perm: 'fees.invoice.view' },
     { label: 'Payments', link: '/fees/payments', perm: DESK },

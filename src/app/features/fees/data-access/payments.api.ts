@@ -14,6 +14,7 @@ import { InvoicesApi } from './invoices.api';
 import type { InvoiceSummary } from './invoices.models';
 import { PaymentsDemoBackend } from './payments.demo';
 import type {
+  AccountantDashboard,
   Defaulter,
   DefaulterFilters,
   Ledger,
@@ -192,6 +193,14 @@ export class PaymentsApi {
         params: cleanParams({ ...f }),
         context: silent(),
       })
+    );
+  }
+
+  /** The fee desk dashboard. */
+  dashboard(branchId?: string): Observable<AccountantDashboard> {
+    return (
+      this.demo((d) => d.accountantDashboard()) ??
+      this.get('/dashboard/accountant', { branch_id: branchId })
     );
   }
 }

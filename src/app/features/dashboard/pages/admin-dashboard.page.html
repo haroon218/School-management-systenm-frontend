@@ -1,11 +1,23 @@
 <ui-page-header
   [title]="greeting() + ', ' + firstName()"
-  [description]="ctx.branch()?.name + ' · Academic year ' + (ctx.academicYear()?.name ?? '')"
+  [description]="
+    (ctx.branch()?.name ?? 'All branches') +
+    ' · Academic year ' +
+    (ctx.academicYear()?.name ?? '') +
+    (store.data() ? ' · as of ' + (store.data()!.as_of | date: 'MMM d') : '')
+  "
 >
-  <button uiButton variant="outline" icon="download">Export</button>
-  <button uiButton icon="plus" *hasPermission="'students.student.create'" routerLink="/students">
-    Add student
-  </button>
+  <a
+    uiButton
+    variant="outline"
+    icon="wallet"
+    routerLink="/fees"
+    *hasPermission="'fees.payment.create'"
+    >Fee desk</a
+  >
+  <a uiButton icon="plus" *hasPermission="'students.student.create'" routerLink="/students"
+    >Add student</a
+  >
 </ui-page-header>
 
 @if (store.error()) {
@@ -18,157 +30,181 @@
       <button uiButton variant="outline" (click)="store.load()">Try again</button>
     </ui-empty-state>
   </ui-card>
-}
+} @else {
+  @let d = store.data();
+  <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key metrics">
+    <ui-stat-card
+      label="Active students"
+      icon="graduation-cap"
+      [loading]="!d"
+      [value]="d ? d.students.active.toLocaleString() : '—'"
+      [hint]="d ? admissionsHint(d.students.new_admissions_this_month) : ''"
+    />
+    <ui-stat-card
+      label="Staff"
+      icon="users"
+      tone="info"
+      [loading]="!d"
+      [value]="d ? d.staff.active.toLocaleString() : '—'"
+      [hint]="
+        d ? (d.staff.on_leave ? d.staff.on_leave + ' on leave today' : 'Nobody on leave today') : ''
+      "
+    />
+    <ui-stat-card
+      label="Collected this month"
+      icon="wallet"
+      tone="success"
+      [loading]="!d"
+      [value]="d ? (d.fees.collected_this_month_minor | money: { compact: true }) : '—'"
+      [hint]="d ? collectedHint(d) : ''"
+    />
+    <ui-stat-card
+      label="Outstanding fees"
+      icon="receipt"
+      tone="warning"
+      [loading]="!d"
+      [value]="d ? (d.fees.ageing.outstanding_minor | money: { compact: true }) : '—'"
+      [hint]="d ? (overdue(d) | money: { compact: true }) + ' of it overdue' : ''"
+    />
+  </section>
 
-<!-- KPIs -->
-<section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key metrics">
-  <ui-stat-card
-    label="Active students"
-    icon="graduation-cap"
-    [loading]="store.loading()"
-    [value]="store.data()?.kpis?.students_active?.toLocaleString() ?? '—'"
-    [delta]="store.data()?.kpis?.students_delta_pct"
-    deltaLabel="vs last month"
-  />
-  <ui-stat-card
-    label="Attendance today"
-    icon="user-check"
-    tone="success"
-    [loading]="store.loading()"
-    [value]="(store.data()?.kpis?.attendance_today_pct ?? '—') + '%'"
-    [delta]="store.data()?.kpis?.attendance_delta_pct"
-    deltaLabel="vs last week"
-  />
-  <ui-stat-card
-    label="Collected this month"
-    icon="wallet"
-    tone="info"
-    [loading]="store.loading()"
-    [value]="store.data()?.kpis?.collected_month_minor | money: { compact: true }"
-    [delta]="store.data()?.kpis?.collected_delta_pct"
-    deltaLabel="vs last month"
-  />
-  <ui-stat-card
-    label="Outstanding fees"
-    icon="receipt"
-    tone="warning"
-    invertDelta
-    [loading]="store.loading()"
-    [value]="store.data()?.kpis?.outstanding_minor | money: { compact: true }"
-    [delta]="store.data()?.kpis?.outstanding_delta_pct"
-    deltaLabel="vs last month"
-  />
-</section>
-
-<!-- Charts row -->
-<section class="mt-6 grid gap-4 lg:grid-cols-3">
-  <ui-card class="lg:col-span-2">
-    <ui-card-header title="Fee collection" subtitle="Collected vs billed, last 6 months">
-      <a uiButton variant="ghost" size="sm" iconRight="chevron-right" routerLink="/fees">Details</a>
-    </ui-card-header>
-    @if (collectionChart(); as opt) {
-      <ui-chart [option]="opt" [height]="280" />
-    } @else {
-      <ui-skeleton class="h-[280px] w-full" />
-    }
-  </ui-card>
-
-  <ui-card>
-    <ui-card-header title="Invoice status" subtitle="Current billing period" />
-    @if (feeStatusChart(); as opt) {
-      <ui-chart [option]="opt" [height]="280" />
-    } @else {
-      <ui-skeleton class="mx-auto size-[220px]" shape="circle" />
-    }
-  </ui-card>
-</section>
-
-<!-- Tables row -->
-<section class="mt-6 grid gap-4 lg:grid-cols-3">
-  <ui-card flush class="overflow-hidden lg:col-span-2">
-    <div class="p-5 pb-0">
-      <ui-card-header title="Recent payments" subtitle="Latest fee receipts across the branch">
-        <a uiButton variant="ghost" size="sm" iconRight="chevron-right" routerLink="/fees"
-          >View all</a
+  <section class="mt-6 grid gap-4 lg:grid-cols-3">
+    <ui-card class="lg:col-span-2">
+      <ui-card-header title="Unpaid fees by age" subtitle="Outstanding balance by days past due">
+        <a
+          uiButton
+          variant="ghost"
+          size="sm"
+          iconRight="chevron-right"
+          routerLink="/fees/defaulters"
+          *hasPermission="['fees.invoice.view', 'fees.payment.create']"
+          >Defaulters</a
         >
       </ui-card-header>
-    </div>
-    <ui-data-table
-      [columns]="paymentCols"
-      [rows]="store.data()?.recent_payments ?? []"
-      [loading]="store.loading()"
-    >
-      <ng-template uiCell="student_name" let-row>
-        <span class="font-medium text-fg">{{ row.student_name }}</span>
-        <span class="block text-xs text-fg-subtle">{{ row.class_name }}</span>
-      </ng-template>
-      <ng-template uiCell="mode" let-row>
-        <ui-badge tone="neutral" class="capitalize">{{ row.mode.replace('_', ' ') }}</ui-badge>
-      </ng-template>
-      <ng-template uiCell="paid_at" let-row>
-        <span class="text-fg-muted">{{ row.paid_at | date: 'MMM d, h:mm a' }}</span>
-      </ng-template>
-      <ng-template uiCell="amount_minor" let-row>
-        <span class="font-medium">{{ row.amount_minor | money }}</span>
-      </ng-template>
-      <ui-empty-state
-        empty
-        icon="receipt"
-        title="No payments yet"
-        description="Payments collected today will appear here."
-      />
-    </ui-data-table>
-  </ui-card>
-
-  <ui-card>
-    <ui-card-header title="Upcoming" subtitle="Next 30 days">
-      <a uiButton variant="ghost" size="sm" routerLink="/settings">Calendar</a>
-    </ui-card-header>
-    <ul class="flex flex-col gap-1">
-      @if (store.loading() && !store.data()) {
-        @for (i of [1, 2, 3, 4]; track i) {
-          <li class="flex items-center gap-3 py-2">
-            <ui-skeleton class="size-10" />
-            <div class="flex-1">
-              <ui-skeleton class="h-3.5 w-3/4" /><ui-skeleton class="mt-2 h-3 w-1/3" />
-            </div>
-          </li>
-        }
+      @if (!d) {
+        <ui-skeleton class="h-[260px] w-full" />
+      } @else if (!d.fees.ageing.outstanding_minor) {
+        <ui-empty-state
+          icon="circle-check"
+          title="Nothing outstanding"
+          description="Every issued invoice is paid."
+        />
       } @else {
-        @for (e of store.data()?.upcoming ?? []; track e.id) {
-          <li class="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-surface-2">
-            <span
-              class="flex size-10 shrink-0 items-center justify-center rounded-lg {{
-                eventMeta[e.type].cls
-              }}"
-            >
-              <ui-icon [name]="eventMeta[e.type].icon" [size]="18" />
-            </span>
-            <div class="min-w-0">
-              <p class="truncate text-sm font-medium text-fg">{{ e.title }}</p>
-              <p class="text-xs text-fg-subtle">{{ e.date | date: 'EEE, MMM d' }}</p>
-            </div>
-          </li>
-        } @empty {
-          <ui-empty-state icon="calendar" title="Nothing scheduled" />
-        }
+        <ui-chart [option]="ageingChart()!" [height]="260" />
+        <table class="sr-only">
+          <caption>
+            Unpaid fees by age
+          </caption>
+          @for (b of buckets; track b.key) {
+            <tr>
+              <th scope="row">{{ b.label }}</th>
+              <td>{{ d.fees.ageing[b.key] | money }}</td>
+            </tr>
+          }
+        </table>
       }
-    </ul>
-  </ui-card>
-</section>
+    </ui-card>
 
-<!-- Attendance -->
-<section class="mt-6">
-  <ui-card>
-    <ui-card-header title="Attendance by class" subtitle="Today, % present">
-      <a uiButton variant="ghost" size="sm" iconRight="chevron-right" routerLink="/attendance"
-        >Open register</a
-      >
-    </ui-card-header>
-    @if (attendanceChart(); as opt) {
-      <ui-chart [option]="opt" [height]="260" />
-    } @else {
-      <ui-skeleton class="h-[260px] w-full" />
-    }
-  </ui-card>
-</section>
+    <ui-card>
+      <ui-card-header title="Upcoming" subtitle="Next 30 days">
+        <a
+          uiButton
+          variant="ghost"
+          size="sm"
+          routerLink="/settings/calendar"
+          *hasPermission="'school.calendar.manage'"
+          >Calendar</a
+        >
+      </ui-card-header>
+      <ul class="flex flex-col gap-1">
+        @if (!d) {
+          @for (i of [1, 2, 3, 4]; track i) {
+            <li class="flex items-center gap-3 py-2">
+              <ui-skeleton class="size-10" />
+              <div class="flex-1">
+                <ui-skeleton class="h-3.5 w-3/4" /><ui-skeleton class="mt-2 h-3 w-1/3" />
+              </div>
+            </li>
+          }
+        } @else {
+          @for (e of d.upcoming_events; track e.id) {
+            <li class="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-surface-2">
+              <span
+                class="flex size-10 shrink-0 items-center justify-center rounded-lg {{
+                  eventMeta[e.type].cls
+                }}"
+              >
+                <ui-icon [name]="eventMeta[e.type].icon" [size]="18" />
+              </span>
+              <div class="min-w-0">
+                <p class="truncate text-sm font-medium text-fg">{{ e.title }}</p>
+                <p class="text-xs text-fg-subtle">
+                  {{ e.start_date | date: 'EEE, MMM d' }}
+                  @if (e.end_date !== e.start_date) {
+                    – {{ e.end_date | date: 'MMM d' }}
+                  }
+                </p>
+              </div>
+            </li>
+          } @empty {
+            <ui-empty-state icon="calendar" title="Nothing scheduled" />
+          }
+        }
+      </ul>
+    </ui-card>
+  </section>
+
+  <section class="mt-6 grid gap-4 lg:grid-cols-3">
+    <ui-card class="lg:col-span-2">
+      <ui-card-header title="Enrolment" subtitle="Students enrolled in each academic year" />
+      @if (!d) {
+        <ui-skeleton class="h-[240px] w-full" />
+      } @else if (!d.enrolment_trend.length) {
+        <ui-empty-state icon="graduation-cap" title="No enrolments yet" />
+      } @else {
+        <ui-chart [option]="enrolmentChart()!" [height]="240" />
+        <table class="sr-only">
+          <caption>
+            Students enrolled per year
+          </caption>
+          @for (y of d.enrolment_trend; track y.academic_year_id) {
+            <tr>
+              <th scope="row">{{ y.name }}</th>
+              <td>{{ y.students }}</td>
+            </tr>
+          }
+        </table>
+      }
+    </ui-card>
+
+    <div class="flex flex-col gap-4">
+      <ui-card>
+        <ui-card-header title="Students by status" />
+        @if (!d) {
+          <ui-skeleton class="h-24 w-full" />
+        } @else {
+          <dl class="flex flex-col gap-2 text-sm">
+            @for (s of statuses(); track s.key) {
+              <div class="flex justify-between gap-3">
+                <dt class="text-fg-muted">{{ s.label }}</dt>
+                <dd class="font-medium text-fg tabular-nums">{{ s.count.toLocaleString() }}</dd>
+              </div>
+            }
+          </dl>
+        }
+      </ui-card>
+      <ui-card>
+        <ui-card-header title="Attendance" subtitle="Today" />
+        @if (d?.attendance?.present_pct != null) {
+          <p class="text-2xl font-semibold text-fg tabular-nums">
+            {{ d!.attendance!.present_pct }}%
+          </p>
+        } @else {
+          <p class="text-sm text-fg-muted">
+            Daily attendance appears here once the attendance register is in use.
+          </p>
+        }
+      </ui-card>
+    </div>
+  </section>
+}

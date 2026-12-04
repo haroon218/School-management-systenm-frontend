@@ -57,3 +57,13 @@ describe('payment helpers', () => {
     expect(feePayer(p([]))).toBeUndefined();
   });
 });
+
+describe('pctChange', () => {
+  it('rounds and skips a zero base', async () => {
+    const { pctChange } = await import('./payments.models');
+    expect(pctChange(110, 100)).toBe(10);
+    expect(pctChange(105, 100)).toBe(5);
+    expect(pctChange(1, 3)).toBe(-67);
+    expect(pctChange(5, 0)).toBeUndefined();
+  });
+});

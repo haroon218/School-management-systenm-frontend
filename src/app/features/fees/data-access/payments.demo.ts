@@ -3,7 +3,9 @@ import type { StudentOption } from './fees.models';
 import { DEMO_SECTIONS, fail, type InvoicesDemoBackend, type RosterStudent } from './invoices.demo';
 import { type Invoice, isOverdue, todayIso } from './invoices.models';
 import type {
+  AccountantDashboard,
   Defaulter,
+  FeeAgeing,
   DefaulterFilters,
   Ledger,
   LedgerEntry,
@@ -415,6 +417,85 @@ export class PaymentsDemoBackend {
         limit,
         ...(start ? {} : { total: all.length }),
       },
+    };
+  }
+
+  // ── Dashboard ───────────────────────────────────────────────────────────
+  accountantDashboard(): AccountantDashboard {
+    const today = todayIso();
+    const month = today.slice(0, 7);
+    const d = new Date(`${month}-01T00:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - 1);
+    const lastMonth = d.toISOString().slice(0, 7);
+    const done = this.payments.filter((p) => p.status === 'completed');
+    const local = (p: Payment) => p.paid_at.slice(0, 10);
+    const sum = (list: Payment[]) => list.reduce((a, p) => a + p.amount_minor, 0);
+    const todays = done.filter((p) => local(p) === today);
+    const modes = new Map<PaymentMode, { amount_minor: number; payments: number }>();
+    for (const p of todays) {
+      const m = modes.get(p.mode) ?? { amount_minor: 0, payments: 0 };
+      m.amount_minor += p.amount_minor;
+      m.payments++;
+      modes.set(p.mode, m);
+    }
+    const ageing: FeeAgeing = {
+      outstanding_minor: 0,
+      current_minor: 0,
+      d1_30_minor: 0,
+      d31_60_minor: 0,
+      d61_90_minor: 0,
+      d90_plus_minor: 0,
+    };
+    for (const i of this.inv.invoices.filter(open)) {
+      const late = day(today) - day(i.due_date);
+      ageing.outstanding_minor += i.balance_minor;
+      const k =
+        late <= 0
+          ? 'current_minor'
+          : late <= 30
+            ? 'd1_30_minor'
+            : late <= 60
+              ? 'd31_60_minor'
+              : late <= 90
+                ? 'd61_90_minor'
+                : 'd90_plus_minor';
+      ageing[k] += i.balance_minor;
+    }
+    return {
+      as_of: today,
+      today: {
+        total_minor: sum(todays),
+        payments: todays.length,
+        by_mode: [...modes]
+          .map(([mode, v]) => ({ mode, ...v }))
+          .sort((a, b) => b.amount_minor - a.amount_minor),
+      },
+      this_month_minor: sum(done.filter((p) => local(p).startsWith(month))),
+      last_month_minor: sum(done.filter((p) => local(p).startsWith(lastMonth))),
+      billed_this_month_minor: this.inv.invoices
+        .filter((i) => i.status !== 'void' && i.issue_date.startsWith(month))
+        .reduce((a, i) => a + i.net_minor, 0),
+      ageing,
+      defaulters: this.defaulters({}, 100)
+        .data.sort((a, b) => b.overdue_minor - a.overdue_minor)
+        .slice(0, 5)
+        .map(
+          ({ class_name: _c, section_name: _s, guardian_name: _g, guardian_phone: _p, ...x }) => x,
+        ),
+      recent_payments: [...this.payments]
+        .sort((a, b) => b.paid_at.localeCompare(a.paid_at))
+        .slice(0, 8)
+        .map((p) => ({
+          id: p.id,
+          student_id: p.student_id,
+          student_name: p.student_name,
+          receipt_no: p.receipt_no,
+          amount_minor: p.amount_minor,
+          mode: p.mode,
+          paid_at: p.paid_at,
+          status: p.status,
+        })),
+      currency: 'PKR',
     };
   }
 }

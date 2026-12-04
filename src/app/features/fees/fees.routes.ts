@@ -9,6 +9,18 @@ const DESK = { permissions: ['fees.invoice.view', 'fees.payment.create'] };
 
 const routes: Routes = [
   {
+    // The fee desk dashboard for whoever sees dashboards and fees; everyone else falls through to a list.
+    path: '',
+    pathMatch: 'full',
+    title: 'Fee desk',
+    canMatch: [
+      () =>
+        inject(AuthService).can('reports.dashboard.view') &&
+        inject(AuthService).canAny(['fees.invoice.view', 'fees.payment.create']),
+    ],
+    loadComponent: () => import('./pages/fees-dashboard.page').then((m) => m.FeesDashboardPage),
+  },
+  {
     path: '',
     pathMatch: 'full',
     redirectTo: () => {

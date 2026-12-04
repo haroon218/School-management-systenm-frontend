@@ -228,3 +228,66 @@ export const OVERDUE_BUCKETS = [
 
 export const daysTone = (days: number): BadgeTone =>
   days > 90 ? 'danger' : days > 30 ? 'warning' : 'info';
+
+/** Unpaid balances by days past due. */
+export interface FeeAgeing {
+  outstanding_minor: number;
+  current_minor: number;
+  d1_30_minor: number;
+  d31_60_minor: number;
+  d61_90_minor: number;
+  d90_plus_minor: number;
+}
+
+export const FEE_AGEING_BUCKETS: {
+  label: string;
+  key: Exclude<keyof FeeAgeing, 'outstanding_minor'>;
+}[] = [
+  { label: 'Not yet due', key: 'current_minor' },
+  { label: '1–30 days', key: 'd1_30_minor' },
+  { label: '31–60 days', key: 'd31_60_minor' },
+  { label: '61–90 days', key: 'd61_90_minor' },
+  { label: '90+ days', key: 'd90_plus_minor' },
+];
+
+/** `GET /dashboard/accountant?branch_id` — the fee desk's day. */
+export interface AccountantDashboard {
+  as_of: string;
+  today: {
+    total_minor: number;
+    payments: number;
+    by_mode: { mode: PaymentMode; amount_minor: number; payments: number }[];
+  };
+  this_month_minor: number;
+  last_month_minor: number;
+  billed_this_month_minor: number;
+  ageing: FeeAgeing;
+  defaulters: {
+    student_id: string;
+    full_name: string;
+    admission_no: string;
+    branch_id: string;
+    overdue_minor: number;
+    oldest_due_date: string;
+    days_overdue: number;
+    invoices: number;
+  }[];
+  recent_payments: {
+    id: string;
+    student_id: string;
+    student_name: string;
+    receipt_no: string;
+    amount_minor: number;
+    mode: PaymentMode;
+    paid_at: string;
+    status: PaymentStatus;
+  }[];
+  currency: string;
+}
+
+/** Change against a previous value as a whole percent (one decimal under 10); undefined when there is no base. */
+export function pctChange(now: number, before: number): number | undefined {
+  if (before <= 0) return undefined;
+  const p = ((now - before) / before) * 100;
+  return Math.abs(p) < 10 ? Math.round(p * 10) / 10 : Math.round(p);
+}

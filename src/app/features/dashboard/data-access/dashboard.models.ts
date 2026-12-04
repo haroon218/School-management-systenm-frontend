@@ -1,31 +1,75 @@
-/** Shape of `GET /dashboards/admin?branch_id&academic_year_id` (backend backlog 1.15). */
-export interface AdminDashboard {
-  kpis: {
-    students_active: number;
-    students_delta_pct: number;
-    attendance_today_pct: number;
-    attendance_delta_pct: number;
-    collected_month_minor: number;
-    collected_delta_pct: number;
-    outstanding_minor: number;
-    outstanding_delta_pct: number;
-  };
-  collection_trend: { month: string; collected_minor: number; billed_minor: number }[];
-  attendance_by_class: { class_name: string; present_pct: number }[];
-  fee_status: { status: 'paid' | 'partially_paid' | 'overdue' | 'issued'; count: number }[];
-  recent_payments: {
-    id: string;
-    receipt_no: string;
-    student_name: string;
-    class_name: string;
-    amount_minor: number;
-    mode: string;
-    paid_at: string;
-  }[];
-  upcoming: {
-    id: string;
-    title: string;
-    date: string;
-    type: 'exam' | 'holiday' | 'event' | 'ptm';
-  }[];
+/** Unpaid balances by days past due. */
+export interface Ageing {
+  outstanding_minor: number;
+  current_minor: number;
+  d1_30_minor: number;
+  d31_60_minor: number;
+  d61_90_minor: number;
+  d90_plus_minor: number;
 }
+
+export type CalendarEventType = 'holiday' | 'event' | 'exam' | 'ptm' | 'vacation' | 'other';
+
+/** `GET /dashboard/admin?branch_id` — dates in the school time zone. */
+export interface AdminDashboard {
+  as_of: string;
+  students: {
+    active: number;
+    by_status: Record<string, number>;
+    new_admissions_this_month: number;
+  };
+  enrolment_trend: {
+    academic_year_id: string;
+    name: string;
+    start_date: string;
+    status: string;
+    students: number;
+  }[];
+  staff: { active: number; on_leave: number };
+  fees: {
+    billed_this_month_minor: number;
+    collected_this_month_minor: number;
+    collected_today_minor: number;
+    ageing: Ageing;
+  };
+  /** Null until attendance (M08) ships. */
+  attendance: { present_pct?: number } | null;
+  upcoming_events: {
+    id: string;
+    branch_id: string | null;
+    type: CalendarEventType;
+    title: string;
+    start_date: string;
+    end_date: string;
+  }[];
+  currency: string;
+}
+
+/** Ageing buckets in display order (label, field). */
+export const AGEING_BUCKETS: { label: string; key: Exclude<keyof Ageing, 'outstanding_minor'> }[] =
+  [
+    { label: 'Not yet due', key: 'current_minor' },
+    { label: '1–30 days', key: 'd1_30_minor' },
+    { label: '31–60 days', key: 'd31_60_minor' },
+    { label: '61–90 days', key: 'd61_90_minor' },
+    { label: '90+ days', key: 'd90_plus_minor' },
+  ];
+
+/** Overdue = outstanding that is past its due date. */
+export const overdueOf = (a: Ageing): number => a.outstanding_minor - a.current_minor;
+
+/** Collected as a share of billed, rounded to a whole percent; null when nothing was billed. */
+export function collectionRate(collected: number, billed: number): number | null {
+  return billed > 0 ? Math.round((collected / billed) * 100) : null;
+}
+
+const STATUS_LABEL: Record<string, string> = {
+  active: 'Active',
+  inactive: 'Inactive',
+  left: 'Left',
+  graduated: 'Graduated',
+  suspended: 'Suspended',
+  transferred: 'Transferred',
+  alumni: 'Alumni',
+};
+export const studentStatusLabel = (s: string): string => STATUS_LABEL[s] ?? s;

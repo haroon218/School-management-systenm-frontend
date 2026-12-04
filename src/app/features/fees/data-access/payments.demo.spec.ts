@@ -134,4 +134,17 @@ describe('PaymentsDemoBackend', () => {
     const long = pay.defaulters({ min_days: 60 }, 100).data;
     expect(long.every((d) => d.days_overdue >= 60)).toBe(true);
   });
+
+  it('summarises the desk: ageing buckets add up, today matches its modes', () => {
+    const { pay } = make();
+    const d = pay.accountantDashboard();
+    const a = d.ageing;
+    expect(
+      a.current_minor + a.d1_30_minor + a.d31_60_minor + a.d61_90_minor + a.d90_plus_minor,
+    ).toBe(a.outstanding_minor);
+    expect(d.today.by_mode.reduce((x, m) => x + m.amount_minor, 0)).toBe(d.today.total_minor);
+    expect(d.defaulters.length).toBeLessThanOrEqual(5);
+    const amounts = d.defaulters.map((x) => x.overdue_minor);
+    expect([...amounts].sort((x, y) => y - x)).toEqual(amounts);
+  });
 });

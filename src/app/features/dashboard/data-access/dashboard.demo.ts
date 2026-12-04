@@ -1,94 +1,100 @@
 import type { AdminDashboard } from './dashboard.models';
 
-/** Demo-mode sample data. Delete once `GET /dashboards/admin` exists. */
-export const DEMO_DASHBOARD: AdminDashboard = {
-  kpis: {
-    students_active: 1248,
-    students_delta_pct: 4.2,
-    attendance_today_pct: 93.6,
-    attendance_delta_pct: 1.1,
-    collected_month_minor: 1_845_000_00,
-    collected_delta_pct: 8.4,
-    outstanding_minor: 412_500_00,
-    outstanding_delta_pct: -6.3,
-  },
-  collection_trend: [
-    { month: 'Jul', collected_minor: 1_420_000_00, billed_minor: 1_700_000_00 },
-    { month: 'Aug', collected_minor: 1_610_000_00, billed_minor: 1_760_000_00 },
-    { month: 'Sep', collected_minor: 1_580_000_00, billed_minor: 1_760_000_00 },
-    { month: 'Oct', collected_minor: 1_690_000_00, billed_minor: 1_800_000_00 },
-    { month: 'Nov', collected_minor: 1_702_000_00, billed_minor: 1_820_000_00 },
-    { month: 'Dec', collected_minor: 1_845_000_00, billed_minor: 1_900_000_00 },
-  ],
-  attendance_by_class: [
-    { class_name: 'Nursery', present_pct: 89 },
-    { class_name: 'Prep', present_pct: 91 },
-    { class_name: 'Grade 1', present_pct: 95 },
-    { class_name: 'Grade 2', present_pct: 94 },
-    { class_name: 'Grade 3', present_pct: 92 },
-    { class_name: 'Grade 4', present_pct: 96 },
-    { class_name: 'Grade 5', present_pct: 93 },
-    { class_name: 'Grade 6', present_pct: 90 },
-    { class_name: 'Grade 7', present_pct: 94 },
-    { class_name: 'Grade 8', present_pct: 97 },
-  ],
-  fee_status: [
-    { status: 'paid', count: 842 },
-    { status: 'partially_paid', count: 136 },
-    { status: 'issued', count: 188 },
-    { status: 'overdue', count: 82 },
-  ],
-  recent_payments: [
-    {
-      id: '1',
-      receipt_no: 'RCP-04821',
-      student_name: 'Ayesha Khan',
-      class_name: 'Grade 5-A',
-      amount_minor: 18_500_00,
-      mode: 'online',
-      paid_at: '2026-12-04T09:42:00Z',
-    },
-    {
-      id: '2',
-      receipt_no: 'RCP-04820',
-      student_name: 'Hamza Raza',
-      class_name: 'Grade 8-B',
-      amount_minor: 22_000_00,
-      mode: 'bank_deposit',
-      paid_at: '2026-12-04T09:15:00Z',
-    },
-    {
-      id: '3',
-      receipt_no: 'RCP-04819',
-      student_name: 'Zainab Ali',
-      class_name: 'Grade 2-A',
-      amount_minor: 9_250_00,
-      mode: 'cash',
-      paid_at: '2026-12-04T08:58:00Z',
-    },
-    {
-      id: '4',
-      receipt_no: 'RCP-04818',
-      student_name: 'Muhammad Usman',
-      class_name: 'Grade 6-C',
-      amount_minor: 19_800_00,
-      mode: 'card',
-      paid_at: '2026-12-03T15:20:00Z',
-    },
-    {
-      id: '5',
-      receipt_no: 'RCP-04817',
-      student_name: 'Fatima Noor',
-      class_name: 'Prep-B',
-      amount_minor: 12_400_00,
-      mode: 'online',
-      paid_at: '2026-12-03T13:05:00Z',
-    },
-  ],
-  upcoming: [
-    { id: 'e1', title: 'Mid-term exams begin', date: '2026-12-08', type: 'exam' },
-    { id: 'e2', title: 'Parent–teacher meeting (Grades 1–5)', date: '2026-12-12', type: 'ptm' },
-    { id: 'e3', title: 'Annual sports day', date: '2026-12-18', type: 'event' },
-    { id: 'e4', title: 'Winter vacation starts', date: '2026-12-24', type: 'holiday' },
-  ],
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const inDays = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return iso(d);
 };
+
+/** Demo-mode sample for `GET /dashboard/admin`. */
+export function demoAdminDashboard(): AdminDashboard {
+  return {
+    as_of: iso(new Date()),
+    students: {
+      active: 1248,
+      by_status: { active: 1248, left: 37, graduated: 112, suspended: 3 },
+      new_admissions_this_month: 26,
+    },
+    enrolment_trend: [
+      {
+        academic_year_id: 'y-2324',
+        name: '2023–24',
+        start_date: '2023-04-01',
+        status: 'closed',
+        students: 1012,
+      },
+      {
+        academic_year_id: 'y-2425',
+        name: '2024–25',
+        start_date: '2024-04-01',
+        status: 'closed',
+        students: 1094,
+      },
+      {
+        academic_year_id: 'y-2526',
+        name: '2025–26',
+        start_date: '2025-04-01',
+        status: 'closed',
+        students: 1187,
+      },
+      {
+        academic_year_id: 'y-2627',
+        name: '2026–27',
+        start_date: '2026-04-01',
+        status: 'active',
+        students: 1248,
+      },
+    ],
+    staff: { active: 86, on_leave: 4 },
+    fees: {
+      billed_this_month_minor: 1_900_000_00,
+      collected_this_month_minor: 1_458_250_00,
+      collected_today_minor: 96_400_00,
+      ageing: {
+        outstanding_minor: 612_300_00,
+        current_minor: 441_750_00,
+        d1_30_minor: 88_200_00,
+        d31_60_minor: 41_600_00,
+        d61_90_minor: 22_900_00,
+        d90_plus_minor: 17_850_00,
+      },
+    },
+    attendance: null,
+    upcoming_events: [
+      {
+        id: 'e1',
+        branch_id: null,
+        type: 'exam',
+        title: 'Mid-term exams begin',
+        start_date: inDays(4),
+        end_date: inDays(10),
+      },
+      {
+        id: 'e2',
+        branch_id: 'b-main',
+        type: 'ptm',
+        title: 'Parent–teacher meeting (Grades 1–5)',
+        start_date: inDays(8),
+        end_date: inDays(8),
+      },
+      {
+        id: 'e3',
+        branch_id: null,
+        type: 'event',
+        title: 'Annual sports day',
+        start_date: inDays(14),
+        end_date: inDays(14),
+      },
+      {
+        id: 'e4',
+        branch_id: null,
+        type: 'vacation',
+        title: 'Winter vacation',
+        start_date: inDays(20),
+        end_date: inDays(34),
+      },
+    ],
+    currency: 'PKR',
+  };
+}
