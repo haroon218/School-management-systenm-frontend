@@ -75,6 +75,11 @@ export const DEMO_ME: Me = {
     'comms.announcement.manage',
     'comms.template.manage',
     'comms.delivery.view',
+    'admissions.enquiry.manage',
+    'admissions.application.view',
+    'admissions.application.manage',
+    'admissions.application.decide',
+    'admissions.setup.manage',
   ],
   branches: [
     { id: 'b-main', name: 'Main Campus', code: 'MAIN', is_main: true },

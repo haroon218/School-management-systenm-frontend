@@ -45,7 +45,13 @@ export const ADMIN_NAV: NavSection[] = [
         label: 'Admissions',
         icon: 'user-plus',
         link: '/admissions',
-        permissions: ['admissions.application.view'],
+        permissions: [
+          'admissions.enquiry.manage',
+          'admissions.application.view',
+          'admissions.application.manage',
+          'admissions.application.decide',
+          'admissions.setup.manage',
+        ],
         module: 'M05',
       },
       {

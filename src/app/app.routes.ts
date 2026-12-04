@@ -18,6 +18,7 @@ const IMPLEMENTED = new Set([
   '/timetable',
   '/exams',
   '/communication',
+  '/admissions',
 ]);
 const roadmapRoutes: Routes = ADMIN_NAV.flatMap((s) => s.items)
   .filter((i) => !IMPLEMENTED.has(i.link))
@@ -69,6 +70,12 @@ export const routes: Routes = [
     title: 'Accept invite',
     loadComponent: () =>
       import('./features/auth/pages/accept-invite.page').then((m) => m.AcceptInvitePage),
+  },
+  {
+    // Public online application form (no sign-in); works signed in or out.
+    path: 'apply/:school/:branch',
+    title: 'Apply for admission',
+    loadComponent: () => import('./features/admissions/pages/apply.page').then((m) => m.ApplyPage),
   },
   {
     path: '',
@@ -124,6 +131,10 @@ export const routes: Routes = [
       {
         path: 'exams',
         loadChildren: () => import('./features/exams/exams.routes'),
+      },
+      {
+        path: 'admissions',
+        loadChildren: () => import('./features/admissions/admissions.routes'),
       },
       {
         path: 'communication',
