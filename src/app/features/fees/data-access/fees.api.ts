@@ -33,9 +33,14 @@ export class FeesApi {
   private readonly api = environment.apiUrl;
   private demoBackend?: FeesDemoBackend;
 
+  /** The shared fee-setup demo state (invoices are computed from it). Null outside demo mode. */
+  demoState(): FeesDemoBackend | null {
+    return this.auth.isDemo() ? (this.demoBackend ??= new FeesDemoBackend()) : null;
+  }
+
   private demo<T>(fn: (d: FeesDemoBackend) => T): Observable<T> | null {
-    if (!this.auth.isDemo()) return null;
-    const d = (this.demoBackend ??= new FeesDemoBackend());
+    const d = this.demoState();
+    if (!d) return null;
     return defer(() => of(structuredClone(fn(d)) as T)).pipe(delay(300));
   }
 

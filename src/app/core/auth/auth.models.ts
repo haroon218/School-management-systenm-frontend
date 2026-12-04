@@ -26,6 +26,9 @@ export interface AcademicYearSummary {
   branch_id: string;
   name: string;
   status: 'planned' | 'active' | 'closed';
+  /** YYYY-MM-DD (older sessions may lack them). */
+  start_date?: string;
+  end_date?: string;
 }
 
 export interface Me {

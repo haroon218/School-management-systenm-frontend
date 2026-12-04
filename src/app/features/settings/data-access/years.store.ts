@@ -28,7 +28,14 @@ export const YearsStore = signalStore(
       const branch = store.branchId();
       ctx.academicYears.update((all) => [
         ...all.filter((y) => y.branch_id !== branch),
-        ...sorted.map(({ id, branch_id, name, status }) => ({ id, branch_id, name, status })),
+        ...sorted.map(({ id, branch_id, name, status, start_date, end_date }) => ({
+          id,
+          branch_id,
+          name,
+          status,
+          start_date,
+          end_date,
+        })),
       ]);
     };
     const replace = (y: AcademicYear) => sync(store.items().map((x) => (x.id === y.id ? y : x)));

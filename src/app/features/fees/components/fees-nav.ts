@@ -2,14 +2,14 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 
-/** Sub-navigation shared by the fee setup pages. */
+/** Sub-navigation shared by the fees pages. */
 @Component({
   selector: 'app-fees-nav',
   imports: [RouterLink, RouterLinkActive, HasPermissionDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'mb-5 block border-b border-border' },
   template: `
-    <nav aria-label="Fee setup" class="-mb-px flex gap-1 overflow-x-auto">
+    <nav aria-label="Fees" class="-mb-px flex gap-1 overflow-x-auto">
       @for (l of links; track l.link) {
         <a
           *hasPermission="l.perm"
@@ -25,6 +25,8 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 })
 export class FeesNav {
   protected readonly links = [
+    { label: 'Invoices', link: '/fees/invoices', perm: 'fees.invoice.view' },
+    { label: 'Generate', link: '/fees/generate', perm: 'fees.invoice.create' },
     { label: 'Fee structures', link: '/fees/setup/structures', perm: 'fees.setup.view' },
     { label: 'Fee heads', link: '/fees/setup/heads', perm: 'fees.setup.view' },
     { label: 'Discount types', link: '/fees/setup/discount-types', perm: 'fees.setup.view' },

@@ -9,11 +9,13 @@ import { Topbar } from './topbar';
   selector: 'app-shell',
   imports: [RouterOutlet, Sidebar, Topbar],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex h-dvh overflow-hidden bg-bg' },
+  host: {
+    class: 'flex h-dvh overflow-hidden bg-bg print:block print:h-auto print:overflow-visible',
+  },
   template: `
     <!-- Desktop sidebar -->
     <aside
-      class="hidden shrink-0 transition-[width] duration-200 ease-out-soft lg:block"
+      class="hidden shrink-0 transition-[width] duration-200 ease-out-soft lg:block print:hidden!"
       [class.w-64]="!collapsed()"
       [class.w-[4.5rem]]="collapsed()"
     >
@@ -36,9 +38,15 @@ import { Topbar } from './topbar';
     }
 
     <div class="flex min-w-0 flex-1 flex-col">
-      <app-topbar (menu)="drawerOpen.set(true)" (collapse)="toggleCollapse()" />
-      <main id="main" class="flex-1 overflow-y-auto">
-        <div class="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
+      <app-topbar
+        class="print:hidden"
+        (menu)="drawerOpen.set(true)"
+        (collapse)="toggleCollapse()"
+      />
+      <main id="main" class="flex-1 overflow-y-auto print:overflow-visible">
+        <div
+          class="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:p-0"
+        >
           <router-outlet />
         </div>
       </main>
