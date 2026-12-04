@@ -113,7 +113,7 @@ import {
       <ui-card class="mb-4">
         <div class="flex flex-wrap items-center gap-4">
           <ui-avatar [name]="s.full_name" [size]="56" />
-          <div class="min-w-0 flex-1">
+          <div class="min-w-48 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="text-lg font-semibold text-fg">{{ s.full_name }}</h2>
               <ui-badge [tone]="tone(s.status)" dot>{{ statusLabel[s.status] }}</ui-badge>

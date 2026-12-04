@@ -30,6 +30,7 @@ export const DEMO_ME: Me = {
     'academics.structure.manage',
     'academics.assignment.manage',
     'hr.employee.view',
+    'hr.employee.manage',
     'fees.invoice.view',
     'fees.payment.create',
     'fees.setup.view',

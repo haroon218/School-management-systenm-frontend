@@ -34,8 +34,12 @@ export class UiChart {
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
+    let destroyed = false;
+    this.destroyRef.onDestroy(() => (destroyed = true));
     afterNextRender(async () => {
       const echarts = await loadEcharts();
+      // The page may have been left while echarts was loading.
+      if (destroyed) return;
       const instance = echarts.init(this.el.nativeElement, undefined, { renderer: 'svg' });
       this.chart.set(instance);
       const ro = new ResizeObserver(() => instance.resize());

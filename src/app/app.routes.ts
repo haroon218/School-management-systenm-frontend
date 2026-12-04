@@ -6,7 +6,14 @@ import { authGuard, guestGuard, permissionGuard } from './core/auth/guards';
 import { ADMIN_NAV } from './core/nav/nav.config';
 
 /** Every nav item without a real route yet gets a lazy "coming soon" page, so navigation always works. */
-const IMPLEMENTED = new Set(['/dashboard', '/settings', '/settings/users', '/academics', '/students']);
+const IMPLEMENTED = new Set([
+  '/dashboard',
+  '/settings',
+  '/settings/users',
+  '/academics',
+  '/students',
+  '/staff',
+]);
 const roadmapRoutes: Routes = ADMIN_NAV.flatMap((s) => s.items)
   .filter((i) => !IMPLEMENTED.has(i.link))
   .map((i) => ({
@@ -88,6 +95,10 @@ export const routes: Routes = [
       {
         path: 'students',
         loadChildren: () => import('./features/students/students.routes'),
+      },
+      {
+        path: 'staff',
+        loadChildren: () => import('./features/staff/staff.routes'),
       },
       {
         path: 'academics',
