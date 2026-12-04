@@ -30,10 +30,16 @@ export class InvoicesApi {
   private readonly api = environment.apiUrl;
   private demoBackend?: InvoicesDemoBackend;
 
-  private demo<T>(fn: (d: InvoicesDemoBackend) => T): Observable<T> | null {
+  /** The shared invoices demo backend (payments build on it); null outside demo mode. */
+  demoState(): InvoicesDemoBackend | null {
     const state = this.fees.demoState();
     if (!state) return null;
-    const d = (this.demoBackend ??= new InvoicesDemoBackend(state));
+    return (this.demoBackend ??= new InvoicesDemoBackend(state));
+  }
+
+  private demo<T>(fn: (d: InvoicesDemoBackend) => T): Observable<T> | null {
+    const d = this.demoState();
+    if (!d) return null;
     return defer(() => of(structuredClone(fn(d)) as T)).pipe(delay(300));
   }
 

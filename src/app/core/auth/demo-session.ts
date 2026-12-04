@@ -35,6 +35,7 @@ export const DEMO_ME: Me = {
     'fees.invoice.create',
     'fees.invoice.void',
     'fees.payment.create',
+    'fees.payment.reverse',
     'fees.setup.view',
     'fees.setup.manage',
     'fees.discount.create',

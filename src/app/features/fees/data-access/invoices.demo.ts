@@ -19,7 +19,7 @@ import {
   todayIso,
 } from './invoices.models';
 
-const fail = (status: number, code: string, detail: string, field?: string) =>
+export const fail = (status: number, code: string, detail: string, field?: string) =>
   new HttpErrorResponse({
     status,
     error: {
@@ -104,7 +104,7 @@ const LAST = [
   'Javed',
 ];
 
-interface RosterStudent {
+export interface RosterStudent {
   id: string;
   full_name: string;
   admission_no: string;
@@ -160,7 +160,7 @@ export class InvoicesDemoBackend {
   batches: StoredBatch[] = [];
   private number = 0;
 
-  constructor(private readonly fees: FeesDemoBackend) {
+  constructor(readonly fees: FeesDemoBackend) {
     this.seed();
   }
 
@@ -441,7 +441,8 @@ export class InvoicesDemoBackend {
     });
   }
 
-  private settle(inv: Invoice, amount: number): void {
+  /** Adds (or, negative, removes) a payment amount on an invoice. */
+  settle(inv: Invoice, amount: number): void {
     inv.paid_minor += amount;
     this.recalc(inv);
   }

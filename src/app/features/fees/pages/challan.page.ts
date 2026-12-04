@@ -35,7 +35,7 @@ import { type Invoice, periodText } from '../data-access/invoices.models';
         ]"
       >
         <a uiButton variant="ghost" icon="arrow-left" routerLink="/fees/invoices">Invoices</a>
-        <button uiButton icon="download" [disabled]="!inv()" (click)="print()">Print</button>
+        <button uiButton icon="printer" [disabled]="!inv()" (click)="print()">Print</button>
       </ui-page-header>
     </div>
 

@@ -4,6 +4,8 @@ import { AuthService } from '../../core/auth/auth.service';
 import { permissionGuard } from '../../core/auth/guards';
 
 const SETUP = { permissions: ['fees.setup.view'] };
+/** Payments, receipts, ledgers and defaulters: the fee desk or anyone who can see invoices. */
+const DESK = { permissions: ['fees.invoice.view', 'fees.payment.create'] };
 
 const routes: Routes = [
   {
@@ -12,6 +14,7 @@ const routes: Routes = [
     redirectTo: () => {
       const auth = inject(AuthService);
       if (auth.can('fees.invoice.view')) return 'invoices';
+      if (auth.can('fees.payment.create')) return 'collect';
       return auth.can('fees.setup.view') ? 'setup/structures' : 'discounts';
     },
   },
@@ -35,6 +38,48 @@ const routes: Routes = [
     canMatch: [permissionGuard],
     data: { permissions: ['fees.invoice.create'] },
     loadComponent: () => import('./pages/generate.page').then((m) => m.GeneratePage),
+  },
+  {
+    path: 'collect',
+    title: 'Collect fees',
+    canMatch: [permissionGuard],
+    data: { permissions: ['fees.payment.create'] },
+    loadComponent: () => import('./pages/collect.page').then((m) => m.CollectPage),
+  },
+  {
+    path: 'payments',
+    title: 'Payments',
+    canMatch: [permissionGuard],
+    data: DESK,
+    loadComponent: () => import('./pages/payments.page').then((m) => m.PaymentsPage),
+  },
+  {
+    path: 'payments/:id/receipt',
+    title: 'Fee receipt',
+    canMatch: [permissionGuard],
+    data: DESK,
+    loadComponent: () => import('./pages/receipt.page').then((m) => m.ReceiptPage),
+  },
+  {
+    path: 'ledger/family/:guardianId',
+    title: 'Family statement',
+    canMatch: [permissionGuard],
+    data: DESK,
+    loadComponent: () => import('./pages/ledger.page').then((m) => m.LedgerPage),
+  },
+  {
+    path: 'ledger/:studentId',
+    title: 'Fee statement',
+    canMatch: [permissionGuard],
+    data: DESK,
+    loadComponent: () => import('./pages/ledger.page').then((m) => m.LedgerPage),
+  },
+  {
+    path: 'defaulters',
+    title: 'Defaulters',
+    canMatch: [permissionGuard],
+    data: DESK,
+    loadComponent: () => import('./pages/defaulters.page').then((m) => m.DefaultersPage),
   },
   { path: 'setup', pathMatch: 'full', redirectTo: 'setup/structures' },
   {

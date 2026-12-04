@@ -19,6 +19,8 @@ import {
 } from '../../../shared/ui';
 import { fromMinor, toMinor } from '../../../shared/utils/money';
 import { InvoicesApi } from '../data-access/invoices.api';
+import { PaymentsApi } from '../data-access/payments.api';
+import { type Payment, modeLabel } from '../data-access/payments.models';
 import {
   INVOICE_ERRORS,
   INVOICE_STATUS,
@@ -28,6 +30,12 @@ import {
   periodText,
   todayIso,
 } from '../data-access/invoices.models';
+
+/** A payment with the part of it that went to this invoice. */
+type PaymentShare = Pick<
+  Payment,
+  'id' | 'receipt_no' | 'paid_at' | 'mode' | 'status' | 'amount_minor'
+>;
 
 export interface InvoiceDrawerData {
   id: string;
@@ -174,6 +182,40 @@ type Action = 'void' | 'waive' | null;
           </dd>
         </dl>
 
+        <section class="mt-5" aria-labelledby="inv-pay-h">
+          <h3 id="inv-pay-h" class="mb-2 text-sm font-semibold text-fg">Payments</h3>
+          @if (payments() === null) {
+            <ui-skeleton class="h-10" />
+          } @else if (!payments()!.length) {
+            <p class="text-sm text-fg-muted">No payments yet.</p>
+          } @else {
+            <ul class="divide-y divide-border rounded-lg border border-border text-sm">
+              @for (p of payments()!; track p.id) {
+                <li class="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2">
+                  <a
+                    class="font-medium text-primary-600 hover:underline"
+                    [routerLink]="['/fees/payments', p.id, 'receipt']"
+                    (click)="ref.close(changed ? i : undefined)"
+                    >{{ p.receipt_no }}</a
+                  >
+                  <span class="text-fg-muted"
+                    >{{ p.paid_at | date: 'MMM d, y' }} · {{ modeText(p.mode) }}</span
+                  >
+                  @if (p.status === 'reversed') {
+                    <ui-badge tone="neutral">Reversed</ui-badge>
+                  }
+                  <span
+                    class="ml-auto tabular-nums"
+                    [class.line-through]="p.status === 'reversed'"
+                    [class.text-fg-subtle]="p.status === 'reversed'"
+                    >{{ p.amount_minor | money }}</span
+                  >
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
         @if (action() === 'void') {
           <form
             class="mt-5 rounded-lg border border-danger/40 p-4"
@@ -252,6 +294,18 @@ type Action = 'void' | 'waive' | null;
             <button uiButton variant="ghost" (click)="start('waive')">Waive fine</button>
           }
           <span class="flex-1"></span>
+          @if (canCollect && i.balance_minor > 0 && i.status !== 'void') {
+            <a
+              uiButton
+              variant="outline"
+              icon="wallet"
+              routerLink="/fees/collect"
+              [queryParams]="{ student: i.student_id }"
+              (click)="ref.close(changed ? i : undefined)"
+            >
+              Collect
+            </a>
+          }
           @if (i.status !== 'void') {
             <a
               uiButton
@@ -281,6 +335,11 @@ export class InvoiceDrawer {
   private readonly api = inject(InvoicesApi);
   private readonly moneyPipe = inject(MoneyPipe);
   protected readonly canVoid = inject(AuthService).can('fees.invoice.void');
+  protected readonly canCollect = inject(AuthService).can('fees.payment.create');
+  private readonly payApi = inject(PaymentsApi);
+  /** This invoice's payments with the amount each put on it; null while loading. */
+  protected readonly payments = signal<PaymentShare[] | null>(null);
+  protected readonly modeText = modeLabel;
   protected readonly status = INVOICE_STATUS;
   protected readonly text = periodText;
 
@@ -319,8 +378,28 @@ export class InvoiceDrawer {
     this.loadError.set(null);
     try {
       this.inv.set(await firstValueFrom(this.api.get(this.data.id)));
+      void this.loadPayments();
     } catch (e) {
       this.loadError.set(toProblem(e).detail ?? 'Something went wrong.');
+    }
+  }
+
+  private async loadPayments(): Promise<void> {
+    try {
+      const res = await firstValueFrom(this.payApi.list({ invoice_id: this.data.id, limit: 20 }));
+      const full = await Promise.all(
+        res.data.map((p) => firstValueFrom(this.payApi.payment(p.id))),
+      );
+      this.payments.set(
+        full.map((p) => ({
+          ...p,
+          amount_minor:
+            p.allocations.find((a) => a.invoice_id === this.data.id)?.amount_minor ??
+            p.amount_minor,
+        })),
+      );
+    } catch {
+      this.payments.set([]);
     }
   }
 
