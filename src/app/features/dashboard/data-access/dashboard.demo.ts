@@ -60,7 +60,7 @@ export function demoAdminDashboard(): AdminDashboard {
         d90_plus_minor: 17_850_00,
       },
     },
-    attendance: null,
+    attendance: { present_pct: 93.4, marked: 1012, sections_marked: 38 },
     upcoming_events: [
       {
         id: 'e1',

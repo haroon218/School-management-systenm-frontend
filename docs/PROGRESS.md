@@ -4,11 +4,11 @@
 
 ## Next up
 
-Phase 1 frontend is complete. **Phase 2 · F2.1 Attendance (M08)** waits on backend 2.1 (next up there): once
-`/attendance` lands, build the section register (mark with "all present" default, closed days locked), monthly
-register, student summary, and fill the admin dashboard attendance card — read `docs/UI_MODULES.md ## M08`.
-Not built yet: standalone `/guardians` list page, bulk challan printing, bulk reminders from defaulters (no backend
-yet), a real-API E2E spec (gate on `E2E_API=1`).
+**F2.1 Attendance is done.** Next: **F2.2 Timetable (M09)** waits on backend 2.2 (next up there). Once
+`/timetable` lands, build the section/teacher week grids, period setup and substitutions, then let the mark page
+pick a period — read `docs/UI_MODULES.md ## M09`. Not built yet: attendance leave requests and offline mark queue,
+standalone `/guardians` list page, bulk challan printing, bulk reminders from defaulters, a real-API E2E spec
+(gate on `E2E_API=1`).
 
 ## Phase 0 — Foundation ✅
 
@@ -40,10 +40,18 @@ yet), a real-API E2E spec (gate on `E2E_API=1`).
 | F1.12 | Fast cashier screen, payments, ledger, defaulters                                        | M07    | 1.14        | ✅     |
 | F1.13 | Fees dashboard; admin dashboard on the real API                                          | M23    | 1.15        | ✅     |
 | F1.14 | Playwright E2E: login → collect payment                                                  | QA     | —           | ✅     |
-| F1.15 | Mobile: branch/year switcher menu in the topbar below `sm`                              | UX     | —           | ✅     |
+| F1.15 | Mobile: branch/year switcher menu in the topbar below `sm`                               | UX     | —           | ✅     |
+
+## Phase 2
+
+| #    | Item                                                                             | Module | Backend dep | Status |
+| ---- | -------------------------------------------------------------------------------- | ------ | ----------- | ------ |
+| F2.1 | Attendance: today, mark register, monthly register + CSV, student summary, staff | M08    | 2.1         | ✅     |
+| F2.2 | Timetable: periods, week grids, substitutions; per-period attendance             | M09    | 2.2         | ⏳     |
 
 ## Session log (newest first)
 
+- 2026-12-04 — F2.1 Attendance: `features/attendance` (today registers + figures, keyboard mark grid P/A/L/H/V/E with sticky save and override for closed/old days, monthly register with CSV export, student year summary, staff day marking); dashboard attendance card on real data; demo backend. Initial budget warning raised to 420 kB. Checked against the real API. 131 tests, 9/9 E2E green.
 - 2026-12-04 — F1.15 Mobile switcher: below `sm` the topbar shows a "branch · year" button opening a menu of branches and years (`TenantContext` stays the source). `uiMenuItem` gains `[checked]` (menuitemradio + check mark; on `/dev/ui-kit`). Defaulters table tracks by `student_id` (fixed NG0955). New `e2e/mobile.e2e.ts` at 390px; 119 tests, 7/7 E2E green.
 - 2026-12-04 — F1.14 E2E: `@playwright/test` 1.63 (matches the preinstalled Chromium), `playwright.config.ts` (starts `ng serve` :4310 or reuses `E2E_BASE_URL`, trace off), `e2e/` demo-mode specs: login → admin dashboard, fee desk landing, collect a cheque payment → receipt → payments log, reverse a payment, invoice → challan, defaulters → statement. `npm run e2e`. 6/6 green.
 - 2026-12-04 — F1.13 Dashboards: admin dashboard now reads `GET /dashboard/admin` (students + admissions, staff on leave, collected vs billed, outstanding/overdue, ageing chart, enrolment by year, students by status, upcoming events; attendance placeholder until M08) — demo data mirrors the shape. New fee desk dashboard at `/fees` (`GET /dashboard/accountant`: today by mode, month vs last month, billed + collection %, overdue, ageing chart, largest overdue balances, latest payments); `/fees` lands there with `reports.dashboard.view`, else falls through to invoices/collect. Fees nav gains Overview. 118 tests green.

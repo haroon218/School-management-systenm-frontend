@@ -32,8 +32,8 @@ export interface AdminDashboard {
     collected_today_minor: number;
     ageing: Ageing;
   };
-  /** Null until attendance (M08) ships. */
-  attendance: { present_pct?: number } | null;
+  /** Today's daily registers taken so far; present_pct is null until any are. */
+  attendance: { present_pct: number | null; marked: number; sections_marked: number };
   upcoming_events: {
     id: string;
     branch_id: string | null;

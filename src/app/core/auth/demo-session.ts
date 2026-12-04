@@ -54,6 +54,12 @@ export const DEMO_ME: Me = {
     'iam.role.view',
     'iam.role.manage',
     'iam.audit.view',
+    'attendance.student.view',
+    'attendance.student.manage',
+    'attendance.section.update',
+    'attendance.override.manage',
+    'attendance.staff.view',
+    'attendance.staff.manage',
   ],
   branches: [
     { id: 'b-main', name: 'Main Campus', code: 'MAIN', is_main: true },

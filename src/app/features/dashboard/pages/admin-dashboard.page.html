@@ -194,15 +194,31 @@
         }
       </ui-card>
       <ui-card>
-        <ui-card-header title="Attendance" subtitle="Today" />
-        @if (d?.attendance?.present_pct != null) {
+        <ui-card-header title="Attendance" subtitle="Today">
+          <a
+            uiButton
+            variant="ghost"
+            size="sm"
+            iconRight="chevron-right"
+            routerLink="/attendance"
+            *hasPermission="['attendance.student.view', 'attendance.student.manage']"
+            >Registers</a
+          >
+        </ui-card-header>
+        @if (!d) {
+          <ui-skeleton class="h-12 w-full" />
+        } @else if (d.attendance.present_pct != null) {
           <p class="text-2xl font-semibold text-fg tabular-nums">
-            {{ d!.attendance!.present_pct }}%
+            {{ d.attendance.present_pct }}%
+            <span class="text-sm font-normal text-fg-muted">present</span>
+          </p>
+          <p class="mt-1 text-xs text-fg-muted">
+            {{ d.attendance.sections_marked }}
+            {{ d.attendance.sections_marked === 1 ? 'register' : 'registers' }} taken ·
+            {{ d.attendance.marked.toLocaleString() }} students marked
           </p>
         } @else {
-          <p class="text-sm text-fg-muted">
-            Daily attendance appears here once the attendance register is in use.
-          </p>
+          <p class="text-sm text-fg-muted">No registers taken yet today.</p>
         }
       </ui-card>
     </div>

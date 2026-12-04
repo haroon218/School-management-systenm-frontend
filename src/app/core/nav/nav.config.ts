@@ -71,7 +71,7 @@ export const ADMIN_NAV: NavSection[] = [
         label: 'Attendance',
         icon: 'user-check',
         link: '/attendance',
-        permissions: ['attendance.record.view'],
+        permissions: ['attendance.student.view', 'attendance.staff.view'],
         module: 'M08',
       },
       {
