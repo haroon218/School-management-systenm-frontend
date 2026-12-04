@@ -1,5 +1,5 @@
 import { CdkMenuTrigger } from '@angular/cdk/menu';
-import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import {
   UiAvatar,
   UiButton,
@@ -69,6 +69,55 @@ import { ThemeService } from '../theme/theme.service';
     </label>
 
     <div class="ml-auto flex items-center gap-2">
+      <!-- Phones: the switchers below are hidden, so branch and year are picked from this menu. -->
+      <button
+        type="button"
+        class="flex min-w-0 items-center gap-1 rounded-md border border-border px-2 py-1.5 text-xs font-medium text-fg hover:bg-surface-2 sm:hidden"
+        [cdkMenuTriggerFor]="contextMenu"
+        [attr.aria-label]="'Branch and year: ' + contextLabel()"
+      >
+        @if (ctx.branches().length > 1) {
+          <span class="max-w-24 truncate">{{ ctx.branch()?.name }}</span>
+          <span class="text-fg-subtle" aria-hidden="true">·</span>
+        }
+        <span class="shrink-0">{{ ctx.academicYear()?.name ?? 'Year' }}</span>
+        <ui-icon name="chevron-down" [size]="14" class="shrink-0 text-fg-subtle" />
+      </button>
+      <ng-template #contextMenu>
+        <ui-menu class="max-h-[70vh] overflow-y-auto">
+          @if (ctx.branches().length > 1) {
+            <p
+              class="px-2.5 pt-1.5 pb-1 text-[11px] font-medium tracking-wide text-fg-subtle uppercase"
+            >
+              Branch
+            </p>
+            @for (b of ctx.branches(); track b.id) {
+              <button
+                uiMenuItem
+                [checked]="b.id === ctx.branchId()"
+                (cdkMenuItemTriggered)="ctx.selectBranch(b.id)"
+              >
+                {{ b.name }}
+              </button>
+            }
+            <ui-menu-separator />
+          }
+          <p
+            class="px-2.5 pt-1.5 pb-1 text-[11px] font-medium tracking-wide text-fg-subtle uppercase"
+          >
+            Academic year
+          </p>
+          @for (y of ctx.yearsForBranch(); track y.id) {
+            <button
+              uiMenuItem
+              [checked]="y.id === ctx.academicYearId()"
+              (cdkMenuItemTriggered)="ctx.selectAcademicYear(y.id)"
+            >
+              {{ y.name }}
+            </button>
+          }
+        </ui-menu>
+      </ng-template>
       @if (ctx.branches().length > 1) {
         <select
           uiSelect
@@ -151,4 +200,10 @@ export class Topbar {
   protected readonly auth = inject(AuthService);
   protected readonly ctx = inject(TenantContext);
   protected readonly theme = inject(ThemeService);
+
+  /** "Main Campus · 2026–27" when there are several branches, else just the year. */
+  protected readonly contextLabel = computed(() => {
+    const year = this.ctx.academicYear()?.name ?? 'Year';
+    return this.ctx.branches().length > 1 ? `${this.ctx.branch()?.name ?? ''} · ${year}` : year;
+  });
 }

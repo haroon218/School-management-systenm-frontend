@@ -220,6 +220,27 @@ interface Row {
                 <button uiMenuItem icon="trash" tone="danger">Delete</button>
               </ui-menu>
             </ng-template>
+            <button
+              uiButton
+              variant="outline"
+              iconRight="chevron-down"
+              [cdkMenuTriggerFor]="choice"
+            >
+              Choice menu
+            </button>
+            <ng-template #choice>
+              <ui-menu aria-label="Academic year">
+                @for (y of ['2024–25', '2025–26', '2026–27']; track y) {
+                  <button
+                    uiMenuItem
+                    [checked]="y === kitYear()"
+                    (cdkMenuItemTriggered)="kitYear.set(y)"
+                  >
+                    {{ y }}
+                  </button>
+                }
+              </ui-menu>
+            </ng-template>
           </div>
           <div class="mt-5 space-y-2">
             <ui-skeleton class="h-4 w-2/3" />
@@ -382,6 +403,7 @@ export class UiKitPage {
   protected readonly toast = inject(ToastService);
   private readonly dialogs = inject(DialogService);
   protected readonly statusTone = statusTone;
+  protected readonly kitYear = signal('2026–27');
 
   protected readonly hues = [
     { v: 262, label: 'Blue (default)' },

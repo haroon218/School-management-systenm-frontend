@@ -29,3 +29,36 @@ describe('UiMenuItem', () => {
     expect(off.getAttribute('aria-disabled')).toBe('true');
   });
 });
+
+@Component({
+  imports: [UiMenu, UiMenuItem],
+  template: `
+    <ui-menu>
+      @for (y of years; track y) {
+        <button uiMenuItem [checked]="y === pick()" (cdkMenuItemTriggered)="pick.set(y)">
+          {{ y }}
+        </button>
+      }
+    </ui-menu>
+  `,
+})
+class ChoiceHost {
+  readonly years = ['2025–26', '2026–27'];
+  readonly pick = signal('2026–27');
+}
+
+describe('UiMenuItem checked', () => {
+  it('renders radio choices with aria-checked and a check mark', async () => {
+    const f = TestBed.createComponent(ChoiceHost);
+    await f.whenStable();
+    const [a, b] = f.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+    expect(a.getAttribute('role')).toBe('menuitemradio');
+    expect(a.getAttribute('aria-checked')).toBe('false');
+    expect(b.getAttribute('aria-checked')).toBe('true');
+    expect(b.querySelector('ui-icon')).not.toBeNull();
+    a.click();
+    await f.whenStable();
+    expect(a.getAttribute('aria-checked')).toBe('true');
+    expect(b.querySelector('ui-icon')).toBeNull();
+  });
+});

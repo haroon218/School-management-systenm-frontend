@@ -11,6 +11,7 @@ import type { IconName } from '../icon/icons';
  *       <button uiMenuItem icon="pencil" (cdkMenuItemTriggered)="edit()">Edit</button>
  *       <button uiMenuItem icon="trash" tone="danger" (cdkMenuItemTriggered)="remove()">Delete</button>
  *     </ui-menu>
+ *   Choices: <button uiMenuItem [checked]="y.id === current" (cdkMenuItemTriggered)="pick(y)">{{ y.name }}</button>
  *   </ng-template>
  */
 @Component({
@@ -43,8 +44,19 @@ export class UiMenu {}
       'hover:bg-surface-2 focus:bg-surface-2',
     '[class.text-danger]': 'tone() === "danger"',
     '[class.text-fg]': 'tone() !== "danger"',
+    // A choice (radio) item when `checked` is set; CDK's own role is overridden here.
+    '[attr.role]': 'checked() === undefined ? "menuitem" : "menuitemradio"',
+    '[attr.aria-checked]': 'checked() === undefined ? null : checked()',
+    '[class.font-medium]': '!!checked()',
   },
   template: `
+    @if (checked() !== undefined) {
+      <span class="flex size-[15px] shrink-0 items-center justify-center text-primary-600">
+        @if (checked()) {
+          <ui-icon name="check" [size]="15" />
+        }
+      </span>
+    }
     @if (icon()) {
       <ui-icon [name]="icon()!" [size]="15" class="opacity-80" />
     }
@@ -53,6 +65,8 @@ export class UiMenu {}
 })
 export class UiMenuItem {
   readonly icon = input<IconName>();
+  /** Makes the item one choice of a set (menuitemradio) with a check mark when true. */
+  readonly checked = input<boolean | undefined>(undefined);
   readonly tone = input<'default' | 'danger'>('default');
 }
 

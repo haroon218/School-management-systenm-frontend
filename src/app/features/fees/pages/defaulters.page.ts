@@ -124,6 +124,7 @@ import { type Defaulter, OVERDUE_BUCKETS, daysTone } from '../data-access/paymen
       <ui-card flush>
         <ui-data-table
           [columns]="columns"
+          trackBy="student_id"
           [rows]="store.items()"
           [loading]="store.loading()"
           clickable
