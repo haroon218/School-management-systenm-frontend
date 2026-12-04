@@ -14,6 +14,14 @@ import type {
   StudentProfileInput,
   StudentSummary,
 } from './students.models';
+import {
+  autoMap,
+  type ImportRequest,
+  type ImportRowError,
+  MAX_IMPORT_ROWS,
+  parseCsv,
+  type StudentImport,
+} from './import.models';
 
 const fail = (status: number, code: string, detail: string) =>
   new HttpErrorResponse({ status, error: { type: '', title: detail, status, code, detail } });
@@ -565,4 +573,283 @@ export class StudentsDemoBackend {
       );
     this.links = this.links.filter((x) => x !== l);
   }
+
+  // ── CSV import (a dry run of the real admission, like the backend) ────────
+  private imports: (StudentImport & {
+    rows: { line: number; data: Record<string, string> }[];
+    readyAt: number;
+    skip: boolean;
+  })[] = [];
+
+  createImport(req: ImportRequest): StudentImport {
+    const { headers, rows } = parseCsv(req.csv);
+    const mapping = { ...autoMap(headers), ...(req.mapping ?? {}) };
+    const used = Object.values(mapping).filter(Boolean);
+    const csvErr = (detail: string) =>
+      new HttpErrorResponse({
+        status: 422,
+        error: {
+          type: '',
+          title: 'Validation failed',
+          status: 422,
+          code: 'validation_failed',
+          detail,
+          errors: [{ field: 'csv', code: 'invalid_csv', message: detail }],
+        },
+      });
+    if (!rows.length) throw csvErr('The file has no data rows.');
+    if (rows.length > MAX_IMPORT_ROWS) throw csvErr('The file has more than 2000 rows; split it.');
+    if (
+      (!used.includes('first_name') && !used.includes('name')) ||
+      !used.includes('dob') ||
+      !used.includes('gender')
+    )
+      throw csvErr('The header row must include first_name (or name), dob and gender.');
+    if (used.includes('class') && !req.academic_year_id)
+      throw new HttpErrorResponse({
+        status: 422,
+        error: {
+          type: '',
+          title: 'Validation failed',
+          status: 422,
+          code: 'validation_failed',
+          detail: 'Choose the academic year to enroll the students in.',
+          errors: [
+            { field: 'academic_year_id', code: 'required', message: 'Choose the academic year.' },
+          ],
+        },
+      });
+    const imp = {
+      id: nid('imp'),
+      entity: 'students',
+      branch_id: req.branch_id,
+      academic_year_id: req.academic_year_id ?? null,
+      file_name: req.file_name ?? null,
+      status: 'validating' as const,
+      total_rows: rows.length,
+      error_rows: 0,
+      committed_rows: 0,
+      mapping: Object.fromEntries(Object.entries(mapping).filter(([, f]) => f)),
+      ignored_columns: headers.filter((h) => h && !mapping[h]),
+      errors: [],
+      failure: null,
+      created_by: null,
+      created_at: new Date().toISOString(),
+      finished_at: null,
+      rows: rows.map((r, i) => ({
+        line: i + 2,
+        data: Object.fromEntries(
+          headers.flatMap((h, c) =>
+            mapping[h] && r[c]?.trim() ? [[mapping[h], r[c].trim()]] : [],
+          ),
+        ),
+      })),
+      readyAt: Date.now() + 1200,
+      skip: false,
+    };
+    this.imports.unshift(imp);
+    return this.importView(imp);
+  }
+
+  listImports(): StudentImport[] {
+    return this.imports.map((i) => this.importView(this.advance(i)));
+  }
+
+  getImport(id: string): StudentImport {
+    const imp = this.imports.find((i) => i.id === id);
+    if (!imp) throw fail(404, 'not_found', 'Import not found.');
+    return this.importView(this.advance(imp));
+  }
+
+  commitImport(id: string, skipInvalid: boolean): StudentImport {
+    const imp = this.imports.find((i) => i.id === id);
+    if (!imp) throw fail(404, 'not_found', 'Import not found.');
+    this.advance(imp);
+    if (imp.status !== 'validated')
+      throw fail(409, 'import_not_ready', "The import isn't ready to commit.");
+    if (imp.error_rows > 0 && !skipInvalid)
+      throw fail(
+        422,
+        'import_has_errors',
+        'Fix the rows with errors, or commit with skip_invalid.',
+      );
+    if (imp.error_rows >= imp.total_rows)
+      throw fail(422, 'import_empty', 'No valid rows to import.');
+    Object.assign(imp, { status: 'committing', skip: skipInvalid, readyAt: Date.now() + 1500 });
+    return this.importView(imp);
+  }
+
+  private importView(i: (typeof this.imports)[number]): StudentImport {
+    const { rows, readyAt: _r, skip: _s, ...view } = i;
+    return { ...view, preview: rows.slice(0, 10).map((r) => r.data) };
+  }
+
+  /** Moves a validating/committing import on once its simulated job has "run". */
+  private advance(imp: (typeof this.imports)[number]) {
+    if (Date.now() < imp.readyAt) return imp;
+    if (imp.status === 'validating') {
+      const errors = this.dryRun(imp, false);
+      Object.assign(imp, {
+        status: 'validated',
+        errors,
+        error_rows: new Set(errors.map((e) => e.row)).size,
+      });
+    } else if (imp.status === 'committing') {
+      const bad = new Set(imp.errors.map((e) => e.row));
+      const before = this.students.length;
+      this.dryRun(imp, true, bad);
+      Object.assign(imp, {
+        status: 'done',
+        committed_rows: this.students.length - before,
+        finished_at: new Date().toISOString(),
+      });
+    }
+    return imp;
+  }
+
+  private dryRun(
+    imp: (typeof this.imports)[number],
+    keep: boolean,
+    skipLines = new Set<number>(),
+  ): ImportRowError[] {
+    const snap = keep
+      ? null
+      : structuredClone({
+          students: this.students,
+          guardians: this.guardians,
+          links: this.links,
+          enrollments: this.enrollments,
+          admissionSeq: this.admissionSeq,
+        });
+    const errors: ImportRowError[] = [];
+    for (const { line, data } of imp.rows) {
+      if (skipLines.has(line)) continue;
+      try {
+        this.create(this.importRequest(imp, data));
+      } catch (e) {
+        const err = e as HttpErrorResponse & { field?: string };
+        const code = (err.error as { code: string }).code;
+        errors.push({
+          row: line,
+          field: err.field ?? IMPORT_FIELD_FOR[code],
+          code,
+          message: (err.error as { detail: string }).detail,
+        });
+      }
+    }
+    if (snap) Object.assign(this, snap);
+    return errors;
+  }
+
+  private importRequest(
+    imp: { branch_id: string | null; academic_year_id: string | null },
+    row: Record<string, string>,
+  ): StudentCreateRequest {
+    const bad = (field: string, code: string, msg: string) =>
+      Object.assign(fail(422, code, msg), { field });
+    let first = row['first_name'] ?? '';
+    let last = row['last_name'] ?? '';
+    if (!first && row['name']) {
+      const parts = row['name'].split(/\s+/);
+      last = parts.length > 1 ? parts.pop()! : '';
+      first = parts.join(' ');
+    }
+    if (!first) throw bad('first_name', 'required', 'First name is required.');
+    const dob = normDate(row['dob'] ?? '');
+    if (!dob) throw bad('dob', 'invalid', 'Date of birth must be a date like 14/03/2017.');
+    if (dob > new Date().toISOString().slice(0, 10))
+      throw bad('dob', 'future', 'Date of birth is in the future.');
+    const gender = (
+      {
+        m: 'male',
+        male: 'male',
+        boy: 'male',
+        f: 'female',
+        female: 'female',
+        girl: 'female',
+        other: 'other',
+      } as const
+    )[(row['gender'] ?? '').toLowerCase() as 'm'];
+    if (!gender) throw bad('gender', 'oneof', 'Gender must be male, female or other.');
+    const req: StudentCreateRequest = {
+      branch_id: imp.branch_id ?? 'b-main',
+      first_name: first,
+      last_name: last,
+      dob,
+      gender,
+      guardians: [],
+    };
+    if (row['admission_no']) req.admission_no = row['admission_no'];
+    if (row['blood_group']) req.blood_group = row['blood_group'].toUpperCase().replace(/ /g, '');
+    if (row['religion']) req.religion = row['religion'];
+    if (row['address']) req.address = { line1: row['address'] };
+    if (row['class']) {
+      const cls = CLASSES.find((c) => c.name.toLowerCase() === row['class'].toLowerCase());
+      if (!cls) throw bad('class', 'exists', `Class "${row['class']}" not found in this branch.`);
+      req.enrollment = { academic_year_id: imp.academic_year_id!, class_id: cls.id };
+      if (row['section']) {
+        const sec = SECTIONS.find(
+          (x) => x.class_id === cls.id && x.name.toLowerCase() === row['section'].toLowerCase(),
+        );
+        if (!sec)
+          throw bad(
+            'section',
+            'exists',
+            `Section "${row['section']}" not found in class "${row['class']}" for this year.`,
+          );
+        req.enrollment.section_id = sec.id;
+      }
+      if (row['roll_no']) req.enrollment.roll_no = row['roll_no'];
+    } else if (row['section'] || row['roll_no'])
+      throw bad('class', 'required', 'A section or roll number needs a class.');
+    for (const [prefix, rel] of [
+      ['father', 'father'],
+      ['mother', 'mother'],
+      ['guardian', ''],
+    ] as const) {
+      const name = row[`${prefix}_name`];
+      const phone = row[`${prefix}_phone`];
+      if (!name && !phone) continue;
+      if (!phone) throw bad(`${prefix}_phone`, 'required', 'A guardian needs a phone number.');
+      const flags = {
+        relationship: (rel ||
+          row['guardian_relationship']?.toLowerCase() ||
+          'guardian') as LinkFlags['relationship'],
+        is_primary_contact: req.guardians.length === 0,
+        is_fee_payer: req.guardians.length === 0,
+        can_pickup: true,
+        lives_with: true,
+      };
+      const digits = phone.replace(/\D/g, '');
+      const found = this.guardians.find((g) => g.phone.replace(/\D/g, '') === digits);
+      if (found) req.guardians.push({ guardian_id: found.id, ...flags });
+      else if (!name) throw bad(`${prefix}_name`, 'required', 'A new guardian needs a name.');
+      else
+        req.guardians.push({
+          guardian: { full_name: name, phone, email: row[`${prefix}_email`] || null },
+          ...flags,
+        });
+    }
+    return req;
+  }
+}
+
+const IMPORT_FIELD_FOR: Record<string, string> = {
+  admission_no_taken: 'admission_no',
+  section_full: 'section',
+  roll_no_taken: 'roll_no',
+  year_closed: 'class',
+};
+
+/** YYYY-MM-DD or day-first DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY → ISO, or '' if invalid. */
+export function normDate(v: string): string {
+  const s = v.trim();
+  let y: number, m: number, d: number;
+  let r = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (r) [y, m, d] = [+r[1], +r[2], +r[3]];
+  else if ((r = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s))) [d, m, y] = [+r[1], +r[2], +r[3]];
+  else return '';
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return '';
+  return dt.toISOString().slice(0, 10);
 }

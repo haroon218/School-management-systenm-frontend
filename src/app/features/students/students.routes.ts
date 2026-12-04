@@ -17,6 +17,14 @@ const routes: Routes = [
     loadComponent: () => import('./pages/student-new.page').then((m) => m.StudentNewPage),
   },
   {
+    // The backend gates CSV import on students.student.export (bulk data in/out).
+    path: 'import',
+    title: 'Import students',
+    canMatch: [permissionGuard],
+    data: { permissions: ['students.student.export'] },
+    loadComponent: () => import('./pages/student-import.page').then((m) => m.StudentImportPage),
+  },
+  {
     path: ':id',
     title: 'Student',
     canMatch: [permissionGuard],

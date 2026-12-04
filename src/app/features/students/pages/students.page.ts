@@ -52,6 +52,15 @@ import {
       [description]="(ctx.branch()?.name ?? '') + ' · ' + (ctx.academicYear()?.name ?? '')"
       [breadcrumbs]="[{ label: 'People' }, { label: 'Students' }]"
     >
+      <a
+        uiButton
+        variant="outline"
+        icon="upload"
+        routerLink="/students/import"
+        *hasPermission="'students.student.export'"
+      >
+        Import
+      </a>
       <a uiButton icon="plus" routerLink="/students/new" *hasPermission="'students.student.create'">
         Add student
       </a>

@@ -83,3 +83,42 @@ describe('StudentsDemoBackend', () => {
     expect(d.get(s.id).guardians.length).toBe(1);
   });
 });
+
+describe('StudentsDemoBackend CSV import', () => {
+  it('dry-runs rows, then commits only the valid ones', () => {
+    vi.useFakeTimers();
+    try {
+      const d = new StudentsDemoBackend();
+      const before = d.students.length;
+      const csv = [
+        'Student Name,DOB,Sex,Grade,Section,Father,Father Mobile',
+        'Ayesha Malik,14/03/2017,F,Class 3,A,Imran Malik,0300-1112233',
+        'Hira Shah,31/02/2017,F,Class 3,A,Ali Shah,0333-1111111',
+        'Omar Farooq,05/05/2016,M,Class 9,,Farooq Khan,0345-2222222',
+      ].join('\n');
+      expect(code(() => d.createImport({ branch_id: 'b-main', csv }))).toBe('validation_failed');
+      const imp = d.createImport({ branch_id: 'b-main', academic_year_id: 'y-2627', csv });
+      expect(imp.status).toBe('validating');
+      expect(code(() => d.commitImport(imp.id, true))).toBe('import_not_ready');
+      vi.advanceTimersByTime(1500);
+      const v = d.getImport(imp.id);
+      expect(v.status).toBe('validated');
+      expect(v.error_rows).toBe(2);
+      expect(v.errors.map((e) => [e.row, e.field])).toEqual([
+        [3, 'dob'],
+        [4, 'class'],
+      ]);
+      expect(d.students.length).toBe(before); // dry run rolled back
+      expect(code(() => d.commitImport(imp.id, false))).toBe('import_has_errors');
+      d.commitImport(imp.id, true);
+      vi.advanceTimersByTime(2000);
+      const done = d.getImport(imp.id);
+      expect(done.status).toBe('done');
+      expect(done.committed_rows).toBe(1);
+      expect(d.students.length).toBe(before + 1);
+      expect(d.listImports()[0].id).toBe(imp.id);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -10,6 +10,7 @@ import {
   type ListResponse,
 } from '../../../core/http/api.models';
 import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
+import type { ImportRequest, StudentImport } from './import.models';
 import { StudentsDemoBackend } from './students.demo';
 import type {
   ClassOption,
@@ -138,6 +139,33 @@ export class StudentsApi {
     return (
       this.demo((d) => d.unlinkGuardian(studentId, guardianId)) ??
       this.send('DELETE', `/students/${studentId}/guardians/${guardianId}`)
+    );
+  }
+
+  // ── CSV import ───────────────────────────────────────────────────────────
+  imports(): Observable<StudentImport[]> {
+    return this.demo((d) => d.listImports()) ?? this.fetch('/students/imports');
+  }
+
+  startImport(req: ImportRequest): Observable<StudentImport> {
+    return this.demo((d) => d.createImport(req)) ?? this.send('POST', '/students/imports', req);
+  }
+
+  getImport(id: string): Observable<StudentImport> {
+    return (
+      this.demo((d) => d.getImport(id)) ??
+      this.http
+        .get<ItemResponse<StudentImport>>(`${this.api}/students/imports/${id}`, {
+          context: silent(),
+        })
+        .pipe(map((r) => r.data))
+    );
+  }
+
+  commitImport(id: string, skipInvalid: boolean): Observable<StudentImport> {
+    return (
+      this.demo((d) => d.commitImport(id, skipInvalid)) ??
+      this.send('POST', `/students/imports/${id}/commit`, { skip_invalid: skipInvalid })
     );
   }
 }

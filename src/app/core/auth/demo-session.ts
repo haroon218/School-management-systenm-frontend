@@ -24,6 +24,7 @@ export const DEMO_ME: Me = {
     'students.student.create',
     'students.student.update',
     'students.student.delete',
+    'students.student.export',
     'students.guardian.manage',
     'academics.structure.view',
     'academics.structure.manage',
