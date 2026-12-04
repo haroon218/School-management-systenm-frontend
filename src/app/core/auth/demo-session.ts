@@ -23,6 +23,8 @@ export const DEMO_ME: Me = {
     'students.student.view',
     'students.student.create',
     'academics.structure.view',
+    'academics.structure.manage',
+    'academics.assignment.manage',
     'hr.employee.view',
     'fees.invoice.view',
     'fees.payment.create',

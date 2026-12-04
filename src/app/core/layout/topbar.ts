@@ -74,11 +74,10 @@ import { ThemeService } from '../theme/theme.service';
           uiSelect
           class="hidden w-40! sm:block"
           aria-label="Branch"
-          [value]="ctx.branchId()"
           (change)="ctx.selectBranch($any($event.target).value)"
         >
           @for (b of ctx.branches(); track b.id) {
-            <option [value]="b.id">{{ b.name }}</option>
+            <option [value]="b.id" [selected]="b.id === ctx.branchId()">{{ b.name }}</option>
           }
         </select>
       }
@@ -86,11 +85,10 @@ import { ThemeService } from '../theme/theme.service';
         uiSelect
         class="hidden w-28! sm:block"
         aria-label="Academic year"
-        [value]="ctx.academicYearId()"
         (change)="ctx.selectAcademicYear($any($event.target).value)"
       >
         @for (y of ctx.yearsForBranch(); track y.id) {
-          <option [value]="y.id">{{ y.name }}</option>
+          <option [value]="y.id" [selected]="y.id === ctx.academicYearId()">{{ y.name }}</option>
         }
       </select>
 

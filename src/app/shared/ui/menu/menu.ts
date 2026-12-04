@@ -27,7 +27,14 @@ export class UiMenu {}
 @Component({
   selector: 'button[uiMenuItem]',
   imports: [UiIcon],
-  hostDirectives: [CdkMenuItem],
+  // Outputs/inputs of a host directive must be re-exposed, or (cdkMenuItemTriggered) silently never fires.
+  hostDirectives: [
+    {
+      directive: CdkMenuItem,
+      inputs: ['cdkMenuItemDisabled'],
+      outputs: ['cdkMenuItemTriggered'],
+    },
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     type: 'button',

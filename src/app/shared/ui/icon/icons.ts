@@ -3,8 +3,10 @@
  * To add an icon: import it from 'lucide' (PascalCase name from lucide.dev) and add it to ICONS with a kebab-case key.
  */
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   Bell,
   BookOpen,
   Bus,
@@ -16,6 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsUpDown,
+  Copy,
   CircleAlert,
   CircleCheck,
   ClipboardList,
@@ -67,8 +70,10 @@ import {
 } from 'lucide';
 
 export const ICONS = {
+  'arrow-down': ArrowDown,
   'arrow-left': ArrowLeft,
   'arrow-right': ArrowRight,
+  'arrow-up': ArrowUp,
   bell: Bell,
   'book-open': BookOpen,
   bus: Bus,
@@ -80,6 +85,7 @@ export const ICONS = {
   'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,
   'chevrons-up-down': ChevronsUpDown,
+  copy: Copy,
   'circle-alert': CircleAlert,
   'circle-check': CircleCheck,
   clipboard: ClipboardList,
