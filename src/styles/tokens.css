@@ -1,0 +1,69 @@
+/*
+ * Design tokens — single source of truth for colour, radius, shadow, motion.
+ * Components use the SEMANTIC Tailwind classes generated from these (bg-surface, text-fg, border-border,
+ * bg-primary-600 …), never raw hex values. See docs/DESIGN_SYSTEM.md.
+ *
+ * Tenant branding: set --brand-h (hue 0–360) at runtime on <html> to recolour the whole primary scale.
+ */
+
+:root {
+  --brand-h: 262; /* default: royal blue (OKLCH hue) */
+  --brand-c: 0.2; /* chroma */
+
+  /* Primary scale derived from one hue (OKLCH keeps perceived lightness consistent across hues). */
+  --primary-50: oklch(0.97 calc(var(--brand-c) * 0.12) var(--brand-h));
+  --primary-100: oklch(0.94 calc(var(--brand-c) * 0.25) var(--brand-h));
+  --primary-200: oklch(0.88 calc(var(--brand-c) * 0.45) var(--brand-h));
+  --primary-300: oklch(0.8 calc(var(--brand-c) * 0.7) var(--brand-h));
+  --primary-400: oklch(0.7 calc(var(--brand-c) * 0.9) var(--brand-h));
+  --primary-500: oklch(0.6 var(--brand-c) var(--brand-h));
+  --primary-600: oklch(0.53 var(--brand-c) var(--brand-h));
+  --primary-700: oklch(0.46 calc(var(--brand-c) * 0.92) var(--brand-h));
+  --primary-800: oklch(0.39 calc(var(--brand-c) * 0.8) var(--brand-h));
+  --primary-900: oklch(0.32 calc(var(--brand-c) * 0.65) var(--brand-h));
+
+  /* Semantic surfaces — light theme */
+  --bg: oklch(0.985 0.003 265);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.97 0.005 265);
+  --surface-3: oklch(0.94 0.008 265);
+  --fg: oklch(0.23 0.02 265);
+  --fg-muted: oklch(0.48 0.02 265);
+  --fg-subtle: oklch(0.62 0.015 265);
+  --border: oklch(0.91 0.008 265);
+  --border-strong: oklch(0.84 0.012 265);
+  --ring: var(--primary-500);
+  --overlay: oklch(0.2 0.02 265 / 0.45);
+
+  --success: oklch(0.62 0.15 155);
+  --success-soft: oklch(0.95 0.05 155);
+  --warning: oklch(0.72 0.15 70);
+  --warning-soft: oklch(0.96 0.06 85);
+  --danger: oklch(0.58 0.21 25);
+  --danger-soft: oklch(0.95 0.04 25);
+  --info: oklch(0.6 0.14 235);
+  --info-soft: oklch(0.95 0.035 235);
+
+  --shadow-color: 265 20% 20%;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: oklch(0.16 0.012 265);
+  --surface: oklch(0.2 0.014 265);
+  --surface-2: oklch(0.235 0.016 265);
+  --surface-3: oklch(0.28 0.018 265);
+  --fg: oklch(0.94 0.008 265);
+  --fg-muted: oklch(0.72 0.015 265);
+  --fg-subtle: oklch(0.58 0.015 265);
+  --border: oklch(0.3 0.016 265);
+  --border-strong: oklch(0.38 0.02 265);
+  --overlay: oklch(0 0 0 / 0.6);
+
+  --success-soft: oklch(0.3 0.06 155);
+  --warning-soft: oklch(0.32 0.06 75);
+  --danger-soft: oklch(0.3 0.08 25);
+  --info-soft: oklch(0.3 0.06 235);
+  --shadow-color: 265 30% 2%;
+  color-scheme: dark;
+}

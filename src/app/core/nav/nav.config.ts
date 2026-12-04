@@ -1,0 +1,185 @@
+import type { IconName } from '../../shared/ui/icon/icons';
+
+export interface NavItem {
+  label: string;
+  icon: IconName;
+  link: string;
+  /** Visible if the user holds ANY of these (empty = everyone). */
+  permissions?: string[];
+  /** Product module code (docs/product/MODULES.md) — used for plan feature gating later. */
+  module?: string;
+}
+
+export interface NavSection {
+  title: string;
+  items: NavItem[];
+}
+
+/**
+ * Sidebar navigation for the School Admin portal. Add a module's entry here when its routes ship.
+ * Items whose feature isn't built yet route to the "coming soon" page (see app.routes.ts).
+ */
+export const ADMIN_NAV: NavSection[] = [
+  {
+    title: 'Overview',
+    items: [
+      {
+        label: 'Dashboard',
+        icon: 'dashboard',
+        link: '/dashboard',
+        permissions: ['reports.dashboard.view'],
+      },
+    ],
+  },
+  {
+    title: 'People',
+    items: [
+      {
+        label: 'Students',
+        icon: 'graduation-cap',
+        link: '/students',
+        permissions: ['students.student.view'],
+        module: 'M04',
+      },
+      {
+        label: 'Admissions',
+        icon: 'user-plus',
+        link: '/admissions',
+        permissions: ['admissions.application.view'],
+        module: 'M05',
+      },
+      {
+        label: 'Staff',
+        icon: 'users',
+        link: '/staff',
+        permissions: ['hr.employee.view'],
+        module: 'M06',
+      },
+    ],
+  },
+  {
+    title: 'Academics',
+    items: [
+      {
+        label: 'Classes & Subjects',
+        icon: 'school',
+        link: '/academics',
+        permissions: ['academics.structure.view'],
+        module: 'M03',
+      },
+      {
+        label: 'Attendance',
+        icon: 'user-check',
+        link: '/attendance',
+        permissions: ['attendance.record.view'],
+        module: 'M08',
+      },
+      {
+        label: 'Timetable',
+        icon: 'calendar',
+        link: '/timetable',
+        permissions: ['timetable.view'],
+        module: 'M09',
+      },
+      {
+        label: 'Exams & Results',
+        icon: 'clipboard',
+        link: '/exams',
+        permissions: ['exams.exam.view'],
+        module: 'M10',
+      },
+      {
+        label: 'Homework',
+        icon: 'book-open',
+        link: '/learning',
+        permissions: ['learning.homework.view'],
+        module: 'M11',
+      },
+    ],
+  },
+  {
+    title: 'Finance',
+    items: [
+      {
+        label: 'Fees',
+        icon: 'receipt',
+        link: '/fees',
+        permissions: ['fees.invoice.view'],
+        module: 'M07',
+      },
+      {
+        label: 'Payroll',
+        icon: 'wallet',
+        link: '/payroll',
+        permissions: ['payroll.run.view'],
+        module: 'M13',
+      },
+      {
+        label: 'Accounts',
+        icon: 'landmark',
+        link: '/accounts',
+        permissions: ['accounts.ledger.view'],
+        module: 'M14',
+      },
+    ],
+  },
+  {
+    title: 'Campus',
+    items: [
+      {
+        label: 'Communication',
+        icon: 'megaphone',
+        link: '/communication',
+        permissions: ['comms.announcement.view'],
+        module: 'M12',
+      },
+      {
+        label: 'Activities',
+        icon: 'trophy',
+        link: '/activities',
+        permissions: ['activities.view'],
+        module: 'M15',
+      },
+      {
+        label: 'Library',
+        icon: 'library',
+        link: '/library',
+        permissions: ['library.view'],
+        module: 'M16',
+      },
+      {
+        label: 'Transport',
+        icon: 'bus',
+        link: '/transport',
+        permissions: ['transport.view'],
+        module: 'M17',
+      },
+    ],
+  },
+  {
+    title: 'Administration',
+    items: [
+      {
+        label: 'Reports',
+        icon: 'chart',
+        link: '/reports',
+        permissions: ['reports.dashboard.view'],
+        module: 'M23',
+      },
+      {
+        label: 'Users & Roles',
+        icon: 'shield',
+        link: '/settings/users',
+        permissions: ['iam.user.view'],
+        module: 'M01',
+      },
+      {
+        label: 'Settings',
+        icon: 'settings',
+        link: '/settings',
+        permissions: ['school.settings.manage'],
+        module: 'M02',
+      },
+    ],
+  },
+];

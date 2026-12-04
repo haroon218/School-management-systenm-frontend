@@ -1,0 +1,129 @@
+<div class="grid min-h-dvh lg:grid-cols-2">
+  <!-- Brand panel -->
+  <section
+    class="relative hidden overflow-hidden bg-primary-700 p-12 text-white lg:flex lg:flex-col lg:justify-between"
+    aria-hidden="true"
+  >
+    <div
+      class="absolute inset-0 opacity-40"
+      style="
+        background:
+          radial-gradient(60% 50% at 20% 10%, var(--primary-400) 0%, transparent 70%),
+          radial-gradient(50% 40% at 90% 80%, var(--primary-500) 0%, transparent 70%);
+      "
+    ></div>
+    <div class="relative flex items-center gap-3">
+      <span class="flex size-10 items-center justify-center rounded-xl bg-white/15 backdrop-blur">
+        <ui-icon name="graduation-cap" [size]="22" />
+      </span>
+      <span class="text-lg font-semibold">Campus OS</span>
+    </div>
+    <div class="relative max-w-md">
+      <h2 class="text-3xl leading-tight font-semibold tracking-tight">
+        Run your whole school from one calm, fast workspace.
+      </h2>
+      <p class="mt-4 text-primary-100">
+        Admissions, attendance, timetables, exams, fees and payroll, with live dashboards for every
+        role.
+      </p>
+      <dl class="mt-10 grid grid-cols-3 gap-6">
+        <div>
+          <dt class="text-xs text-primary-200">Modules</dt>
+          <dd class="mt-1 text-2xl font-semibold">25</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-primary-200">Portals</dt>
+          <dd class="mt-1 text-2xl font-semibold">6</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-primary-200">Uptime</dt>
+          <dd class="mt-1 text-2xl font-semibold">99.9%</dd>
+        </div>
+      </dl>
+    </div>
+    <p class="relative text-xs text-primary-200">© 2026 Campus OS</p>
+  </section>
+
+  <!-- Form -->
+  <main class="flex items-center justify-center bg-bg px-4 py-12 sm:px-8">
+    <div class="w-full max-w-sm">
+      <div class="mb-8 lg:hidden">
+        <span class="flex size-10 items-center justify-center rounded-xl bg-primary-600 text-white">
+          <ui-icon name="graduation-cap" [size]="22" />
+        </span>
+      </div>
+      <h1 class="text-2xl font-semibold tracking-tight text-fg">Welcome back</h1>
+      <p class="mt-1.5 text-sm text-fg-muted">Sign in to your school workspace.</p>
+
+      @if (error()) {
+        <div
+          class="mt-6 flex gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2.5 text-sm text-danger"
+          role="alert"
+        >
+          <ui-icon name="circle-alert" [size]="18" class="mt-px" />
+          <span>{{ error() }}</span>
+        </div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="submit()" class="mt-6 flex flex-col gap-4" novalidate>
+        <ui-form-field label="Email or phone" for="login" [error]="fieldError('login')">
+          <input
+            uiInput
+            id="login"
+            formControlName="login"
+            autocomplete="username"
+            placeholder="you@school.edu"
+            [attr.aria-invalid]="!!fieldError('login')"
+          />
+        </ui-form-field>
+
+        <ui-form-field label="Password" for="password" [error]="fieldError('password')">
+          <div class="relative">
+            <input
+              uiInput
+              id="password"
+              formControlName="password"
+              [type]="showPassword() ? 'text' : 'password'"
+              autocomplete="current-password"
+              class="pr-10"
+              [attr.aria-invalid]="!!fieldError('password')"
+            />
+            <button
+              type="button"
+              class="absolute top-1/2 right-2.5 -translate-y-1/2 text-fg-subtle hover:text-fg"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              (click)="showPassword.set(!showPassword())"
+            >
+              <ui-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="16" />
+            </button>
+          </div>
+        </ui-form-field>
+
+        <div class="flex items-center justify-between">
+          <label class="flex items-center gap-2 text-sm text-fg-muted">
+            <input type="checkbox" uiCheckbox formControlName="remember" /> Keep me signed in
+          </label>
+          <a href="#" class="text-sm font-medium text-primary-600 hover:underline"
+            >Forgot password?</a
+          >
+        </div>
+
+        <button uiButton type="submit" size="lg" block [loading]="loading()">Sign in</button>
+      </form>
+
+      @if (demoMode) {
+        <div class="mt-6 flex items-center gap-3 text-xs text-fg-subtle">
+          <span class="h-px flex-1 bg-border"></span>or<span class="h-px flex-1 bg-border"></span>
+        </div>
+        <button uiButton variant="outline" size="lg" block class="mt-6" icon="eye" (click)="demo()">
+          Explore demo workspace
+        </button>
+      }
+
+      <p class="mt-8 text-center text-sm text-fg-muted">
+        New school?
+        <a href="#" class="font-medium text-primary-600 hover:underline">Start a free trial</a>
+      </p>
+    </div>
+  </main>
+</div>
