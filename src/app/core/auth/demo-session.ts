@@ -29,6 +29,11 @@ export const DEMO_ME: Me = {
     'fees.setup.view',
     'school.settings.manage',
     'iam.user.view',
+    'iam.user.create',
+    'iam.user.update',
+    'iam.role.view',
+    'iam.role.manage',
+    'iam.audit.view',
   ],
   branches: [
     { id: 'b-main', name: 'Main Campus', code: 'MAIN', is_main: true },

@@ -73,7 +73,7 @@ export class LoginPage {
   }
 
   private goNext() {
-    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/dashboard';
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/';
     return this.router.navigateByUrl(returnUrl);
   }
 }

@@ -4,11 +4,12 @@
 
 ## Next up
 
-**Phase 1 · F1.9 Users & roles** (backend 1.5 ✅): users list + invite drawer (role, branch scope), resend/cancel invite,
-suspend; roles list + permission matrix editor (grouped by module from `GET /permissions`); audit log list with
-filters; public `/accept-invite/:token` page (new account sets a password; existing account just accepts), reusing
-`AuthService.startSession`. Then F1.4 settings, F1.7 academics, F1.5/F1.6 students, F1.10–F1.13 fees + dashboards
-(backend for all of Phase 1 is done: see backend `api/openapi.yaml` 0.15.0).
+**Phase 1 · F1.4 Settings** (backend 1.6/1.6b ✅): `/settings` hub — school profile (logo via `FileUploadService`,
+brand hue), branches CRUD (plan limit), academic years (create/activate/close) + terms, calendar & weekly offs,
+preferences (settings registry with branch overrides), number sequences. The IAM `settings` children are mounted
+after `roadmapRoutes` in `app.routes.ts` (a lazy parent swallows unmatched URLs); give F1.4 its own `settings`
+routes and merge the two. Then F1.7 academics, F1.5/F1.6 students, F1.8 staff, F1.10–F1.13 fees + dashboards.
+Known: the dashboard store still calls `/dashboards/admin` (backend is `/dashboard/admin`, different shape) → F1.13.
 
 ## Phase 0 — Foundation ✅
 
@@ -34,7 +35,7 @@ filters; public `/accept-invite/:token` page (new account sets a password; exist
 | F1.6  | Student import wizard                                                                    | M04    | 1.10        | ⬜     |
 | F1.7  | Classes/sections/subjects, curriculum matrix, teacher assignments                        | M03    | 1.7         | ⬜     |
 | F1.8  | Staff directory + profile (basic)                                                        | M06    | 1.8         | ⬜     |
-| F1.9  | Users & roles (permission matrix), audit log                                             | M01    | 1.5         | ⬜     |
+| F1.9  | Users & roles (permission matrix), audit log                                             | M01    | 1.5         | ✅     |
 | F1.10 | Fee setup (heads, structures matrix, installments, discount types, fines)                | M07    | 1.11–1.12   | ⬜     |
 | F1.11 | Invoice generation wizard + invoices list/detail + challan print                         | M07    | 1.13        | ⬜     |
 | F1.12 | Fast cashier screen, payments, ledger, defaulters                                        | M07    | 1.14        | ⬜     |
@@ -44,6 +45,7 @@ filters; public `/accept-invite/:token` page (new account sets a password; exist
 
 ## Session log (newest first)
 
+- 2026-12-04 — F1.9: `features/iam` — users list (URL-synced filters, cursor paging, row menu: change roles, resend/cancel invite, suspend/reactivate), invite/manage drawer with role + branch-scope rows, roles page (list + permission matrix by module with tri-state select-all, clone, delete, unsaved-changes guard), audit log (type + date filters, before/after drawer), public `/accept-invite?token=` (new account sets a password, existing just accepts → `startSession`). In-memory demo backend for demo mode. Root `/` and login now land on the first permitted nav page. Verified end to end against the real API (invite → accept → teacher signs in). 51 tests green.
 - 2026-12-04 — F1.3: combobox (local/remote, ARIA combobox), date picker (typed day-first + calendar grid with keyboard, ISO values), switch, tooltip (CDK overlay), stepper, drawer (`DrawerService`), filter bar (debounced search), file upload (validation + progress list) and `FileUploadService` (pre-signed PUT → complete). All on `/dev/ui-kit`, checked in the browser. 41 tests green.
 - 2026-12-04 — F1.1/F1.2: shared auth layout, sign-up wizard (live slug check, region defaults, plan), forgot/reset password, login error mapping, `startSession`. Verified end to end against the real API with Playwright (sign-up → dashboard → reload restore → login). 27 tests green.
 - 2026-12-04 — Phase 0 done: Angular 22 scaffold, design system, shell, login, dashboard (demo data), docs, skills. Build + tests green.

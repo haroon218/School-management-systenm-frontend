@@ -30,13 +30,23 @@ export interface SignupResponse extends TokenResponse {
   tenant: { id: string; slug: string; name: string };
 }
 
+/** GET /public/invite — shown before the invitee accepts. */
+export interface InvitePreview {
+  school_name: string;
+  school_slug: string;
+  full_name: string;
+  email: string | null;
+  /** false when the person already has an account (they just accept). */
+  needs_password: boolean;
+}
+
 export interface SlugAvailability {
   slug: string;
   available: boolean;
   reason?: 'invalid' | 'reserved' | 'taken';
 }
 
-/** Signed-out endpoints: sign-up, slug check, password reset. */
+/** Signed-out endpoints: sign-up, slug check, password reset, invite acceptance. */
 @Injectable({ providedIn: 'root' })
 export class AuthApi {
   private readonly http = inject(HttpClient);
@@ -67,6 +77,26 @@ export class AuthApi {
       { email },
       { context: silent() },
     );
+  }
+
+  previewInvite(token: string): Observable<InvitePreview> {
+    return this.http
+      .get<ItemResponse<InvitePreview>>(`${this.api}/public/invite`, {
+        params: { token },
+        context: silent(),
+      })
+      .pipe(map((r) => r.data));
+  }
+
+  /** Joins the school (sets a password for a new account) and returns tokens for auto sign-in. */
+  acceptInvite(token: string, password?: string): Observable<TokenResponse> {
+    return this.http
+      .post<ItemResponse<TokenResponse>>(
+        `${this.api}/auth/accept-invite`,
+        { token, ...(password ? { password } : {}) },
+        { withCredentials: true, context: silent() },
+      )
+      .pipe(map((r) => r.data));
   }
 
   resetPassword(token: string, password: string): Observable<void> {

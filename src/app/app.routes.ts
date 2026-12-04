@@ -1,10 +1,12 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { environment } from '../environments/environment';
+import { AuthService } from './core/auth/auth.service';
 import { authGuard, guestGuard, permissionGuard } from './core/auth/guards';
 import { ADMIN_NAV } from './core/nav/nav.config';
 
 /** Every nav item without a real route yet gets a lazy "coming soon" page, so navigation always works. */
-const IMPLEMENTED = new Set(['/dashboard']);
+const IMPLEMENTED = new Set(['/dashboard', '/settings/users']);
 const roadmapRoutes: Routes = ADMIN_NAV.flatMap((s) => s.items)
   .filter((i) => !IMPLEMENTED.has(i.link))
   .map((i) => ({
@@ -14,6 +16,13 @@ const roadmapRoutes: Routes = ADMIN_NAV.flatMap((s) => s.items)
     canMatch: [permissionGuard],
     loadComponent: () => import('./features/system/coming-soon.page').then((m) => m.ComingSoonPage),
   }));
+
+/** First nav link the signed-in user holds a permission for. */
+function homeRedirect(): string {
+  const auth = inject(AuthService);
+  const first = ADMIN_NAV.flatMap((s) => s.items).find((i) => auth.canAny(i.permissions ?? []));
+  return first?.link ?? '/forbidden';
+}
 
 export const routes: Routes = [
   {
@@ -43,11 +52,19 @@ export const routes: Routes = [
       import('./features/auth/pages/reset-password.page').then((m) => m.ResetPasswordPage),
   },
   {
+    // Public: the invite email links here; works signed in or out (accepting signs you in).
+    path: 'accept-invite',
+    title: 'Accept invite',
+    loadComponent: () =>
+      import('./features/auth/pages/accept-invite.page').then((m) => m.AcceptInvitePage),
+  },
+  {
     path: '',
     canMatch: [authGuard],
     loadComponent: () => import('./core/layout/shell').then((m) => m.Shell),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      // Land on the first page this user may open (a teacher without dashboard access must not hit /forbidden).
+      { path: '', pathMatch: 'full', redirectTo: homeRedirect },
       {
         path: 'dashboard',
         title: 'Dashboard',
@@ -68,6 +85,12 @@ export const routes: Routes = [
             },
           ]),
       ...roadmapRoutes,
+      {
+        // Users, roles, audit log. Placed after roadmapRoutes so the exact /settings page (M02) wins;
+        // a lazy parent swallows URLs its children don't match instead of falling through.
+        path: 'settings',
+        loadChildren: () => import('./features/iam/iam.routes'),
+      },
       {
         path: 'forbidden',
         title: 'No access',
