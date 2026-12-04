@@ -1,10 +1,23 @@
+import { DialogRef } from '@angular/cdk/dialog';
 import { CdkMenuTrigger } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ThemeService } from '../../core/theme/theme.service';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import {
   DialogService,
+  DrawerService,
   ToastService,
+  UiCombobox,
+  UiDatePicker,
+  UiDrawerShell,
+  UiFileUpload,
+  UiFilterBar,
+  UiStepper,
+  UiSwitch,
+  UiTooltip,
+  type ComboOption,
+  type RejectedFile,
+  type UploadItem,
   UiAvatar,
   UiBadge,
   UiButton,
@@ -69,6 +82,13 @@ interface Row {
     UiSpinner,
     UiStatCard,
     UiTabs,
+    UiCombobox,
+    UiDatePicker,
+    UiFileUpload,
+    UiFilterBar,
+    UiStepper,
+    UiSwitch,
+    UiTooltip,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -240,6 +260,120 @@ interface Row {
         </ui-data-table>
         <ui-pagination summary="Showing 1–3" [hasNext]="true" />
       </ui-card>
+
+      <ui-card>
+        <ui-card-header
+          title="Forms & overlays"
+          description="Combobox, date picker, switch, tooltip, stepper, filter bar, file upload, drawer"
+        />
+        <div class="grid gap-6 p-5 md:grid-cols-2">
+          <ui-form-field
+            label="Class (local search)"
+            for="kit-combo-class"
+            hint="Type to filter; ↓/↑ and Enter"
+          >
+            <ui-combobox id="kit-combo-class" [options]="classes" placeholder="Choose a class" />
+          </ui-form-field>
+          <ui-form-field label="Student (remote search)" for="kit-student">
+            <ui-combobox
+              id="kit-student"
+              remote
+              [options]="found()"
+              [loading]="searching()"
+              (search)="findStudents($event)"
+              placeholder="Search by name or admission no."
+            />
+          </ui-form-field>
+          <ui-form-field label="Date of birth" for="kit-dob" hint="Type 4/12/2018 or pick">
+            <ui-date-picker id="kit-dob" max="2026-12-31" />
+          </ui-form-field>
+          <div class="flex flex-col gap-3">
+            <ui-switch [(checked)]="notify" description="Email parents when an invoice is issued"
+              >Notify parents</ui-switch
+            >
+            <ui-switch disabled>Disabled switch</ui-switch>
+            <div class="flex gap-2">
+              <button
+                uiButton
+                variant="outline"
+                size="icon"
+                icon="trash"
+                aria-label="Delete"
+                uiTooltip="Delete student"
+              ></button>
+              <button
+                uiButton
+                variant="outline"
+                size="icon"
+                icon="download"
+                aria-label="Export"
+                uiTooltip="Export CSV"
+                tooltipPosition="bottom"
+              ></button>
+              <button uiButton variant="outline" (click)="openDrawer()">Open drawer</button>
+            </div>
+          </div>
+          <div class="md:col-span-2">
+            <ui-stepper [steps]="steps" [(active)]="step" navigable />
+            <div class="mt-3 flex gap-2">
+              <button
+                uiButton
+                variant="outline"
+                size="sm"
+                [disabled]="step() === 0"
+                (click)="step.set(step() - 1)"
+              >
+                Back
+              </button>
+              <button
+                uiButton
+                size="sm"
+                [disabled]="step() === steps.length - 1"
+                (click)="step.set(step() + 1)"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+          <div class="md:col-span-2">
+            <ui-filter-bar
+              [(search)]="q"
+              placeholder="Search students"
+              [activeCount]="status() ? 1 : 0"
+              (clear)="status.set('')"
+            >
+              <select
+                uiSelect
+                class="w-40"
+                [value]="status()"
+                (change)="status.set($any($event.target).value)"
+                aria-label="Status"
+              >
+                <option value="">All statuses</option>
+                <option value="active">Active</option>
+                <option value="left">Left</option>
+              </select>
+              <div filter-actions>
+                <button uiButton variant="outline" icon="download">Export</button>
+              </div>
+            </ui-filter-bar>
+            <p class="mt-2 text-xs text-fg-muted">
+              search = "{{ q() }}", status = "{{ status() }}"
+            </p>
+          </div>
+          <div class="md:col-span-2">
+            <ui-file-upload
+              accept="application/pdf,image/*"
+              [maxBytes]="2097152"
+              multiple
+              [items]="uploads()"
+              (selected)="fakeUpload($event)"
+              (rejected)="rejected($event)"
+              (remove)="removeUpload($event)"
+            />
+          </div>
+        </div>
+      </ui-card>
     </div>
   `,
 })
@@ -295,6 +429,73 @@ export class UiKitPage {
     },
   ];
 
+  private readonly drawers = inject(DrawerService);
+  protected readonly classes: ComboOption[] = [
+    'Nursery',
+    'Prep',
+    'Grade 1',
+    'Grade 2',
+    'Grade 3',
+    'Grade 4',
+    'Grade 5',
+  ].map((c, i) => ({
+    value: 'c' + i,
+    label: c,
+    hint: i < 2 ? 'Early years' : 'Primary',
+    disabled: c === 'Prep',
+  }));
+  protected readonly found = signal<ComboOption[]>([]);
+  protected readonly searching = signal(false);
+  protected readonly notify = signal(true);
+  protected readonly steps = [
+    { label: 'Student', description: 'Name, DOB' },
+    { label: 'Guardians' },
+    { label: 'Enrollment' },
+    { label: 'Review' },
+  ];
+  protected readonly step = signal(1);
+  protected readonly q = signal('');
+  protected readonly status = signal('');
+  protected readonly uploads = signal<UploadItem[]>([]);
+
+  protected findStudents(q: string): void {
+    this.searching.set(true);
+    setTimeout(() => {
+      const all = this.rows.map((r) => ({ value: r.id, label: r.name, hint: r.class_name }));
+      this.found.set(all.filter((o) => o.label.toLowerCase().includes(q.toLowerCase())));
+      this.searching.set(false);
+    }, 400);
+  }
+
+  protected fakeUpload(files: File[]): void {
+    for (const f of files) {
+      const item: UploadItem = { name: f.name, size: f.size, status: 'uploading', progress: 0 };
+      this.uploads.update((u) => [...u, item]);
+      let p = 0;
+      const t = setInterval(() => {
+        p += 20;
+        this.uploads.update((u) =>
+          u.map((x) =>
+            x.name === f.name ? { ...x, progress: p, status: p >= 100 ? 'done' : 'uploading' } : x,
+          ),
+        );
+        if (p >= 100) clearInterval(t);
+      }, 200);
+    }
+  }
+
+  protected rejected(bad: RejectedFile[]): void {
+    for (const b of bad) this.toast.warning(b.file.name, b.reason);
+  }
+
+  protected removeUpload(i: number): void {
+    this.uploads.update((u) => u.filter((_, k) => k !== i));
+  }
+
+  protected openDrawer(): void {
+    this.drawers.open(KitDrawer);
+  }
+
   protected async confirm(): Promise<void> {
     const ok = await this.dialogs.confirm({
       title: 'Void invoice INV-00231?',
@@ -304,4 +505,30 @@ export class UiKitPage {
     });
     this.toast.info(ok ? 'Confirmed' : 'Cancelled');
   }
+}
+
+@Component({
+  selector: 'app-kit-drawer',
+  imports: [UiDrawerShell, UiButton, UiFormField, UiInput, UiSwitch],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <ui-drawer-shell title="Edit fee head" description="Changes apply to future invoices.">
+      <div class="flex flex-col gap-4">
+        <ui-form-field label="Name" for="kd-name"
+          ><input uiInput id="kd-name" value="Tuition"
+        /></ui-form-field>
+        <ui-form-field label="Code" for="kd-code"
+          ><input uiInput id="kd-code" value="TUITION"
+        /></ui-form-field>
+        <ui-switch [checked]="true">Refundable</ui-switch>
+      </div>
+      <div drawer-footer>
+        <button uiButton variant="ghost" (click)="ref.close()">Cancel</button>
+        <button uiButton (click)="ref.close()">Save</button>
+      </div>
+    </ui-drawer-shell>
+  `,
+})
+class KitDrawer {
+  protected readonly ref = inject(DialogRef);
 }
