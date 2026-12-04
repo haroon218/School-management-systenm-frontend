@@ -36,6 +36,27 @@ const routes: Routes = [
     data: { permissions: ['school.academic_year.view'] },
     loadComponent: () => import('./pages/academic-years.page').then((m) => m.AcademicYearsPage),
   },
+  {
+    path: 'calendar',
+    title: 'Calendar',
+    canMatch: [permissionGuard],
+    data: { permissions: ['school.calendar.manage'] },
+    loadComponent: () => import('./pages/calendar.page').then((m) => m.CalendarPage),
+  },
+  {
+    path: 'infrastructure',
+    title: 'Infrastructure',
+    canMatch: [permissionGuard],
+    data: { permissions: ['school.infrastructure.manage'] },
+    loadComponent: () => import('./pages/infrastructure.page').then((m) => m.InfrastructurePage),
+  },
+  {
+    path: 'preferences',
+    title: 'Preferences',
+    canMatch: [permissionGuard],
+    data: { permissions: ['school.settings.manage'] },
+    loadComponent: () => import('./pages/preferences.page').then((m) => m.PreferencesPage),
+  },
 ];
 
 export default routes;

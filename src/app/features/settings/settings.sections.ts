@@ -8,7 +8,6 @@ export interface SettingsSection {
   link: string;
   permissions: string[];
   /** Not built yet: shown greyed out so admins know it's coming. */
-  soon?: boolean;
 }
 
 export const SETTINGS_SECTIONS: SettingsSection[] = [
@@ -39,7 +38,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     icon: 'calendar',
     link: '/settings/calendar',
     permissions: ['school.calendar.manage'],
-    soon: true,
   },
   {
     title: 'Infrastructure',
@@ -47,7 +45,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     icon: 'home',
     link: '/settings/infrastructure',
     permissions: ['school.infrastructure.manage'],
-    soon: true,
   },
   {
     title: 'Preferences & numbering',
@@ -55,7 +52,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     icon: 'settings',
     link: '/settings/preferences',
     permissions: ['school.settings.manage'],
-    soon: true,
   },
   {
     title: 'Users & roles',
