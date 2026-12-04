@@ -19,7 +19,7 @@ import { UiButton } from '../button/button';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class:
-      'flex h-dvh w-[min(100vw,var(--drawer-w,28rem))] flex-col border-l border-border bg-surface shadow-xl animate-slide-in-right',
+      'flex h-dvh w-full flex-col border-l border-border bg-surface shadow-xl animate-slide-in-right',
   },
   template: `
     <header class="flex items-start justify-between gap-4 border-b border-border px-5 py-4">

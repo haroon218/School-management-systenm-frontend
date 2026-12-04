@@ -22,7 +22,8 @@ export class MoneyPipe implements PipeTransform {
       currency,
       notation: opts.compact ? 'compact' : 'standard',
       maximumFractionDigits: opts.compact ? 1 : 2,
-      minimumFractionDigits: 0,
+      // Whole amounts show no decimals; anything else shows both ("29,587.50", not "29,587.5").
+      minimumFractionDigits: !opts.compact && minor % 100 !== 0 ? 2 : 0,
     });
     return fmt.format(minor / 100);
   }

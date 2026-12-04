@@ -125,20 +125,7 @@ export function sequencePreview(prefix: string, next: number, padding: number): 
   return prefix + String(Math.max(1, Math.trunc(next) || 1)).padStart(padding, '0');
 }
 
-/** "1,250.5" → 125050 (2 minor digits). Integer maths only; null when not a valid amount. */
-export function toMinor(text: string): number | null {
-  const s = text.replace(/,/g, '').trim();
-  const m = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(s);
-  if (!m) return null;
-  return Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
-}
-
-/** 125050 → "1250.50"; whole amounts drop the decimals ("1250"). */
-export function fromMinor(minor: number): string {
-  const whole = Math.trunc(minor / 100);
-  const frac = Math.abs(minor % 100);
-  return frac ? `${whole}.${String(frac).padStart(2, '0')}` : String(whole);
-}
+export { fromMinor, toMinor } from '../../../shared/utils/money';
 
 /** Grading bands are valid when grades are named, mins are 0–100, distinct, and one band starts at 0. */
 export function checkBands(bands: GradeBand[]): string | null {

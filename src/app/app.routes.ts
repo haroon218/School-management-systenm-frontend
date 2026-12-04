@@ -13,6 +13,7 @@ const IMPLEMENTED = new Set([
   '/academics',
   '/students',
   '/staff',
+  '/fees',
 ]);
 const roadmapRoutes: Routes = ADMIN_NAV.flatMap((s) => s.items)
   .filter((i) => !IMPLEMENTED.has(i.link))
@@ -99,6 +100,10 @@ export const routes: Routes = [
       {
         path: 'staff',
         loadChildren: () => import('./features/staff/staff.routes'),
+      },
+      {
+        path: 'fees',
+        loadChildren: () => import('./features/fees/fees.routes'),
       },
       {
         path: 'academics',

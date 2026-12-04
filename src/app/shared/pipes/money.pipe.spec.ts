@@ -12,6 +12,7 @@ describe('MoneyPipe', () => {
   it('formats minor units in tenant currency', () => {
     expect(pipe().transform(250_000)).toBe('$2,500');
     expect(pipe().transform(1999)).toBe('$19.99');
+    expect(pipe().transform(2_958_750)).toBe('$29,587.50');
   });
 
   it('supports compact notation and nulls', () => {

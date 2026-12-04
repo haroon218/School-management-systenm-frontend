@@ -4,13 +4,13 @@
 
 ## Next up
 
-**Phase 1 · F1.10 Fee setup** (backend 1.11–1.12 ✅): `features/fees` — `/fees/setup` tabs: fee heads (CRUD,
-defaults), structures (class × head matrix per year, amounts via `money` pipe / `*_minor`, copy from last year),
-installment plans, discount types (sibling tiers, staff child, manual), fine rules; `/fees/discounts` student
-discounts with approval queue (`fees.discount.approve`). Read `docs/UI_MODULES.md` M07 and backend `api/openapi.yaml`
-fees paths first. Then F1.11 invoice generation, F1.12 cashier, F1.13 dashboards. Known: the dashboard store still
-calls `/dashboards/admin` (backend is `/dashboard/admin`, different shape) → F1.13. A standalone `/guardians` list
-page is not built yet (guardians are managed from the student 360°).
+**Phase 1 · F1.11 Invoices** (backend 1.13 ✅): `features/fees` — invoice generation wizard (`/invoice-batches`:
+pick classes/sections + period → `/invoices/preview` → run batch, poll status), invoices list (`/invoices`: filters
+class/section/status/period, cursor paging, balance), invoice detail (lines, discounts, fines, payments, void with
+reason, waive fine) and a printable challan. Read `docs/UI_MODULES.md` M07 and backend `api/openapi.yaml` invoice paths
+first. Then F1.12 cashier/payments/ledger/defaulters, F1.13 dashboards. Known: the dashboard store still calls
+`/dashboards/admin` (backend is `/dashboard/admin`, different shape) → F1.13. A standalone `/guardians` list page is
+not built yet (guardians are managed from the student 360°). Fine rules live in Settings → Preferences (late-fee policy).
 
 ## Phase 0 — Foundation ✅
 
@@ -37,7 +37,7 @@ page is not built yet (guardians are managed from the student 360°).
 | F1.7  | Classes/sections/subjects, curriculum matrix, teacher assignments                        | M03    | 1.7         | ✅     |
 | F1.8  | Staff directory + profile (basic)                                                        | M06    | 1.8         | ✅     |
 | F1.9  | Users & roles (permission matrix), audit log                                             | M01    | 1.5         | ✅     |
-| F1.10 | Fee setup (heads, structures matrix, installments, discount types, fines)                | M07    | 1.11–1.12   | ⬜     |
+| F1.10 | Fee setup (heads, structures matrix, installments, discount types, fines)                | M07    | 1.11–1.12   | ✅     |
 | F1.11 | Invoice generation wizard + invoices list/detail + challan print                         | M07    | 1.13        | ⬜     |
 | F1.12 | Fast cashier screen, payments, ledger, defaulters                                        | M07    | 1.14        | ⬜     |
 | F1.13 | Fees dashboard; admin dashboard on the real API                                          | M23    | 1.15        | ⬜     |
@@ -46,6 +46,7 @@ page is not built yet (guardians are managed from the student 360°).
 
 ## Session log (newest first)
 
+- 2026-12-04 — F1.10 Fee setup: `features/fees` — fee heads (CRUD, add standard heads), structures page (class × head matrix for the switcher year with dirty cells, sticky save bar, per-year totals, copy from another year, read-only when the year is closed, category variants), structure drawer (per-line amount/frequency/months/due day, rename/activate/delete, installment plans with even-split helper, live amount preview and validation), discount types (manual/sibling tiers/staff child/category/early payment, caps, head scope, approval), `/fees/discounts` (status tabs with counts, grant drawer with student search, approve/reject/revoke with note). Fixed: drawers ignored their width (shell now fills the panel); `money` pipe shows 2 decimals for non-whole amounts. Verified in demo and on the real API. 95 tests green.
 - 2026-12-04 — F1.8 Staff: `features/staff` — directory (search name/code/phone/email, department/designation/teaching/status filters, cursor paging, table ↔ cards toggle remembered per browser), add/edit drawer (personal, job with designation → teaching flag, contact, emergency contact, qualifications list; PATCH sends only changed fields, "" clears; code fixed once issued), `/staff/:id` profile (job, personal & contact, qualifications, teaching tab with subjects per section + class-teacher-of from Academics, hidden without academics access; HR records placeholder), status drawer (exit date ≥ joining for leavers). Fixed: `ui-chart` threw NG0911 when the page was left before echarts loaded (spec added); mobile header wrap on student/staff profiles. Backend: PATCH employees `gender: ""` clears. Verified in demo and on the real API. 83 tests green.
 - 2026-12-04 — F1.6 Student import: `/students/import` wizard — CSV upload (5 MB, template download), column mapping with the backend's header aliases mirrored client-side (sample values, required-field chips, duplicate/section-needs-class checks, only overrides sent), server dry-run with polling (row errors by CSV line + preview of mapped columns), commit with skip-invalid confirm, progress and result, recent imports list that reopens a job. Demo backend runs a real snapshot/rollback dry run. Verified in demo and on the real API (F1.5 screens too); backend row messages made readable. 78 tests green.
 - 2026-12-04 — F1.5 Students: `features/students` — list (search incl. guardian phone, class/section/status filters, cursor paging, avatar rows), admission wizard (`/students/new`: profile → guardians via find-by-phone combobox or new, link flags, one primary → class/section/roll → review; server errors routed back to their step), 360° view (`/students/:id`: header with class/roll + medical banner, overview/guardians/history/siblings tabs, edit drawer, change section / enroll drawer, guardian add/edit/remove, archive). Demo backend mirrors the API's rules and codes. Verified in demo mode (desktop + mobile). 71 tests green.
