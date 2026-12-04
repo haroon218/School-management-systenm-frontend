@@ -135,7 +135,12 @@ export const ADMIN_NAV: NavSection[] = [
         label: 'Communication',
         icon: 'megaphone',
         link: '/communication',
-        permissions: ['comms.announcement.view'],
+        permissions: [
+          'comms.announcement.view',
+          'comms.announcement.manage',
+          'comms.template.manage',
+          'comms.delivery.view',
+        ],
         module: 'M12',
       },
       {

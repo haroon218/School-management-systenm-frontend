@@ -4,7 +4,7 @@
 
 ## Next up
 
-**F2.4 Results & report cards is done.** Next: **F2.5 Communication (M12)** waits on backend 2.5 (next up there); build notices/templates/outbox screens from `docs/UI_MODULES.md ## M12` once it lands. Also open: the M04 year-end promotion wizard (applies the combined-result promotion suggestions) once the backend has it. Not built yet: attendance leave requests and offline mark queue,
+**F2.5 Communication is done.** Next: **F2.6 Admissions (M05)** waits on backend 2.6 (next up there); build the enquiry → application → test → offer → admit pipeline from `docs/UI_MODULES.md ## M05` once it lands. Also open: messaging threads (`/communication/messages`, needs a backend), and the M04 year-end promotion wizard (applies the combined-result promotion suggestions) once the backend has it. Not built yet: attendance leave requests and offline mark queue,
 standalone `/guardians` list page, bulk challan printing, bulk reminders from defaulters, a real-API E2E spec
 (gate on `E2E_API=1`).
 
@@ -48,9 +48,11 @@ standalone `/guardians` list page, bulk challan printing, bulk reminders from de
 | F2.2 | Timetable: periods, week grids, substitutions; per-period attendance             | M09    | 2.2         | ✅     |
 | F2.3 | Exams: grading setup, date sheets, marks entry grid, moderation                  | M10    | 2.3         | ✅     |
 | F2.4 | Results: compute/publish/lock, ranks, remarks, combined results, report cards    | M10    | 2.4         | ✅     |
+| F2.5 | Communication: notices + receipts, templates, delivery log, bell, my notices     | M12    | 2.5         | ✅     |
 
 ## Session log (newest first)
 
+- 2026-12-04 — F2.5 Communication: `/communication` (notices by status with read/ack progress, search, load more), composer drawer (audience by staff roles / whole classes / section chips with a live reach count, email/SMS channels, acknowledgement, attachments via the `announcement` file type, schedule + expiry), `/communication/notices/:id` (reach/read/ack/waiting tiles, audience & channels, publish/schedule/edit/delete/archive, receipts table with not-read/everyone tabs), `/communication/templates` (per event × channel with sample previews, editor with variable chips inserted at the cursor, live preview, SMS length/parts, reset to default), `/communication/deliveries` (30-day stats, channel/status/event filters, `?announcement_id=`), `/notices` + `/notices/:id` (my notices two-pane reader with acknowledge and attachment download), topbar bell in core (`NotificationsService`: unread badge polled every minute, latest 10, mark read / all). 172 tests, communication E2E green.
 - 2026-12-04 — F2.4 Results & report cards: `/exams/:id/results` and `/exams/combined/:id` (stat tiles, compute/publish/unpublish/lock/reopen with confirms, stale banner, class/section filter, ranked table, subject averages, promotion suggestions tab), result drawer (subject marks, teacher/principal remarks), `/exams/combined` (weighted exams drawer with live validation), `/exams/co-scholastic` (section × term grade grid), `/exams/report-cards/:resultId` (print-ready card, PDF download → `pdf_unavailable` falls back to Print). `results.models.ts` ports calc.go (ranks, outcomes, weighting) for the demo backend. 159 tests, exams E2E green.
 - 2026-12-04 — F2.3 Exams: `features/exams` — exams list by stage, exam page (status stepper, per-class date sheet with paper drawer: components, pass marks, room, invigilators; mark-sheet matrix with approve-all), mark sheets (mine/everyone, to-do filters), keyboard-first marks grid (A/E flags, components, grades, live total/%/grade, row errors, autosave, submit/approve/return), grading scales + assessment types setup. Demo backend. 150 tests, 12/12 E2E green.
 - 2026-12-04 — F2.2 Timetable: `features/timetable` (section week editor with subject brush, cell drawer, clash highlighting, save/discard draft, publish with effective date, version history; teacher and room weeks; substitutions day with ranked cover candidates; bell schedules CRUD); mark page gains per-period registers (`?period=` pills from the day's lessons). Demo backend. 140 tests, 11/11 E2E green.

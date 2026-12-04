@@ -12,11 +12,13 @@ import {
 import { AuthService } from '../auth/auth.service';
 import { TenantContext } from '../auth/tenant-context';
 import { ThemeService } from '../theme/theme.service';
+import { NotificationBell } from './notification-bell';
 
 @Component({
   selector: 'app-topbar',
   imports: [
     CdkMenuTrigger,
+    NotificationBell,
     UiAvatar,
     UiButton,
     UiIcon,
@@ -149,18 +151,7 @@ import { ThemeService } from '../theme/theme.service';
         aria-label="Toggle theme"
         (click)="theme.toggle()"
       ></button>
-      <button
-        uiButton
-        variant="ghost"
-        size="icon"
-        icon="bell"
-        aria-label="Notifications"
-        class="relative"
-      >
-        <span
-          class="absolute top-2 right-2 size-2 rounded-full bg-danger ring-2 ring-surface"
-        ></span>
-      </button>
+      <app-notification-bell />
 
       @if (auth.me(); as me) {
         <button

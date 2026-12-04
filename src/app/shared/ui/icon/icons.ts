@@ -3,6 +3,7 @@
  * To add an icon: import it from 'lucide' (PascalCase name from lucide.dev) and add it to ICONS with a kebab-case key.
  */
 import {
+  Archive,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -42,6 +43,9 @@ import {
   Mail,
   MailCheck,
   Megaphone,
+  MessageSquare,
+  Paperclip,
+  Send,
   Menu,
   Moon,
   PanelLeftClose,
@@ -110,8 +114,12 @@ export const ICONS = {
   library: Library,
   logout: LogOut,
   mail: Mail,
+  archive: Archive,
   'mail-check': MailCheck,
   megaphone: Megaphone,
+  'message-square': MessageSquare,
+  paperclip: Paperclip,
+  send: Send,
   menu: Menu,
   moon: Moon,
   'panel-left-close': PanelLeftClose,

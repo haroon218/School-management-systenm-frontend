@@ -17,6 +17,7 @@ const IMPLEMENTED = new Set([
   '/attendance',
   '/timetable',
   '/exams',
+  '/communication',
 ]);
 const roadmapRoutes: Routes = ADMIN_NAV.flatMap((s) => s.items)
   .filter((i) => !IMPLEMENTED.has(i.link))
@@ -123,6 +124,14 @@ export const routes: Routes = [
       {
         path: 'exams',
         loadChildren: () => import('./features/exams/exams.routes'),
+      },
+      {
+        path: 'communication',
+        loadChildren: () => import('./features/communication/communication.routes'),
+      },
+      {
+        path: 'notices',
+        loadChildren: () => import('./features/communication/my-notices.routes'),
       },
       ...(environment.production
         ? []

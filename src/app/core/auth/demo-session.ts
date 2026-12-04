@@ -71,6 +71,10 @@ export const DEMO_ME: Me = {
     'exams.results.view',
     'exams.results.manage',
     'exams.results.remark',
+    'comms.announcement.view',
+    'comms.announcement.manage',
+    'comms.template.manage',
+    'comms.delivery.view',
   ],
   branches: [
     { id: 'b-main', name: 'Main Campus', code: 'MAIN', is_main: true },
