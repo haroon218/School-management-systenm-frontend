@@ -286,6 +286,9 @@ export class AttendanceDemoBackend {
       counts,
       percentage: percentage(counts),
       students,
+      mode: 'daily',
+      lessons: [],
+      period: null,
     };
   }
 

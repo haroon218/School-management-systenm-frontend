@@ -149,6 +149,25 @@ export interface SectionDay {
   counts: AttendanceCounts;
   percentage: number | null;
   students: DayStudent[];
+  /** `period` when the section has timetabled lessons that day (registers can be per lesson). */
+  mode?: 'daily' | 'period';
+  lessons?: Lesson[];
+  /** The lesson this register is for; null for the daily register. */
+  period?: Lesson | null;
+}
+
+/** A timetabled lesson a per-period register can be taken for. */
+export interface Lesson {
+  period_id: string;
+  period_name: string;
+  start_time: string;
+  end_time: string;
+  subject_id: string | null;
+  subject_name: string;
+  teacher_id: string | null;
+  teacher_name: string;
+  substituted: boolean;
+  marked: boolean;
 }
 
 export interface MarkRecord {
@@ -160,6 +179,8 @@ export interface MarkRecord {
 
 export interface MarkRequest {
   date: string;
+  /** Per-period register; omit for the daily register. */
+  period_id?: string;
   default_status?: AttendanceStatus;
   records: MarkRecord[];
 }

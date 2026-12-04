@@ -60,6 +60,9 @@ export const DEMO_ME: Me = {
     'attendance.override.manage',
     'attendance.staff.view',
     'attendance.staff.manage',
+    'timetable.timetable.view',
+    'timetable.timetable.manage',
+    'timetable.substitution.manage',
   ],
   branches: [
     { id: 'b-main', name: 'Main Campus', code: 'MAIN', is_main: true },

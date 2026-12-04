@@ -124,6 +124,48 @@ import {
       <ui-card><ui-skeleton class="h-72 w-full" /></ui-card>
     } @else {
       @let d = data()!;
+      @if (d.lessons?.length) {
+        <div
+          class="mb-3 flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Register"
+        >
+          <button
+            type="button"
+            class="rounded-full border px-3 py-1 text-sm transition-colors"
+            [class]="pillClass(!period())"
+            [attr.aria-pressed]="!period()"
+            (click)="go({ period: null })"
+          >
+            Daily
+          </button>
+          @for (l of d.lessons; track l.period_id) {
+            <button
+              type="button"
+              class="flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors"
+              [class]="pillClass(period() === l.period_id)"
+              [attr.aria-pressed]="period() === l.period_id"
+              [title]="l.start_time + '–' + l.end_time + ' · ' + (l.teacher_name || 'No teacher')"
+              (click)="go({ period: l.period_id })"
+            >
+              {{ l.period_name }}
+              <span class="text-xs opacity-75">{{ l.subject_name || 'Free' }}</span>
+              @if (l.marked) {
+                <ui-icon name="check" [size]="14" />
+              }
+            </button>
+          }
+        </div>
+        @if (d.period; as l) {
+          <p class="-mt-1 mb-3 text-xs text-fg-muted">
+            {{ l.period_name }} · {{ l.start_time }}–{{ l.end_time }} ·
+            {{ l.subject_name || 'No subject' }} · {{ l.teacher_name || 'No teacher' }}
+            @if (l.substituted) {
+              <ui-badge tone="info" class="ml-1">Cover</ui-badge>
+            }
+          </p>
+        }
+      }
       @if (d.closed_reason) {
         <p
           class="mb-3 flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-4 py-3 text-sm text-fg-muted"
@@ -259,6 +301,8 @@ export class MarkPage {
   /** `?section=` and `?date=` (default today). */
   readonly section = input<string>();
   readonly date = input<string>();
+  /** `?period=` — a lesson's register instead of the daily one. */
+  readonly period = input<string>();
 
   private readonly ctx = inject(TenantContext);
   private readonly api = inject(AttendanceApi);
@@ -315,6 +359,7 @@ export class MarkPage {
     effect(() => {
       this.section();
       this.day();
+      this.period();
       untracked(() => void this.load());
     });
   }
@@ -337,7 +382,7 @@ export class MarkPage {
     this.data.set(null);
     if (!id) return;
     try {
-      const d = await firstValueFrom(this.api.sectionDay(id, this.day()));
+      const d = await firstValueFrom(this.api.sectionDay(id, this.day(), this.period() || undefined));
       if (mine !== this.seq) return;
       this.adopt(d);
     } catch (e) {
@@ -355,7 +400,15 @@ export class MarkPage {
     this.saved.set(d.session ? structuredClone(m) : {});
   }
 
-  protected go(q: { section?: string | null; date?: string | null }): void {
+  protected pillClass(on: boolean): string {
+    return on
+      ? 'border-primary-600 bg-primary-600 text-white'
+      : 'border-border bg-surface text-fg hover:bg-surface-2';
+  }
+
+  protected go(q: { section?: string | null; date?: string | null; period?: string | null }): void {
+    // A lesson belongs to one section and day: changing either drops it.
+    if ((q.section !== undefined || q.date !== undefined) && q.period === undefined) q.period = null;
     void this.router.navigate([], {
       queryParams: q,
       queryParamsHandling: 'merge',
@@ -398,7 +451,12 @@ export class MarkPage {
     this.saving.set(true);
     try {
       const out = await firstValueFrom(
-        this.api.mark(d.section.id, { date: d.date, default_status: 'present', records }),
+        this.api.mark(d.section.id, {
+          date: d.date,
+          ...(d.period ? { period_id: d.period.period_id } : {}),
+          default_status: 'present',
+          records,
+        }),
       );
       this.adopt(out);
       const c = out.counts;
@@ -408,7 +466,9 @@ export class MarkPage {
       );
       this.sections.update(
         (list) =>
-          list?.map((s) => (s.section_id === d.section.id ? { ...s, marked: true } : s)) ?? null,
+          list?.map((s) =>
+            s.section_id === d.section.id && !d.period ? { ...s, marked: true } : s,
+          ) ?? null,
       );
     } catch (e) {
       const p = toProblem(e);

@@ -78,7 +78,7 @@ export const ADMIN_NAV: NavSection[] = [
         label: 'Timetable',
         icon: 'calendar',
         link: '/timetable',
-        permissions: ['timetable.view'],
+        permissions: ['timetable.timetable.view', 'timetable.timetable.manage'],
         module: 'M09',
       },
       {

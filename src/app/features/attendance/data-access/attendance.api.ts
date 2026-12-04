@@ -55,10 +55,10 @@ export class AttendanceApi {
     );
   }
 
-  sectionDay(sectionId: string, date?: string): Observable<SectionDay> {
+  sectionDay(sectionId: string, date?: string, periodId?: string): Observable<SectionDay> {
     return (
       this.demo((d) => d.sectionDay(sectionId, date)) ??
-      this.get<SectionDay>(`/attendance/sections/${sectionId}`, { date })
+      this.get<SectionDay>(`/attendance/sections/${sectionId}`, { date, period_id: periodId })
     );
   }
 
