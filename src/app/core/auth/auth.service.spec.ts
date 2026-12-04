@@ -46,4 +46,15 @@ describe('AuthService', () => {
     expect(auth.isAuthenticated()).toBe(false);
     expect(auth.token).toBeNull();
   });
+
+  it('startSession() adopts sign-up tokens and copes with a tenant-less (platform) /me', async () => {
+    const auth = TestBed.inject(AuthService);
+    const http = TestBed.inject(HttpTestingController);
+    const done = auth.startSession({ access_token: 'signup-tok', expires_in: 900 });
+    http.expectOne((r) => r.url.endsWith('/me')).flush({ data: { ...DEMO_ME, tenant: null } });
+    await done;
+    expect(auth.token).toBe('signup-tok');
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(TestBed.inject(TenantContext).tenant()).toBeNull();
+  });
 });

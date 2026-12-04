@@ -1,14 +1,25 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { environment } from '../../../environments/environment';
-import { AuthService } from '../../core/auth/auth.service';
-import { toProblem } from '../../core/http/api.models';
-import { UiButton, UiCheckbox, UiFormField, UiIcon, UiInput } from '../../shared/ui';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { environment } from '../../../../environments/environment';
+import { AuthService } from '../../../core/auth/auth.service';
+import { toProblem } from '../../../core/http/api.models';
+import { UiButton, UiCheckbox, UiFormField, UiIcon, UiInput } from '../../../shared/ui';
+import { AuthAlert, AuthLayout } from '../auth-layout';
 
 @Component({
   selector: 'app-login-page',
-  imports: [ReactiveFormsModule, UiButton, UiCheckbox, UiFormField, UiIcon, UiInput],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    AuthLayout,
+    AuthAlert,
+    UiButton,
+    UiCheckbox,
+    UiFormField,
+    UiIcon,
+    UiInput,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login.page.html',
 })
@@ -50,12 +61,7 @@ export class LoginPage {
       await this.auth.login({ login, password });
       await this.goNext();
     } catch (e) {
-      const p = toProblem(e);
-      this.error.set(
-        p.code === 'invalid_credentials' || p.status === 401
-          ? 'Incorrect email/phone or password.'
-          : (p.detail ?? 'Sign in failed. Please try again.'),
-      );
+      this.error.set(loginErrorMessage(toProblem(e)));
     } finally {
       this.loading.set(false);
     }
@@ -69,5 +75,29 @@ export class LoginPage {
   private goNext() {
     const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/dashboard';
     return this.router.navigateByUrl(returnUrl);
+  }
+}
+
+/** Maps backend auth error codes (docs/API_CONVENTIONS.md) to friendly copy. */
+export function loginErrorMessage(p: { code: string; status: number; detail?: string }): string {
+  switch (p.code) {
+    case 'invalid_credentials':
+      return 'Incorrect email/phone or password.';
+    case 'account_locked':
+      return 'Too many failed attempts. Your account is locked for 15 minutes, or reset your password.';
+    case 'account_disabled':
+      return 'This account has been disabled. Contact your school administrator.';
+    case 'no_membership':
+      return 'Your account doesn’t have access to a school yet. Ask your administrator for an invite.';
+    case 'tenant_inactive':
+      return 'This school’s subscription is not active. Contact the school owner.';
+    case 'rate_limited':
+      return 'Too many attempts. Please wait a minute and try again.';
+    case 'network_error':
+      return 'Cannot reach the server. Check your connection and try again.';
+    default:
+      return p.status === 401
+        ? 'Incorrect email/phone or password.'
+        : (p.detail ?? 'Sign in failed. Please try again.');
   }
 }

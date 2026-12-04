@@ -11,3 +11,7 @@ Newest at the bottom. **ID · date · decision** — context → consequence.
 - **F007 · 2026-12-04 · `lucide` (framework-free) + our own `<ui-icon>`.** `lucide-angular` did not support Angular 22. The registry keeps the bundle to the icons we actually use.
 - **F008 · 2026-12-04 · Demo mode (dev only) with sample data.** UI work can proceed before backend endpoints exist. Remove the demo data per feature once its API ships.
 - **F009 · 2026-12-04 · Working product name "Campus OS".** It is a placeholder brand used on the login page and in titles. Change it in `index.html`, `login.page.html` and `title-strategy.ts`.
+- **F010 · 2026-12-04 · Signed-out pages share `features/auth/auth-layout.ts` and show errors inline.** Their requests carry `SILENT_ERRORS` so the global toast interceptor stays quiet; error codes map to copy in one place (`loginErrorMessage`, sign-up `handleError`).
+- **F011 · 2026-12-04 · Sign-up auto-login goes through `AuthService.startSession(tokens)`.** Any endpoint that issues tokens (sign-up now, accept-invite next) reuses it; the refresh cookie is set by the API.
+- **F012 · 2026-12-04 · Reset link is `/reset-password?token=…` (query, not path) and the route has no guest guard,** so the emailed link works even in a signed-in browser. Matches the backend mailer.
+

@@ -17,12 +17,12 @@
 ---
 
 ## M00 Platform & Signup
-- 🧙 `/signup`: school name → slug (live availability check) → owner account → country, currency, timezone → plan → done (auto-login).
+- 🧙 `/signup` ✅: school name → slug (live availability check) → owner account → country, currency, timezone → plan → done (auto-login).
 - 📄 `/settings/subscription`: plan, usage meters (students, SMS, storage), invoices, upgrade.
 - Platform console 📄 `/platform/tenants` (list, filters by status/plan), 📄 tenant detail (usage, impersonate 🔐 `platform.impersonate`), 📄 plans.
 
 ## M01 Identity & Access
-- 📄 `/login` ✅, `/forgot-password`, `/reset-password/:token`, `/accept-invite/:token`, MFA step.
+- 📄 `/login` ✅, `/forgot-password` ✅, `/reset-password?token=` ✅ (link from the reset email), `/accept-invite/:token`, MFA step.
 - 📄 `/settings/users`: users table (name, roles, branches, status, last login), 🪟 invite user, row menu (suspend, reset password, change roles).
 - 📄 `/settings/roles`: role list → role editor with a permission matrix grouped by module (checkbox grid with module-level select-all), clone role.
 - 📄 `/settings/audit-log`: filter by user, entity and date, with an expandable before/after diff.

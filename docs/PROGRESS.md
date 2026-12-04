@@ -3,8 +3,10 @@
 > **Read this first every session.** Keep it short: update the checkboxes, "Next up" and one line in the Session log.
 
 ## Next up
-**Phase 1 · F1.1 Auth wiring + F1.2 Signup wizard** (needs backend backlog 1.2–1.3). If the backend isn't ready, build
-**F1.5 Students list + 360° view** in demo mode, keeping sample data in `data-access/*.demo.ts`.
+**Phase 1 · F1.3 new shared UI** (combobox, date picker, drawer, stepper, file upload, filter bar, switch, tooltip) — needed by
+every Phase 1 form. Then **F1.9 Users & roles** once backend 1.5 lands (also add `/accept-invite/:token`, reusing `AuthService.startSession`).
+Note: a new school's dashboard shows its error state until backend 1.15 (`GET /dashboards/admin`) exists — consider an
+onboarding checklist empty state there.
 
 ## Phase 0 — Foundation ✅
 - [x] Angular 22 (zoneless, standalone, Vitest), Tailwind v4, CDK, SignalStore, ECharts (lazy), lucide icons
@@ -20,8 +22,8 @@
 ## Phase 1 — MVP backlog
 | # | Item | Module | Backend dep | Status |
 |---|---|---|---|---|
-| F1.1 | Wire real login/refresh/`/me`, forgot/reset password, accept invite | M01 | 1.3 | ⬜ |
-| F1.2 | Signup wizard (`/signup`) | M00 | 1.2 | ⬜ |
+| F1.1 | Wire real login/refresh/`/me`, forgot/reset password (accept invite → with F1.9) | M01 | 1.3 | ✅ |
+| F1.2 | Signup wizard (`/signup`) | M00 | 1.2 | ✅ |
 | F1.3 | New UI: combobox, date picker, drawer, stepper, file upload, filter bar, switch, tooltip | UI | — | ⬜ |
 | F1.4 | Settings: school profile + brand colour, branches, academic years/terms, preferences | M02 | 1.6 | ⬜ |
 | F1.5 | Students list, 360° view, add-student wizard, guardians | M04 | 1.9 | ⬜ |
@@ -37,4 +39,5 @@
 | F1.15 | Mobile: branch/year switcher inside the user menu (hidden on < sm today) | UX | — | ⬜ |
 
 ## Session log (newest first)
+- 2026-12-04 — F1.1/F1.2: shared auth layout, sign-up wizard (live slug check, region defaults, plan), forgot/reset password, login error mapping, `startSession`. Verified end to end against the real API with Playwright (sign-up → dashboard → reload restore → login). 27 tests green.
 - 2026-12-04 — Phase 0 done: Angular 22 scaffold, design system, shell, login, dashboard (demo data), docs, skills. Build + tests green.

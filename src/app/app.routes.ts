@@ -20,7 +20,27 @@ export const routes: Routes = [
     path: 'login',
     title: 'Sign in',
     canMatch: [guestGuard],
-    loadComponent: () => import('./features/auth/login.page').then((m) => m.LoginPage),
+    loadComponent: () => import('./features/auth/pages/login.page').then((m) => m.LoginPage),
+  },
+  {
+    path: 'signup',
+    title: 'Create your school',
+    canMatch: [guestGuard],
+    loadComponent: () => import('./features/auth/pages/signup.page').then((m) => m.SignupPage),
+  },
+  {
+    path: 'forgot-password',
+    title: 'Forgot password',
+    canMatch: [guestGuard],
+    loadComponent: () =>
+      import('./features/auth/pages/forgot-password.page').then((m) => m.ForgotPasswordPage),
+  },
+  {
+    // Public on purpose (no guestGuard): the emailed link must work even inside a signed-in browser.
+    path: 'reset-password',
+    title: 'Reset password',
+    loadComponent: () =>
+      import('./features/auth/pages/reset-password.page').then((m) => m.ResetPasswordPage),
   },
   {
     path: '',

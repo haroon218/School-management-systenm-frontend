@@ -46,9 +46,16 @@ export class AuthService {
     const res = await firstValueFrom(
       this.http.post<{ data: TokenResponse }>(`${this.api}/auth/login`, req, {
         withCredentials: true,
+        context: new HttpContext().set(SILENT_ERRORS, true), // the login page shows errors inline
       }),
     );
-    this.accessToken = res.data.access_token;
+    await this.startSession(res.data);
+  }
+
+  /** Adopts tokens issued by another endpoint (e.g. sign-up auto-login) and loads `/me`. */
+  async startSession(tokens: TokenResponse): Promise<void> {
+    this.isDemo.set(false);
+    this.accessToken = tokens.access_token;
     await this.loadMe();
   }
 
@@ -109,7 +116,7 @@ export class AuthService {
     this.ctx.tenant.set(me.tenant);
     this.ctx.branches.set(me.branches);
     this.ctx.academicYears.set(me.academic_years);
-    this.theme.setBrandHue(me.tenant.brand_hue ?? null);
+    this.theme.setBrandHue(me.tenant?.brand_hue ?? null);
   }
 
   private clear(): void {

@@ -1,0 +1,289 @@
+<app-auth-layout
+  wide
+  headline="Set up your school in under two minutes."
+  tagline="Start a free 30-day trial. No card needed — your school, campus and academic year are created for you."
+  [points]="[
+    'Your own secure workspace and web address',
+    'Owner, principal, teacher, accountant and parent roles ready to use',
+    'Import students and staff from a spreadsheet when you are ready',
+  ]"
+>
+  <h1 class="text-2xl font-semibold tracking-tight text-fg">Create your school</h1>
+  <p class="mt-1.5 text-sm text-fg-muted">
+    Already have an account?
+    <a routerLink="/login" class="font-medium text-primary-600 hover:underline">Sign in</a>
+  </p>
+
+  <!-- Step indicator -->
+  <ol class="mt-8 grid grid-cols-3 gap-2" aria-label="Sign-up progress">
+    @for (s of steps; track s.title; let i = $index) {
+      <li>
+        <button
+          type="button"
+          class="group flex w-full flex-col gap-2 text-left"
+          [attr.aria-current]="step() === i ? 'step' : null"
+          (click)="goTo(i)"
+        >
+          <span
+            class="h-1 rounded-full transition-colors"
+            [class]="i <= step() ? 'bg-primary-600' : 'bg-border'"
+          ></span>
+          <span
+            class="flex items-center gap-1.5 text-xs font-medium"
+            [class]="i === step() ? 'text-fg' : 'text-fg-subtle group-hover:text-fg-muted'"
+          >
+            @if (i < step()) {
+              <ui-icon name="circle-check" [size]="14" class="text-primary-600" />
+            } @else {
+              <span class="tabular-nums">{{ i + 1 }}.</span>
+            }
+            {{ s.title }}
+          </span>
+        </button>
+      </li>
+    }
+  </ol>
+
+  @if (error()) {
+    <app-auth-alert>{{ error() }}</app-auth-alert>
+  }
+
+  <form
+    [formGroup]="form"
+    (ngSubmit)="step() === steps.length - 1 ? submit() : next()"
+    class="mt-6 flex flex-col gap-4"
+    novalidate
+  >
+    @switch (step()) {
+      @case (0) {
+        <ui-form-field
+          label="School name"
+          for="school_name"
+          required
+          [error]="fieldError('school_name')"
+        >
+          <input
+            uiInput
+            id="school_name"
+            formControlName="school_name"
+            autocomplete="organization"
+            placeholder="Green Valley School"
+            [attr.aria-invalid]="!!fieldError('school_name')"
+          />
+        </ui-form-field>
+
+        <ui-form-field
+          label="Web address"
+          for="slug"
+          required
+          [error]="fieldError('slug')"
+          hint="Lowercase letters, numbers and hyphens. Staff and parents sign in here."
+        >
+          <div
+            class="flex items-stretch overflow-hidden rounded-md border border-border-strong bg-surface shadow-xs focus-within:border-primary-500 focus-within:ring-3 focus-within:ring-primary-500/20"
+            [class.border-danger]="!!fieldError('slug')"
+          >
+            <span
+              class="flex items-center border-r border-border bg-surface-2 px-3 text-sm text-fg-subtle"
+            >
+              campusos.app/
+            </span>
+            <input
+              id="slug"
+              formControlName="slug"
+              class="h-9 min-w-0 flex-1 bg-transparent px-3 text-sm text-fg placeholder:text-fg-subtle focus:outline-none"
+              placeholder="green-valley"
+              autocapitalize="off"
+              spellcheck="false"
+              (input)="onSlugInput()"
+              [attr.aria-invalid]="!!fieldError('slug')"
+              aria-describedby="slug-status"
+            />
+            <span id="slug-status" class="flex items-center pr-3" aria-live="polite">
+              @switch (slugState()) {
+                @case ('checking') {
+                  <ui-spinner [size]="16" class="text-fg-subtle" />
+                }
+                @case ('available') {
+                  <span class="flex items-center gap-1 text-xs font-medium text-success">
+                    <ui-icon name="circle-check" [size]="16" /> Available
+                  </span>
+                }
+                @case ('taken') {
+                  <ui-icon name="circle-alert" [size]="16" class="text-danger" aria-label="Taken" />
+                }
+                @case ('reserved') {
+                  <ui-icon
+                    name="circle-alert"
+                    [size]="16"
+                    class="text-danger"
+                    aria-label="Reserved"
+                  />
+                }
+              }
+            </span>
+          </div>
+        </ui-form-field>
+      }
+
+      @case (1) {
+        <ui-form-field
+          label="Your full name"
+          for="owner_name"
+          required
+          [error]="fieldError('owner_name')"
+        >
+          <input
+            uiInput
+            id="owner_name"
+            formControlName="owner_name"
+            autocomplete="name"
+            placeholder="Ayesha Khan"
+            [attr.aria-invalid]="!!fieldError('owner_name')"
+          />
+        </ui-form-field>
+        <ui-form-field label="Work email" for="email" required [error]="fieldError('email')">
+          <input
+            uiInput
+            id="email"
+            type="email"
+            formControlName="email"
+            autocomplete="email"
+            placeholder="you@school.edu"
+            [attr.aria-invalid]="!!fieldError('email')"
+          />
+        </ui-form-field>
+        <ui-form-field
+          label="Mobile number"
+          for="phone"
+          hint="Optional. International format, used for sign-in and alerts."
+          [error]="fieldError('phone')"
+        >
+          <input
+            uiInput
+            id="phone"
+            type="tel"
+            formControlName="phone"
+            autocomplete="tel"
+            placeholder="+923001234567"
+            [attr.aria-invalid]="!!fieldError('phone')"
+          />
+        </ui-form-field>
+        <ui-form-field
+          label="Password"
+          for="password"
+          required
+          hint="At least 8 characters."
+          [error]="fieldError('password')"
+        >
+          <div class="relative">
+            <input
+              uiInput
+              id="password"
+              formControlName="password"
+              [type]="showPassword() ? 'text' : 'password'"
+              autocomplete="new-password"
+              class="pr-10"
+              [attr.aria-invalid]="!!fieldError('password')"
+            />
+            <button
+              type="button"
+              class="absolute top-1/2 right-2.5 -translate-y-1/2 text-fg-subtle hover:text-fg"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              (click)="showPassword.set(!showPassword())"
+            >
+              <ui-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="16" />
+            </button>
+          </div>
+        </ui-form-field>
+      }
+
+      @case (2) {
+        <div class="grid gap-4 sm:grid-cols-2">
+          <ui-form-field label="Country" for="country" required [error]="fieldError('country')">
+            <select uiSelect id="country" formControlName="country">
+              @for (r of regions; track r.country) {
+                <option [value]="r.country">{{ countryName(r.country) }}</option>
+              }
+            </select>
+          </ui-form-field>
+          <ui-form-field label="Currency" for="currency" required [error]="fieldError('currency')">
+            <select uiSelect id="currency" formControlName="currency">
+              @for (c of currencies; track c) {
+                <option [value]="c">{{ currencyLabel(c) }}</option>
+              }
+            </select>
+          </ui-form-field>
+        </div>
+        <ui-form-field
+          label="Time zone"
+          for="timezone"
+          required
+          hint="Used for attendance, due dates and reports."
+          [error]="fieldError('timezone')"
+        >
+          <select uiSelect id="timezone" formControlName="timezone">
+            @for (tz of timeZones; track tz) {
+              <option [value]="tz">{{ tz.replaceAll('_', ' ') }}</option>
+            }
+          </select>
+        </ui-form-field>
+
+        <fieldset class="mt-2">
+          <legend class="text-xs font-medium text-fg">Plan</legend>
+          <p class="mt-0.5 text-xs text-fg-subtle">
+            Every plan starts with a free 30-day trial. Change any time.
+          </p>
+          <div class="mt-3 grid gap-2">
+            @for (p of plans; track p.code) {
+              <label
+                class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors has-focus-visible:ring-3 has-focus-visible:ring-primary-500/20"
+                [class]="
+                  plan() === p.code
+                    ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/30'
+                    : 'border-border hover:border-border-strong'
+                "
+              >
+                <input
+                  type="radio"
+                  name="plan"
+                  class="mt-0.5 size-4 accent-primary-600"
+                  [value]="p.code"
+                  [checked]="plan() === p.code"
+                  (change)="plan.set(p.code)"
+                />
+                <span class="flex-1">
+                  <span class="flex items-baseline justify-between gap-2">
+                    <span class="text-sm font-medium text-fg">{{ p.name }}</span>
+                    <span class="text-xs text-fg-muted">{{ p.price }}</span>
+                  </span>
+                  <span class="mt-0.5 block text-xs text-fg-muted">{{ p.blurb }}</span>
+                </span>
+              </label>
+            }
+          </div>
+        </fieldset>
+      }
+    }
+
+    <div class="mt-2 flex items-center gap-3">
+      @if (step() > 0) {
+        <button uiButton type="button" variant="ghost" size="lg" icon="arrow-left" (click)="back()">
+          Back
+        </button>
+      }
+      <span class="flex-1"></span>
+      @if (step() < steps.length - 1) {
+        <button uiButton type="submit" size="lg" iconRight="arrow-right">Continue</button>
+      } @else {
+        <button uiButton type="submit" size="lg" icon="sparkles" [loading]="loading()">
+          Create my school
+        </button>
+      }
+    </div>
+  </form>
+
+  <p class="mt-8 text-center text-xs text-fg-subtle">
+    By creating a school you agree to the Terms of Service and Privacy Policy.
+  </p>
+</app-auth-layout>

@@ -1,0 +1,70 @@
+<app-auth-layout>
+  <h1 class="text-2xl font-semibold tracking-tight text-fg">Welcome back</h1>
+  <p class="mt-1.5 text-sm text-fg-muted">Sign in to your school workspace.</p>
+
+  @if (error()) {
+    <app-auth-alert>{{ error() }}</app-auth-alert>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="submit()" class="mt-6 flex flex-col gap-4" novalidate>
+    <ui-form-field label="Email or phone" for="login" [error]="fieldError('login')">
+      <input
+        uiInput
+        id="login"
+        formControlName="login"
+        autocomplete="username"
+        placeholder="you@school.edu"
+        [attr.aria-invalid]="!!fieldError('login')"
+      />
+    </ui-form-field>
+
+    <ui-form-field label="Password" for="password" [error]="fieldError('password')">
+      <div class="relative">
+        <input
+          uiInput
+          id="password"
+          formControlName="password"
+          [type]="showPassword() ? 'text' : 'password'"
+          autocomplete="current-password"
+          class="pr-10"
+          [attr.aria-invalid]="!!fieldError('password')"
+        />
+        <button
+          type="button"
+          class="absolute top-1/2 right-2.5 -translate-y-1/2 text-fg-subtle hover:text-fg"
+          [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+          (click)="showPassword.set(!showPassword())"
+        >
+          <ui-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="16" />
+        </button>
+      </div>
+    </ui-form-field>
+
+    <div class="flex items-center justify-between">
+      <label class="flex items-center gap-2 text-sm text-fg-muted">
+        <input type="checkbox" uiCheckbox formControlName="remember" /> Keep me signed in
+      </label>
+      <a routerLink="/forgot-password" class="text-sm font-medium text-primary-600 hover:underline"
+        >Forgot password?</a
+      >
+    </div>
+
+    <button uiButton type="submit" size="lg" block [loading]="loading()">Sign in</button>
+  </form>
+
+  @if (demoMode) {
+    <div class="mt-6 flex items-center gap-3 text-xs text-fg-subtle">
+      <span class="h-px flex-1 bg-border"></span>or<span class="h-px flex-1 bg-border"></span>
+    </div>
+    <button uiButton variant="outline" size="lg" block class="mt-6" icon="eye" (click)="demo()">
+      Explore demo workspace
+    </button>
+  }
+
+  <p class="mt-8 text-center text-sm text-fg-muted">
+    New school?
+    <a routerLink="/signup" class="font-medium text-primary-600 hover:underline"
+      >Start a free trial</a
+    >
+  </p>
+</app-auth-layout>

@@ -1,6 +1,6 @@
 /** Mirrors backend `/auth/*` and `/me` responses (see backend docs/API_CONVENTIONS.md). */
 
-export type UserType = 'owner' | 'staff' | 'guardian' | 'student';
+export type UserType = 'owner' | 'staff' | 'guardian' | 'student' | 'platform_admin';
 
 export interface TenantSummary {
   id: string;
@@ -10,6 +10,7 @@ export interface TenantSummary {
   locale: string;
   timezone: string;
   brand_hue?: number | null;
+  status?: 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
   logo_url?: string | null;
 }
 
@@ -34,7 +35,8 @@ export interface Me {
   phone: string | null;
   avatar_url: string | null;
   user_type: UserType;
-  tenant: TenantSummary;
+  /** null for platform-console sessions. */
+  tenant: TenantSummary | null;
   tenants: Pick<TenantSummary, 'id' | 'slug' | 'name'>[];
   permissions: string[];
   branches: BranchSummary[];
@@ -43,6 +45,8 @@ export interface Me {
 
 export interface TokenResponse {
   access_token: string;
+  token_type?: 'Bearer';
+  /** Seconds until the access token expires. */
   expires_in: number;
 }
 
