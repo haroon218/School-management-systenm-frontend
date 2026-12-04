@@ -4,11 +4,12 @@
 
 ## Next up
 
-**Phase 1 · F1.4 Settings** (backend 1.6/1.6b ✅): `/settings` hub — school profile (logo via `FileUploadService`,
-brand hue), branches CRUD (plan limit), academic years (create/activate/close) + terms, calendar & weekly offs,
-preferences (settings registry with branch overrides), number sequences. The IAM `settings` children are mounted
-after `roadmapRoutes` in `app.routes.ts` (a lazy parent swallows unmatched URLs); give F1.4 its own `settings`
-routes and merge the two. Then F1.7 academics, F1.5/F1.6 students, F1.8 staff, F1.10–F1.13 fees + dashboards.
+**Phase 1 · F1.4 Settings, part 2** (backend 1.6b ✅): `/settings/calendar` (month grid of holidays/events from
+`GET /calendar/events`, add/edit/delete in a drawer, weekly-offs toggles per branch via `PUT /branches/{id}/weekly-offs`),
+`/settings/infrastructure` (tabs: buildings, rooms, departments, designations — CRUD tables), `/settings/preferences`
+(settings registry `GET/PUT/DELETE /settings/{key}` with branch overrides: attendance mode, late-fee policy, grading
+defaults; number sequences with live preview via `PATCH /number-sequences/{id}`). Remove the `soon` flags in
+`settings.sections.ts` as each ships. Then F1.7 academics, F1.5/F1.6 students, F1.8 staff, F1.10–F1.13 fees + dashboards.
 Known: the dashboard store still calls `/dashboards/admin` (backend is `/dashboard/admin`, different shape) → F1.13.
 
 ## Phase 0 — Foundation ✅
@@ -45,6 +46,7 @@ Known: the dashboard store still calls `/dashboards/admin` (backend is `/dashboa
 
 ## Session log (newest first)
 
+- 2026-12-04 — F1.4 part 1: `features/settings` — `/settings` hub (permission-filtered cards, upcoming sections greyed), school profile (identity, contact, region, logo upload via `FileUploadService` → `logo_file_id`, brand-hue presets + slider with live preview reverted on leave), branches (table + drawer, code clash / plan-limit messages, synced into the branch switcher), academic years per branch (cards with progress + current term, create with next-year suggestion, edit, terms drawer with overlap/bounds checks, activate with close-current confirm, close) synced into the year switcher. Two lazy `/settings` route entries (settings, then iam). Verified in demo mode and on the real API. 55 tests green.
 - 2026-12-04 — F1.9: `features/iam` — users list (URL-synced filters, cursor paging, row menu: change roles, resend/cancel invite, suspend/reactivate), invite/manage drawer with role + branch-scope rows, roles page (list + permission matrix by module with tri-state select-all, clone, delete, unsaved-changes guard), audit log (type + date filters, before/after drawer), public `/accept-invite?token=` (new account sets a password, existing just accepts → `startSession`). In-memory demo backend for demo mode. Root `/` and login now land on the first permitted nav page. Verified end to end against the real API (invite → accept → teacher signs in). 51 tests green.
 - 2026-12-04 — F1.3: combobox (local/remote, ARIA combobox), date picker (typed day-first + calendar grid with keyboard, ISO values), switch, tooltip (CDK overlay), stepper, drawer (`DrawerService`), filter bar (debounced search), file upload (validation + progress list) and `FileUploadService` (pre-signed PUT → complete). All on `/dev/ui-kit`, checked in the browser. 41 tests green.
 - 2026-12-04 — F1.1/F1.2: shared auth layout, sign-up wizard (live slug check, region defaults, plan), forgot/reset password, login error mapping, `startSession`. Verified end to end against the real API with Playwright (sign-up → dashboard → reload restore → login). 27 tests green.

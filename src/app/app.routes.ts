@@ -6,7 +6,7 @@ import { authGuard, guestGuard, permissionGuard } from './core/auth/guards';
 import { ADMIN_NAV } from './core/nav/nav.config';
 
 /** Every nav item without a real route yet gets a lazy "coming soon" page, so navigation always works. */
-const IMPLEMENTED = new Set(['/dashboard', '/settings/users']);
+const IMPLEMENTED = new Set(['/dashboard', '/settings', '/settings/users']);
 const roadmapRoutes: Routes = ADMIN_NAV.flatMap((s) => s.items)
   .filter((i) => !IMPLEMENTED.has(i.link))
   .map((i) => ({
@@ -75,6 +75,16 @@ export const routes: Routes = [
             (m) => m.AdminDashboardPage,
           ),
       },
+      // Two lazy /settings entries: school setup (M02) first, then users/roles/audit (M01). A URL the first
+      // one's children don't match falls through to the second.
+      {
+        path: 'settings',
+        loadChildren: () => import('./features/settings/settings.routes'),
+      },
+      {
+        path: 'settings',
+        loadChildren: () => import('./features/iam/iam.routes'),
+      },
       ...(environment.production
         ? []
         : [
@@ -85,12 +95,7 @@ export const routes: Routes = [
             },
           ]),
       ...roadmapRoutes,
-      {
-        // Users, roles, audit log. Placed after roadmapRoutes so the exact /settings page (M02) wins;
-        // a lazy parent swallows URLs its children don't match instead of falling through.
-        path: 'settings',
-        loadChildren: () => import('./features/iam/iam.routes'),
-      },
+
       {
         path: 'forbidden',
         title: 'No access',
