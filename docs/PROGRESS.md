@@ -4,13 +4,12 @@
 
 ## Next up
 
-**Phase 1 · F1.5 Students** (backend 1.9 ✅): `features/students` — `/students` list (search name/admission
-no/guardian phone, class/section/status filters, cursor pagination), `/students/new` admission wizard (student →
-guardians: search existing by phone or create, primary/fee-payer → enrollment: class/section/roll → review),
-`/students/:id` 360° view (header + tabs: overview, guardians, enrollment history, siblings; fees/attendance tabs
-as placeholders until those ship), edit/archive, link/unlink guardians. Then F1.6 import wizard (backend 1.10),
-F1.8 staff, F1.10–F1.13 fees + dashboards. Known: the dashboard store still calls `/dashboards/admin` (backend is
-`/dashboard/admin`, different shape) → F1.13.
+**Phase 1 · F1.6 Student import wizard** (backend 1.10 ✅): `/students/import` — upload CSV (via
+`FileUploadService` or direct), column mapping (auto-mapped headers + aliases, editable), validation preview (row
+errors per field, valid/invalid counts, filter), commit with skip-invalid, job progress polling, result summary.
+Then F1.8 staff, F1.10–F1.13 fees + dashboards. Known: the dashboard store still calls `/dashboards/admin` (backend
+is `/dashboard/admin`, different shape) → F1.13. A standalone `/guardians` list page is not built yet (guardians are
+managed from the student 360°).
 
 ## Phase 0 — Foundation ✅
 
@@ -32,7 +31,7 @@ F1.8 staff, F1.10–F1.13 fees + dashboards. Known: the dashboard store still ca
 | F1.2  | Signup wizard (`/signup`)                                                                | M00    | 1.2         | ✅     |
 | F1.3  | New UI: combobox, date picker, drawer, stepper, file upload, filter bar, switch, tooltip | UI     | —           | ✅     |
 | F1.4  | Settings: school profile + brand colour, branches, academic years/terms, preferences     | M02    | 1.6         | ✅     |
-| F1.5  | Students list, 360° view, add-student wizard, guardians                                  | M04    | 1.9         | ⬜     |
+| F1.5  | Students list, 360° view, add-student wizard, guardians                                  | M04    | 1.9         | ✅     |
 | F1.6  | Student import wizard                                                                    | M04    | 1.10        | ⬜     |
 | F1.7  | Classes/sections/subjects, curriculum matrix, teacher assignments                        | M03    | 1.7         | ✅     |
 | F1.8  | Staff directory + profile (basic)                                                        | M06    | 1.8         | ⬜     |
@@ -46,6 +45,7 @@ F1.8 staff, F1.10–F1.13 fees + dashboards. Known: the dashboard store still ca
 
 ## Session log (newest first)
 
+- 2026-12-04 — F1.5 Students: `features/students` — list (search incl. guardian phone, class/section/status filters, cursor paging, avatar rows), admission wizard (`/students/new`: profile → guardians via find-by-phone combobox or new, link flags, one primary → class/section/roll → review; server errors routed back to their step), 360° view (`/students/:id`: header with class/roll + medical banner, overview/guardians/history/siblings tabs, edit drawer, change section / enroll drawer, guardian add/edit/remove, archive). Demo backend mirrors the API's rules and codes. Verified in demo mode (desktop + mobile). 71 tests green.
 - 2026-12-04 — F1.7 Academics: `features/academics` with sub-nav — classes & sections (section cards with room/capacity/class teacher, class + section drawers, copy-from-a-year drawer, delete guards), subjects (filter + table, colour tones), curriculum grid (periods, exact marks, optional, elective groups, reorder, validation, sticky save bar, unsaved-change guard on class switch), teacher assignments (section picker, per-subject teacher select, teacher-load card). Year-closed read-only; follows branch/year switchers. Fixed app-wide: `UiMenuItem` never emitted `cdkMenuItemTriggered` (host-directive output not exposed — row menus and Log out did nothing); native `<select [value]>` lost its value when options render later → `[selected]` on options (topbar switchers too). Verified in demo and on the real API. 66 tests green.
 - 2026-12-04 — F1.4 part 2: `/settings/calendar` (month grid with multi-day events, event drawer, weekly-off toggles per branch, month list), `/settings/infrastructure` (tabs for buildings, rooms, departments, designations via a generic field-driven lookup drawer mapping problem codes to fields), `/settings/preferences` (attendance, fees + late-fee policy, academics, grading bands with validation, branch-override scope with reset links, sticky save bar, number formats with live preview — next number forward-only). F1.4 done. 59 tests green.
 - 2026-12-04 — F1.4 part 1: `features/settings` — `/settings` hub (permission-filtered cards, upcoming sections greyed), school profile (identity, contact, region, logo upload via `FileUploadService` → `logo_file_id`, brand-hue presets + slider with live preview reverted on leave), branches (table + drawer, code clash / plan-limit messages, synced into the branch switcher), academic years per branch (cards with progress + current term, create with next-year suggestion, edit, terms drawer with overlap/bounds checks, activate with close-current confirm, close) synced into the year switcher. Two lazy `/settings` route entries (settings, then iam). Verified in demo mode and on the real API. 55 tests green.

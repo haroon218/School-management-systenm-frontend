@@ -1,0 +1,542 @@
+import { CdkMenuTrigger } from '@angular/cdk/menu';
+import { TitleCasePipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../../core/auth/auth.service';
+import { TenantContext } from '../../../core/auth/tenant-context';
+import { toProblem } from '../../../core/http/api.models';
+import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import {
+  DialogService,
+  DrawerService,
+  ToastService,
+  UiAvatar,
+  UiBadge,
+  UiButton,
+  UiCard,
+  UiCardHeader,
+  UiEmptyState,
+  UiIcon,
+  UiMenu,
+  UiMenuItem,
+  UiPageHeader,
+  UiSkeleton,
+  UiTabs,
+  formatDate,
+  statusTone,
+  todayIso,
+  type TabItem,
+} from '../../../shared/ui';
+import { GuardianDrawer, type GuardianDrawerData } from '../components/guardian.drawer';
+import { PlacementDrawer, type PlacementData } from '../components/placement.drawer';
+import { StudentEditDrawer, type StudentEditData } from '../components/student-edit.drawer';
+import { StudentStore } from '../data-access/student.store';
+import {
+  RELATIONSHIP_LABEL,
+  STATUS_LABEL,
+  STUDENT_ERRORS,
+  ageOn,
+  type GuardianDraft,
+  type GuardianLink,
+} from '../data-access/students.models';
+
+/** /students/:id — the student 360° view. */
+@Component({
+  selector: 'app-student-detail-page',
+  imports: [
+    CdkMenuTrigger,
+    HasPermissionDirective,
+    TitleCasePipe,
+    RouterLink,
+    UiAvatar,
+    UiBadge,
+    UiButton,
+    UiCard,
+    UiCardHeader,
+    UiEmptyState,
+    UiIcon,
+    UiMenu,
+    UiMenuItem,
+    UiPageHeader,
+    UiSkeleton,
+    UiTabs,
+  ],
+  providers: [StudentStore],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @let s = store.student();
+    <ui-page-header
+      [title]="s?.full_name ?? 'Student'"
+      [breadcrumbs]="[{ label: 'Students', link: '/students' }, { label: s?.full_name ?? '…' }]"
+    />
+
+    @if (store.error() && !s) {
+      <ui-card>
+        <ui-empty-state
+          [icon]="store.notFound() ? 'search' : 'circle-alert'"
+          [title]="store.notFound() ? 'Student not found' : 'Couldn’t load the student'"
+          [description]="
+            store.notFound()
+              ? 'They may have been archived, or belong to a branch you can’t see.'
+              : store.error()!
+          "
+        >
+          @if (store.notFound()) {
+            <a uiButton variant="outline" routerLink="/students">Back to students</a>
+          } @else {
+            <button uiButton variant="outline" (click)="store.load(id())">Try again</button>
+          }
+        </ui-empty-state>
+      </ui-card>
+    } @else if (!s) {
+      <ui-card>
+        <div class="flex items-center gap-4">
+          <ui-skeleton shape="circle" class="size-14" />
+          <div class="flex-1 space-y-2">
+            <ui-skeleton class="h-5 w-48" /><ui-skeleton class="h-4 w-32" />
+          </div>
+        </div>
+      </ui-card>
+      <ui-skeleton class="mt-4 h-64" />
+    } @else {
+      @let e = store.enrollment();
+      <!-- Header -->
+      <ui-card class="mb-4">
+        <div class="flex flex-wrap items-center gap-4">
+          <ui-avatar [name]="s.full_name" [size]="56" />
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-lg font-semibold text-fg">{{ s.full_name }}</h2>
+              <ui-badge [tone]="tone(s.status)" dot>{{ statusLabel[s.status] }}</ui-badge>
+            </div>
+            <p class="mt-0.5 text-sm text-fg-muted">
+              {{ s.admission_no }}
+              @if (e) {
+                · {{ e.class_name }}{{ e.section_name ? ' ' + e.section_name : ''
+                }}{{ e.roll_no ? ' · Roll ' + e.roll_no : '' }}
+                @if (e.academic_year_id !== ctx.academicYearId()) {
+                  ({{ e.academic_year_name }})
+                }
+              } @else {
+                · Not enrolled
+              }
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            @if (canUpdate() && s.status === 'active') {
+              <button uiButton variant="outline" icon="school" (click)="openPlacement()">
+                {{ currentYearEnrollment() ? 'Change section' : 'Enroll' }}
+              </button>
+              <button uiButton variant="outline" icon="pencil" (click)="edit()">Edit</button>
+            }
+            @if (canArchive()) {
+              <button
+                uiButton
+                variant="ghost"
+                size="icon"
+                icon="ellipsis"
+                aria-label="More actions"
+                [cdkMenuTriggerFor]="more"
+              ></button>
+              <ng-template #more>
+                <ui-menu>
+                  <button uiMenuItem icon="trash" tone="danger" (cdkMenuItemTriggered)="archive()">
+                    Archive student
+                  </button>
+                </ui-menu>
+              </ng-template>
+            }
+          </div>
+        </div>
+        @if (s.medical_notes) {
+          <div class="mt-4 flex gap-2 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
+            <ui-icon name="warning" [size]="16" class="mt-0.5 shrink-0" />
+            <span><b class="font-medium">Medical:</b> {{ s.medical_notes }}</span>
+          </div>
+        }
+      </ui-card>
+
+      <ui-tabs class="mb-4" [tabs]="tabs()" [(active)]="tab" />
+
+      @switch (tab()) {
+        @case ('overview') {
+          <div class="grid gap-4 lg:grid-cols-2">
+            <ui-card>
+              <ui-card-header title="Personal details" />
+              <dl class="grid grid-cols-[9rem_1fr] gap-y-2.5 text-sm">
+                <dt class="text-fg-muted">Date of birth</dt>
+                <dd class="text-fg">
+                  {{ s.dob ? fmt(s.dob) : '—' }}{{ age() !== null ? ' (' + age() + ' yrs)' : '' }}
+                </dd>
+                <dt class="text-fg-muted">Gender</dt>
+                <dd class="text-fg capitalize">{{ s.gender }}</dd>
+                <dt class="text-fg-muted">Blood group</dt>
+                <dd class="text-fg">{{ s.blood_group ?? '—' }}</dd>
+                <dt class="text-fg-muted">B-Form / ID</dt>
+                <dd class="text-fg">{{ s.national_id ?? '—' }}</dd>
+                <dt class="text-fg-muted">Religion</dt>
+                <dd class="text-fg">{{ s.religion ?? '—' }}</dd>
+                <dt class="text-fg-muted">Category</dt>
+                <dd class="text-fg">{{ s.category ?? '—' }}</dd>
+                <dt class="text-fg-muted">Admitted</dt>
+                <dd class="text-fg">{{ s.admission_date ? fmt(s.admission_date) : '—' }}</dd>
+                <dt class="text-fg-muted">Previous school</dt>
+                <dd class="text-fg">{{ s.previous_school ?? '—' }}</dd>
+              </dl>
+            </ui-card>
+            <ui-card>
+              <ui-card-header title="Contact" />
+              @if (store.primary(); as g) {
+                <div class="flex items-center gap-3">
+                  <ui-avatar [name]="g.full_name" [size]="40" />
+                  <div class="min-w-0">
+                    <p class="font-medium text-fg">
+                      {{ g.full_name }}
+                      <span class="font-normal text-fg-muted"
+                        >· {{ relLabel[g.relationship] }}</span
+                      >
+                    </p>
+                    <p class="text-sm text-fg-muted">
+                      <a class="hover:text-fg hover:underline" [href]="'tel:' + g.phone">{{
+                        g.phone
+                      }}</a>
+                      {{ g.email ? ' · ' + g.email : '' }}
+                    </p>
+                  </div>
+                </div>
+              } @else {
+                <p class="text-sm text-fg-subtle">No primary contact.</p>
+              }
+              <p class="mt-4 text-sm text-fg-muted">Address</p>
+              <p class="text-sm text-fg">{{ address() || '—' }}</p>
+            </ui-card>
+            <ui-card class="lg:col-span-2">
+              <div class="flex gap-3 text-sm text-fg-muted">
+                <ui-icon name="info" [size]="16" class="mt-0.5 shrink-0" />
+                Attendance, fees and results will appear on this page as those modules go live.
+              </div>
+            </ui-card>
+          </div>
+        }
+        @case ('guardians') {
+          <ui-card flush>
+            <ui-card-header
+              class="px-5 pt-5"
+              title="Parents & guardians"
+              subtitle="Who to call, who pays, who may pick up."
+            >
+              <button
+                uiButton
+                variant="outline"
+                size="sm"
+                icon="user-plus"
+                *hasPermission="'students.guardian.manage'"
+                (click)="openGuardian(null)"
+              >
+                Add guardian
+              </button>
+            </ui-card-header>
+            <ul class="divide-y divide-border">
+              @for (g of s.guardians; track g.guardian_id) {
+                <li class="flex flex-wrap items-center gap-3 px-5 py-3">
+                  <ui-avatar [name]="g.full_name" [size]="36" />
+                  <div class="min-w-0 flex-1">
+                    <p class="font-medium text-fg">
+                      {{ g.full_name }}
+                      <span class="font-normal text-fg-muted"
+                        >· {{ relLabel[g.relationship] }}</span
+                      >
+                    </p>
+                    <p class="text-sm text-fg-muted">
+                      {{ g.phone }}{{ g.email ? ' · ' + g.email : '' }}
+                    </p>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    @if (g.is_primary_contact) {
+                      <ui-badge tone="primary">Primary</ui-badge>
+                    }
+                    @if (g.is_fee_payer) {
+                      <ui-badge tone="success">Pays fees</ui-badge>
+                    }
+                    @if (g.can_pickup) {
+                      <ui-badge>Pick-up</ui-badge>
+                    }
+                    @if (g.user_id) {
+                      <ui-badge tone="info">App access</ui-badge>
+                    }
+                  </div>
+                  @if (canGuardians()) {
+                    <button
+                      uiButton
+                      variant="ghost"
+                      size="icon"
+                      icon="ellipsis"
+                      [attr.aria-label]="'Actions for ' + g.full_name"
+                      [cdkMenuTriggerFor]="gm"
+                    ></button>
+                    <ng-template #gm>
+                      <ui-menu>
+                        <button uiMenuItem icon="pencil" (cdkMenuItemTriggered)="openGuardian(g)">
+                          Edit relationship
+                        </button>
+                        <button
+                          uiMenuItem
+                          icon="trash"
+                          tone="danger"
+                          (cdkMenuItemTriggered)="unlink(g)"
+                        >
+                          Remove from student
+                        </button>
+                      </ui-menu>
+                    </ng-template>
+                  }
+                </li>
+              } @empty {
+                <li>
+                  <ui-empty-state
+                    icon="users"
+                    title="No guardians"
+                    description="Add a parent so the school can reach the family."
+                  />
+                </li>
+              }
+            </ul>
+          </ui-card>
+        }
+        @case ('history') {
+          <ui-card flush>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="bg-surface-2 text-xs text-fg-muted">
+                  <tr>
+                    <th class="px-5 py-2 text-left font-medium">Year</th>
+                    <th class="px-3 py-2 text-left font-medium">Class</th>
+                    <th class="px-3 py-2 text-left font-medium">Roll</th>
+                    <th class="px-3 py-2 text-left font-medium">Enrolled</th>
+                    <th class="px-3 py-2 text-left font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                  @for (en of s.enrollments; track en.id) {
+                    <tr>
+                      <td class="px-5 py-2.5 font-medium text-fg">{{ en.academic_year_name }}</td>
+                      <td class="px-3 py-2.5 text-fg">
+                        {{ en.class_name }}{{ en.section_name ? ' · ' + en.section_name : '' }}
+                      </td>
+                      <td class="px-3 py-2.5 text-fg">{{ en.roll_no ?? '—' }}</td>
+                      <td class="px-3 py-2.5 text-fg-muted">
+                        {{ en.enrolled_on ? fmt(en.enrolled_on) : '—' }}
+                      </td>
+                      <td class="px-3 py-2.5">
+                        <ui-badge [tone]="tone(en.status)" dot>{{
+                          en.status | titlecase
+                        }}</ui-badge>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="5">
+                        <ui-empty-state
+                          icon="school"
+                          title="Never enrolled"
+                          description="Enroll the student in a class for this year."
+                        />
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </ui-card>
+        }
+        @case ('siblings') {
+          <ui-card flush>
+            <ul class="divide-y divide-border">
+              @for (sib of s.siblings; track sib.id) {
+                <li>
+                  <a
+                    [routerLink]="['/students', sib.id]"
+                    class="flex items-center gap-3 px-5 py-3 transition hover:bg-surface-2"
+                  >
+                    <ui-avatar [name]="sib.full_name" [size]="32" />
+                    <div class="min-w-0 flex-1">
+                      <p class="font-medium text-fg">{{ sib.full_name }}</p>
+                      <p class="text-xs text-fg-muted">{{ sib.admission_no }}</p>
+                    </div>
+                    <ui-badge [tone]="tone(sib.status)" dot>{{ statusLabel[sib.status] }}</ui-badge>
+                    <ui-icon name="chevron-right" [size]="16" class="text-fg-subtle" />
+                  </a>
+                </li>
+              } @empty {
+                <li>
+                  <ui-empty-state
+                    icon="users"
+                    title="No siblings on file"
+                    description="Students who share a guardian show up here."
+                  />
+                </li>
+              }
+            </ul>
+          </ui-card>
+        }
+      }
+    }
+  `,
+})
+export class StudentDetailPage {
+  /** Route param (component input binding). */
+  readonly id = input.required<string>();
+
+  protected readonly store = inject(StudentStore);
+  protected readonly ctx = inject(TenantContext);
+  private readonly auth = inject(AuthService);
+  private readonly drawers = inject(DrawerService);
+  private readonly dialogs = inject(DialogService);
+  private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
+
+  protected readonly statusLabel = STATUS_LABEL;
+  protected readonly relLabel = RELATIONSHIP_LABEL;
+  protected readonly tone = statusTone;
+  protected readonly fmt = formatDate;
+  protected readonly tab = signal('overview');
+
+  protected readonly canUpdate = computed(() => this.auth.can('students.student.update'));
+  protected readonly canArchive = computed(() => this.auth.can('students.student.delete'));
+  protected readonly canGuardians = computed(() => this.auth.can('students.guardian.manage'));
+  protected readonly age = computed(() => ageOn(this.store.student()?.dob ?? null, todayIso()));
+  protected readonly address = computed(() => {
+    const a = this.store.student()?.address;
+    return [a?.line1, a?.city].filter(Boolean).join(', ');
+  });
+  protected readonly currentYearEnrollment = computed(() => {
+    const e = this.store.enrollment();
+    return e && e.academic_year_id === this.ctx.academicYearId() ? e : null;
+  });
+  protected readonly tabs = computed<TabItem[]>(() => {
+    const s = this.store.student();
+    return [
+      { id: 'overview', label: 'Overview' },
+      { id: 'guardians', label: 'Guardians', count: s?.guardians.length },
+      { id: 'history', label: 'Enrollment history', count: s?.enrollments.length },
+      { id: 'siblings', label: 'Siblings', count: s?.siblings.length },
+    ];
+  });
+
+  constructor() {
+    effect(() => {
+      const id = this.id();
+      untracked(() => {
+        this.tab.set('overview');
+        void this.store.load(id);
+      });
+    });
+  }
+
+  protected edit(): void {
+    const data: StudentEditData = {
+      student: this.store.student()!,
+      save: (patch) => this.store.update(patch),
+    };
+    this.drawers
+      .open<boolean, StudentEditData, StudentEditDrawer>(StudentEditDrawer, data, '40rem')
+      .closed.subscribe((ok) => ok && this.toast.success('Student saved'));
+  }
+
+  protected async openPlacement(): Promise<void> {
+    await this.store.loadLookups();
+    const current = this.currentYearEnrollment();
+    const data: PlacementData = {
+      studentName: this.store.student()!.full_name,
+      yearName: this.ctx.academicYear()?.name ?? '',
+      enrollment: current,
+      classes: this.store.classes(),
+      sections: this.store.sections(),
+      save: (classId, sectionId, roll) =>
+        current
+          ? this.store.placement(sectionId, roll)
+          : this.store.enroll(classId, sectionId, roll),
+    };
+    this.drawers
+      .open<boolean, PlacementData, PlacementDrawer>(PlacementDrawer, data)
+      .closed.subscribe(
+        (ok) => ok && this.toast.success(current ? 'Section updated' : 'Student enrolled'),
+      );
+  }
+
+  protected openGuardian(link: GuardianLink | null): void {
+    const s = this.store.student()!;
+    const data: GuardianDrawerData = {
+      link: link ?? undefined,
+      exclude: s.guardians.map((g) => g.guardian_id),
+      first: s.guardians.length === 0,
+      save: (d: GuardianDraft) => {
+        const flags = {
+          relationship: d.relationship,
+          is_primary_contact: d.is_primary_contact,
+          is_fee_payer: d.is_fee_payer,
+          can_pickup: d.can_pickup,
+          lives_with: d.lives_with,
+        };
+        return this.store.saveGuardian(
+          d.kind === 'existing' ? { id: d.guardian.id } : d.fields,
+          flags,
+        );
+      },
+    };
+    this.drawers
+      .open<GuardianDraft, GuardianDrawerData, GuardianDrawer>(GuardianDrawer, data)
+      .closed.subscribe(
+        (d) => d && this.toast.success(link ? 'Guardian updated' : 'Guardian added'),
+      );
+  }
+
+  protected async unlink(g: GuardianLink): Promise<void> {
+    const ok = await this.dialogs.confirm({
+      title: `Remove ${g.full_name}?`,
+      message:
+        'They stay on file (and linked to any siblings); only this student’s link is removed.',
+      confirmText: 'Remove',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await this.store.unlinkGuardian(g.guardian_id);
+      this.toast.success('Guardian removed');
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  protected async archive(): Promise<void> {
+    const s = this.store.student()!;
+    const ok = await this.dialogs.confirm({
+      title: `Archive ${s.full_name}?`,
+      message: 'The student is hidden from lists. Records like fees and results are kept.',
+      confirmText: 'Archive',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await this.store.archive();
+      this.toast.success(`${s.full_name} archived`);
+      void this.router.navigate(['/students']);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  private fail(e: unknown): void {
+    const p = toProblem(e);
+    this.toast.error(STUDENT_ERRORS[p.code] ?? p.detail ?? 'Something went wrong.');
+  }
+}
