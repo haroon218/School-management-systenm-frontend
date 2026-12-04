@@ -45,3 +45,7 @@ Thumbs.db
 
 # Claude
 .claude/settings.local.json
+
+# Playwright
+/test-results
+/playwright-report

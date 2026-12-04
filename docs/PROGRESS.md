@@ -4,12 +4,12 @@
 
 ## Next up
 
-**Phase 1 · F1.14 Playwright E2E** (QA): add `@playwright/test` (the container has Chromium at
-`/opt/pw-browsers/chromium`; don't run `playwright install`), `playwright.config.ts` starting `ng serve` and an `e2e/`
-folder. Specs in demo mode (no backend needed): login → demo workspace → dashboard; fees: collect a payment → receipt;
-invoice drawer → challan; defaulters → statement. Optional real-API spec gated on `E2E_API=1`. Add `npm run e2e`
-(`--trace off`). Then F1.15 mobile switcher. Not built yet: standalone `/guardians` list page, bulk challan printing,
-bulk reminders from defaulters (no backend yet).
+**Phase 1 · F1.15 Mobile switcher** (UX): below `sm` the topbar hides the branch/year switchers — add them to the
+user menu (or a sheet from the avatar) so phones can change branch and year; keep `TenantContext` the single source.
+Check 390px for the shell, fees desk and collect page. After F1.15 Phase 1 frontend is done → read the backend
+`docs/PROGRESS.md` (Phase 2 starts with 2.1 Attendance) and build the matching UI once each backend item lands. Not
+built yet: standalone `/guardians` list page, bulk challan printing, bulk reminders from defaulters (no backend yet),
+a real-API E2E spec (gate on `E2E_API=1`).
 
 ## Phase 0 — Foundation ✅
 
@@ -40,11 +40,12 @@ bulk reminders from defaulters (no backend yet).
 | F1.11 | Invoice generation wizard + invoices list/detail + challan print                         | M07    | 1.13        | ✅     |
 | F1.12 | Fast cashier screen, payments, ledger, defaulters                                        | M07    | 1.14        | ✅     |
 | F1.13 | Fees dashboard; admin dashboard on the real API                                          | M23    | 1.15        | ✅     |
-| F1.14 | Playwright E2E: login → collect payment                                                  | QA     | —           | ⬜     |
+| F1.14 | Playwright E2E: login → collect payment                                                  | QA     | —           | ✅     |
 | F1.15 | Mobile: branch/year switcher inside the user menu (hidden on < sm today)                 | UX     | —           | ⬜     |
 
 ## Session log (newest first)
 
+- 2026-12-04 — F1.14 E2E: `@playwright/test` 1.63 (matches the preinstalled Chromium), `playwright.config.ts` (starts `ng serve` :4310 or reuses `E2E_BASE_URL`, trace off), `e2e/` demo-mode specs: login → admin dashboard, fee desk landing, collect a cheque payment → receipt → payments log, reverse a payment, invoice → challan, defaulters → statement. `npm run e2e`. 6/6 green.
 - 2026-12-04 — F1.13 Dashboards: admin dashboard now reads `GET /dashboard/admin` (students + admissions, staff on leave, collected vs billed, outstanding/overdue, ageing chart, enrolment by year, students by status, upcoming events; attendance placeholder until M08) — demo data mirrors the shape. New fee desk dashboard at `/fees` (`GET /dashboard/accountant`: today by mode, month vs last month, billed + collection %, overdue, ageing chart, largest overdue balances, latest payments); `/fees` lands there with `reports.dashboard.view`, else falls through to invoices/collect. Fees nav gains Overview. 118 tests green.
 - 2026-12-04 — F1.12 Fee desk: `/fees/collect` cashier (student search or `?student=`, fee payer + siblings, tick open invoices, amount follows the selection, mode/reference/date/payer, live allocation preview — selected first then FIFO, advance shown; idempotency key per attempt; receipt panel → print / next student), `/fees/payments` (filters mode/status/dates, drawer with allocations and reversal), printable A5 receipt `/fees/payments/:id/receipt`, statements `/fees/ledger/:studentId` and `/fees/ledger/family/:guardianId` (running balance, billed/paid/balance), `/fees/defaulters` (backend `GET /fee-defaulters`; min days, class/section, payer phone, Collect). Invoice drawer lists its payments (`/payments?invoice_id=`). Icons phone/printer/rotate-ccw. Verified in demo and on the real API. 114 tests green.
 - 2026-12-04 — F1.11 Invoices: `features/fees` — 4-step generation wizard (monthly/installment period, class + section scope, preview with per-class totals and skipped reasons via `POST /invoice-batches/preview`, run + poll the batch, recent runs), invoices list (status/period/class/section/overdue filters, batch banner, cursor paging), detail drawer (lines with discounts, fines, totals, void with reason, waive fine), printable 3-copy challan (A4 landscape, shell hides on print), "Apply late fees". `/me` years carry start/end dates. Verified in demo and on the real API. 103 tests green.

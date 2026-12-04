@@ -33,5 +33,6 @@ npm start            # http://localhost:4200 (dev env: demoMode on, API at :8080
 npm test             # vitest (ng test --watch=false)
 npm run build        # production build (budgets enforced)
 npm run format       # prettier
+npm run e2e          # Playwright E2E in demo mode (e2e/*.e2e.ts; starts ng serve on :4310)
 ```
 Demo: on `/login` click "Explore demo workspace" (dev builds only). UI kit: `/dev/ui-kit` (navigate inside the app; the demo session is in memory).
