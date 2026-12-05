@@ -217,7 +217,7 @@ export const ADMIN_NAV: NavSection[] = [
         label: 'Library',
         icon: 'library',
         link: '/library',
-        permissions: ['library.view'],
+        permissions: ['library.catalog.view', 'library.catalog.manage', 'library.circulation.manage'],
         module: 'M16',
       },
       {

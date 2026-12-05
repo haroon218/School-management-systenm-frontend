@@ -24,6 +24,7 @@ const IMPLEMENTED = new Set([
   '/messages',
   '/admissions',
   '/documents',
+  '/library',
   '/learning',
   '/learning/my',
 ]);
@@ -171,6 +172,10 @@ export const routes: Routes = [
       {
         path: 'documents',
         loadChildren: () => import('./features/documents/documents.routes'),
+      },
+      {
+        path: 'library',
+        loadChildren: () => import('./features/library/library.routes'),
       },
       {
         path: 'communication',
