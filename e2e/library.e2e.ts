@@ -14,7 +14,9 @@ test('run the library desk: return, lend, catalog, fines and reservations', asyn
   await expect(page.getByRole('heading', { name: 'Circulation desk', level: 1 })).toBeVisible();
 
   // An overdue book comes back: the fine goes on the student's fee account.
-  await page.getByRole('textbox', { name: 'Accession number or barcode to return' }).fill('ACC-00001');
+  await page
+    .getByRole('textbox', { name: 'Accession number or barcode to return' })
+    .fill('ACC-00001');
   await page.getByRole('button', { name: 'Return', exact: true }).click();
   const last = page.getByTestId('last-return');
   await expect(last).toContainText('Back from Ali Raza');
