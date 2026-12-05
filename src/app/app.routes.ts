@@ -26,6 +26,8 @@ const IMPLEMENTED = new Set([
   '/documents',
   '/library',
   '/transport',
+  '/hostel',
+  '/hostel/my',
   '/front-office',
   '/front-office/my',
   '/health',
@@ -194,6 +196,10 @@ export const routes: Routes = [
       {
         path: 'transport',
         loadChildren: () => import('./features/transport/transport.routes'),
+      },
+      {
+        path: 'hostel',
+        loadChildren: () => import('./features/hostel/hostel.routes'),
       },
       {
         path: 'front-office',
