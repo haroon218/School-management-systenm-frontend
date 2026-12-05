@@ -322,7 +322,12 @@ export const ADMIN_NAV: NavSection[] = [
         label: 'Inventory',
         icon: 'archive',
         link: '/inventory',
-        permissions: ['inventory.view', 'inventory.manage', 'inventory.stock'],
+        permissions: [
+          'inventory.view',
+          'inventory.manage',
+          'inventory.stock',
+          'inventory.purchase',
+        ],
         module: 'M19',
       },
     ],

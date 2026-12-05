@@ -69,6 +69,35 @@ describe('InventoryDemoBackend', () => {
     expect(card.at(-1)?.balance_qty).toBe(6);
   });
 
+  it('receives goods against an order and closes it short', () => {
+    const d = new InventoryDemoBackend();
+    const po = d.listOrders({ status: 'open' })[0];
+    expect(po.po_no).toBe('PO-00001');
+    expect(
+      code(() =>
+        d.receive(po.id, { received_on: todayIso(), lines: [{ item_id: 'it-paper', qty: 21 }] }),
+      ),
+    ).toBe('over_receipt');
+    expect(
+      code(() =>
+        d.receive(po.id, { received_on: todayIso(), lines: [{ item_id: 'it-tube', qty: 1 }] }),
+      ),
+    ).toBe('validation_failed');
+    const after = d.receive(po.id, {
+      received_on: todayIso(),
+      reference: 'DN-9',
+      lines: [{ item_id: 'it-paper', qty: 20 }],
+    });
+    expect(after.status).toBe('partial');
+    expect(after.receipts?.[0].bill_number).toMatch(/^BIL-/);
+    expect(d.getItem('it-paper').qty).toBe(28);
+    expect(code(() => d.orderAction(po.id, 'cancel'))).toBe('po_state');
+    expect(d.orderAction(po.id, 'close').status).toBe('closed');
+    const draft = d.listOrders({ status: 'draft' })[0];
+    d.removeOrder(draft.id);
+    expect(d.listOrders({}).length).toBe(1);
+  });
+
   it('protects masters that are in use', () => {
     const d = new InventoryDemoBackend();
     expect(code(() => d.removeItem('it-chalk'))).toBe('item_in_use');

@@ -88,3 +88,48 @@ test('stores and setup', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('stock history')).toBeVisible();
 });
+
+test('raise a purchase order, receive part of it and close it short', async ({ page }) => {
+  await loginDemo(page);
+  await navigate(page, '/inventory/purchase-orders');
+  await expect(page.getByTestId('po-PO-00001')).toContainText('Ordered');
+
+  // A new order for test tubes, placed straight away.
+  await page.getByRole('button', { name: 'New order' }).click();
+  const po = page.getByRole('dialog');
+  await po.getByRole('combobox', { name: 'Vendor' }).selectOption({ label: 'Stationers Ltd' });
+  await po.getByRole('combobox', { name: 'Deliver to' }).selectOption({ label: 'Science lab' });
+  await po.getByRole('combobox', { name: 'Item 1' }).fill('Test tubes');
+  await page
+    .getByRole('option', { name: /Test tubes/ })
+    .first()
+    .click();
+  await po.getByRole('textbox', { name: 'Quantity 1' }).fill('40');
+  await po.getByRole('textbox', { name: 'Unit cost 1' }).fill('85');
+  await expect(po.getByTestId('po-total')).toContainText('3,400');
+  await po.getByRole('button', { name: 'Place order' }).click();
+  await expect(page.getByRole('heading', { name: /PO-00003 · Stationers Ltd/ })).toBeVisible();
+  await expect(page.getByTestId('po-status')).toHaveText('Ordered');
+
+  // 25 arrive; more than is to come is refused.
+  await page.getByRole('button', { name: 'Receive goods' }).click();
+  const rc = page.getByRole('dialog');
+  await rc.getByRole('textbox', { name: 'Test tubes received' }).fill('50');
+  await rc.getByRole('button', { name: 'Receive' }).click();
+  await expect(rc.getByRole('alert')).toContainText('Only 40');
+  await rc.getByRole('textbox', { name: 'Test tubes received' }).fill('25');
+  await rc.getByRole('textbox', { name: 'Delivery note' }).fill('DN-501');
+  await rc.getByRole('button', { name: 'Receive' }).click();
+  await expect(page.getByTestId('po-status')).toHaveText('Part received');
+  await expect(page.getByTestId('po-line-Test tubes')).toContainText('15');
+  await expect(page.locator('[data-testid^="receipt-STK-"]')).toContainText('Awaiting approval');
+
+  // The rest isn't coming.
+  await page.getByRole('button', { name: 'Close short' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close order' }).click();
+  await expect(page.getByTestId('po-status')).toHaveText('Closed short');
+
+  // The stock is in the lab.
+  await navigate(page, '/inventory');
+  await expect(page.getByTestId('item-Test tubes')).toContainText('75 pcs');
+});

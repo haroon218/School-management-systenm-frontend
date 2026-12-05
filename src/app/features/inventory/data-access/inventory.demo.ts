@@ -12,10 +12,16 @@ import type {
   ItemInput,
   Movement,
   Person,
+  POAction,
+  POFilter,
+  POInput,
+  PurchaseOrder,
+  ReceiptInput,
   Store,
   StoreInput,
   Unit,
   UnitInput,
+  Vendor,
 } from './inventory.models';
 
 const fail = (status: number, code: string, detail: string) =>
@@ -39,6 +45,25 @@ type EntryRow = Omit<
   Entry,
   'store_name' | 'to_store_name' | 'line_count' | 'value_minor' | 'lines'
 >;
+interface OrderRow {
+  id: string;
+  po_no: string;
+  vendor_id: string;
+  store_id: string;
+  order_date: string;
+  expected_date: string | null;
+  status: PurchaseOrder['status'];
+  notes: string;
+  created_at: string;
+  lines: { item_id: string; milli: number; cost: number; received: number }[];
+  receipts: { entry_id: string; bill_number: string }[];
+}
+
+const VENDORS: Vendor[] = [
+  { id: 'v-1', name: 'Stationers Ltd', phone: '042-3581234' },
+  { id: 'v-2', name: 'CleanCo Supplies', phone: '0300-1112233' },
+];
+
 interface MoveRow {
   id: string;
   entry_id: string;
@@ -88,6 +113,9 @@ export class InventoryDemoBackend {
   private balances = new Map<string, { milli: number; value: number }>();
   private entries: EntryRow[] = [];
   private moves: MoveRow[] = [];
+  private orders: OrderRow[] = [];
+  private poSeq = 0;
+  private billSeq = 40;
 
   constructor() {
     this.addItem('it-chalk', 'Chalk box', 'cat-1', 'u-box', 'CHK-01', 5);
@@ -119,6 +147,23 @@ export class InventoryDemoBackend {
       entry_date: todayIso(),
       issued_to_employee_id: 'emp-2',
       lines: [{ item_id: 'it-chalk', qty: 4 }],
+    });
+    const ordered = this.saveOrder(null, {
+      vendor_id: 'v-1',
+      store_id: 'st-main',
+      order_date: opening,
+      place: true,
+      lines: [
+        { item_id: 'it-paper', qty: 20, unit_cost_minor: 118000 },
+        { item_id: 'it-chalk', qty: 10, unit_cost_minor: 15000 },
+      ],
+    });
+    this.orders.find((o) => o.id === ordered.id)!.created_at = opening + 'T09:00:00Z';
+    this.saveOrder(null, {
+      vendor_id: 'v-2',
+      store_id: 'st-main',
+      order_date: todayIso(),
+      lines: [{ item_id: 'it-clean', qty: 20, unit_cost_minor: 34000 }],
     });
   }
 
@@ -571,5 +616,201 @@ export class InventoryDemoBackend {
         };
       })
       .reverse();
+  }
+
+  // ── Purchase orders (D073) ──
+
+  vendors(q: string): Vendor[] {
+    return VENDORS.filter(
+      (v) => !q.trim() || v.name.toLowerCase().includes(q.trim().toLowerCase()),
+    );
+  }
+
+  private orderOut(o: OrderRow, full = false): PurchaseOrder {
+    const value = (m: number, c: number) => divRound(m * c, 1000);
+    const out: PurchaseOrder = {
+      id: o.id,
+      branch_id: 'b-main',
+      po_no: o.po_no,
+      vendor_id: o.vendor_id,
+      vendor_name: VENDORS.find((v) => v.id === o.vendor_id)?.name ?? '',
+      store_id: o.store_id,
+      store_name: this.stores.find((s) => s.id === o.store_id)?.name ?? '',
+      order_date: o.order_date,
+      expected_date: o.expected_date,
+      status: o.status,
+      notes: o.notes,
+      created_by_name: 'Demo Admin',
+      ordered_at: o.status === 'draft' ? null : o.created_at,
+      closed_at: null,
+      created_at: o.created_at,
+      line_count: o.lines.length,
+      total_minor: o.lines.reduce((n, l) => n + value(l.milli, l.cost), 0),
+      received_minor: o.lines.reduce((n, l) => n + value(l.received, l.cost), 0),
+    };
+    if (!full) return out;
+    out.lines = o.lines.map((l, i) => {
+      const it = this.getItem(l.item_id);
+      return {
+        line_no: i + 1,
+        item_id: l.item_id,
+        item_name: it.name,
+        unit_symbol: it.unit_symbol,
+        decimals: it.decimals,
+        qty: l.milli / 1000,
+        unit_cost_minor: l.cost,
+        value_minor: value(l.milli, l.cost),
+        received_qty: l.received / 1000,
+        pending_qty: Math.max(l.milli - l.received, 0) / 1000,
+      };
+    });
+    out.receipts = o.receipts.map((r) => {
+      const e = this.getEntry(r.entry_id);
+      return {
+        entry_id: e.id,
+        entry_no: e.entry_no,
+        received_on: e.entry_date,
+        reference: e.reference,
+        value_minor: e.value_minor,
+        bill_id: r.bill_number ? 'bill-' + r.bill_number : null,
+        bill_number: r.bill_number,
+        bill_status: r.bill_number ? 'pending' : '',
+        created_by_name: e.created_by_name,
+        created_at: e.created_at,
+      };
+    });
+    return out;
+  }
+
+  private order(id: string): OrderRow {
+    const o = this.orders.find((x) => x.id === id);
+    if (!o) throw fail(404, 'not_found', 'Purchase order not found.');
+    return o;
+  }
+
+  listOrders(f: POFilter): PurchaseOrder[] {
+    const q = f.q?.trim().toLowerCase() ?? '';
+    return this.orders
+      .filter(
+        (o) =>
+          (!f.status ||
+            o.status === f.status ||
+            (f.status === 'open' && (o.status === 'ordered' || o.status === 'partial'))) &&
+          (!f.vendor_id || o.vendor_id === f.vendor_id) &&
+          (!f.store_id || o.store_id === f.store_id),
+      )
+      .map((o) => this.orderOut(o))
+      .filter(
+        (o) => !q || o.po_no.toLowerCase().includes(q) || o.vendor_name.toLowerCase().includes(q),
+      )
+      .sort(
+        (a, b) =>
+          b.order_date.localeCompare(a.order_date) || b.created_at.localeCompare(a.created_at),
+      );
+  }
+
+  getOrder(id: string): PurchaseOrder {
+    return this.orderOut(this.order(id), true);
+  }
+
+  saveOrder(id: string | null, input: POInput): PurchaseOrder {
+    const existing = id ? this.order(id) : null;
+    if (existing && existing.status !== 'draft' && existing.status !== 'ordered')
+      throw fail(409, 'po_state', 'The order can’t do that now; refresh to see where it is.');
+    if (!VENDORS.some((v) => v.id === input.vendor_id))
+      throw fail(422, 'validation_failed', 'Choose an active vendor.');
+    const store = this.stores.find((s) => s.id === input.store_id);
+    if (!store) throw fail(422, 'validation_failed', 'Choose a store.');
+    if (!store.active) throw fail(422, 'inactive', 'The item or store is archived.');
+    if (input.expected_date && input.expected_date < input.order_date)
+      throw fail(422, 'validation_failed', 'The expected date can’t be before the order date.');
+    if (!input.lines.length) throw fail(422, 'validation_failed', 'Add at least one item.');
+    const seen = new Set<string>();
+    const lines = input.lines.map((l) => {
+      if (seen.has(l.item_id))
+        throw fail(422, 'validation_failed', 'Each item can appear only once.');
+      seen.add(l.item_id);
+      const it = this.getItem(l.item_id);
+      if (!it.active) throw fail(422, 'inactive', 'The item or store is archived.');
+      const m = milli(l.qty);
+      if (m <= 0) throw fail(422, 'validation_failed', 'Quantities must be more than zero.');
+      if (!it.decimals && m % 1000)
+        throw fail(422, 'whole_units', 'This item is counted in whole units.');
+      return { item_id: l.item_id, milli: m, cost: l.unit_cost_minor, received: 0 };
+    });
+    const row: OrderRow = existing ?? {
+      id: `order-${++this.seq}`,
+      po_no: `PO-${String(++this.poSeq).padStart(5, '0')}`,
+      vendor_id: '',
+      store_id: '',
+      order_date: '',
+      expected_date: null,
+      status: 'draft',
+      notes: '',
+      created_at: new Date().toISOString(),
+      lines: [],
+      receipts: [],
+    };
+    Object.assign(row, {
+      vendor_id: input.vendor_id,
+      store_id: input.store_id,
+      order_date: input.order_date,
+      expected_date: input.expected_date || null,
+      notes: input.notes?.trim() ?? '',
+      lines,
+    });
+    if (input.place && row.status === 'draft') row.status = 'ordered';
+    if (!existing) this.orders.push(row);
+    return this.getOrder(row.id);
+  }
+
+  removeOrder(id: string): void {
+    const o = this.order(id);
+    if (o.status !== 'draft')
+      throw fail(409, 'po_state', 'The order can’t do that now; refresh to see where it is.');
+    this.orders = this.orders.filter((x) => x !== o);
+  }
+
+  orderAction(id: string, action: POAction): PurchaseOrder {
+    const o = this.order(id);
+    const moves: Record<POAction, [PurchaseOrder['status'][], PurchaseOrder['status']]> = {
+      place: [['draft'], 'ordered'],
+      cancel: [['draft', 'ordered'], 'cancelled'],
+      close: [['partial'], 'closed'],
+    };
+    const [from, to] = moves[action];
+    if (!from.includes(o.status))
+      throw fail(409, 'po_state', 'The order can’t do that now; refresh to see where it is.');
+    o.status = to;
+    return this.getOrder(id);
+  }
+
+  receive(id: string, input: ReceiptInput): PurchaseOrder {
+    const o = this.order(id);
+    if (o.status !== 'ordered' && o.status !== 'partial')
+      throw fail(409, 'po_state', 'The order can’t do that now; refresh to see where it is.');
+    if (input.received_on < o.order_date)
+      throw fail(422, 'validation_failed', 'Goods can’t arrive before the order date.');
+    const lines = input.lines.map((l) => {
+      const ol = o.lines.find((x) => x.item_id === l.item_id);
+      if (!ol) throw fail(422, 'validation_failed', 'Receive only items on the order.');
+      if (milli(l.qty) > ol.milli - ol.received)
+        throw fail(422, 'over_receipt', 'That’s more than is still to come on the order.');
+      return { item_id: l.item_id, qty: l.qty, unit_cost_minor: l.unit_cost_minor ?? ol.cost };
+    });
+    const e = this.createEntry({
+      type: 'receive',
+      store_id: o.store_id,
+      entry_date: input.received_on,
+      reference: input.reference,
+      notes: input.notes?.trim() || `Against ${o.po_no}`,
+      lines,
+    });
+    for (const l of lines) o.lines.find((x) => x.item_id === l.item_id)!.received += milli(l.qty);
+    const all = o.lines.every((l) => l.received >= l.milli);
+    o.status = all ? 'received' : 'partial';
+    const bill = e.value_minor > 0 ? `BIL-${String(++this.billSeq).padStart(5, '0')}` : '';
+    o.receipts.push({ entry_id: e.id, bill_number: bill });
+    return this.getOrder(id);
   }
 }

@@ -221,9 +221,124 @@ export const IV_ERRORS: Record<string, string> = {
   inactive: 'The item or store is archived.',
   whole_units: 'This item is counted in whole units.',
   insufficient_stock: 'There isn’t enough stock in the store for this.',
+  po_state: 'The order can’t do that now; refresh to see where it is.',
+  over_receipt: 'That’s more than is still to come on the order.',
+  not_on_order: 'Receive only items on the order.',
+  before_order: 'Goods can’t arrive before the order date.',
 };
 
 export function ivError(e: unknown, fallback = 'Something went wrong.'): string {
   const p = toProblem(e);
   return IV_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? fallback;
 }
+
+// ── Purchase orders (4.12b, D073) ──
+
+export type POStatus = 'draft' | 'ordered' | 'partial' | 'received' | 'closed' | 'cancelled';
+
+export const PO_STATUS: Record<POStatus, string> = {
+  draft: 'Draft',
+  ordered: 'Ordered',
+  partial: 'Part received',
+  received: 'Received',
+  closed: 'Closed short',
+  cancelled: 'Cancelled',
+};
+
+export const poTone = (s: POStatus): BadgeTone =>
+  (
+    ({
+      draft: 'neutral',
+      ordered: 'info',
+      partial: 'warning',
+      received: 'success',
+      closed: 'neutral',
+      cancelled: 'neutral',
+    }) as Record<POStatus, BadgeTone>
+  )[s];
+
+export interface Vendor {
+  id: string;
+  name: string;
+  phone: string;
+}
+
+export interface POLine {
+  line_no: number;
+  item_id: string;
+  item_name: string;
+  unit_symbol: string;
+  decimals: boolean;
+  qty: number;
+  unit_cost_minor: number;
+  value_minor: number;
+  received_qty: number;
+  pending_qty: number;
+}
+
+export interface Receipt {
+  entry_id: string;
+  entry_no: string;
+  received_on: string;
+  reference: string;
+  value_minor: number;
+  bill_id: string | null;
+  bill_number: string;
+  bill_status: string;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  branch_id: string;
+  po_no: string;
+  vendor_id: string;
+  vendor_name: string;
+  store_id: string;
+  store_name: string;
+  order_date: string;
+  expected_date: string | null;
+  status: POStatus;
+  notes: string;
+  created_by_name: string;
+  ordered_at: string | null;
+  closed_at: string | null;
+  created_at: string;
+  line_count: number;
+  total_minor: number;
+  received_minor: number;
+  lines?: POLine[];
+  receipts?: Receipt[];
+}
+
+export interface POInput {
+  vendor_id: string;
+  store_id: string;
+  order_date: string;
+  expected_date?: string;
+  notes?: string;
+  place?: boolean;
+  lines: { item_id: string; qty: number; unit_cost_minor: number }[];
+}
+
+export interface ReceiptInput {
+  received_on: string;
+  reference?: string;
+  notes?: string;
+  lines: { item_id: string; qty: number; unit_cost_minor?: number }[];
+}
+
+export interface POFilter {
+  status?: string;
+  vendor_id?: string;
+  store_id?: string;
+  q?: string;
+}
+
+export type POAction = 'place' | 'cancel' | 'close';
+
+/** Nothing has arrived yet, so the order can still be edited. */
+export const poEditable = (o: PurchaseOrder) => o.status === 'draft' || o.status === 'ordered';
+/** Goods can arrive against it. */
+export const poOpen = (o: PurchaseOrder) => o.status === 'ordered' || o.status === 'partial';

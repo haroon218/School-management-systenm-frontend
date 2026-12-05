@@ -22,10 +22,16 @@ import type {
   ItemInput,
   Movement,
   Person,
+  POAction,
+  POFilter,
+  POInput,
+  PurchaseOrder,
+  ReceiptInput,
   Store,
   StoreInput,
   Unit,
   UnitInput,
+  Vendor,
 } from './inventory.models';
 
 const silent = () => new HttpContext().set(SILENT_ERRORS, true);
@@ -204,5 +210,48 @@ export class InventoryApi {
 
   createEntry(input: EntryInput): Observable<Entry> {
     return this.demo((d) => d.createEntry(input)) ?? this.req('POST', '/inventory/entries', input);
+  }
+
+  // ── Purchase orders (D073) ──
+
+  vendors(q = ''): Observable<Vendor[]> {
+    return this.demo((d) => d.vendors(q)) ?? this.list('/inventory/vendors', { q });
+  }
+
+  purchaseOrders(f: POFilter): Observable<PurchaseOrder[]> {
+    return this.demo((d) => d.listOrders(f)) ?? this.list('/inventory/purchase-orders', f);
+  }
+
+  purchaseOrder(id: string): Observable<PurchaseOrder> {
+    return this.demo((d) => d.getOrder(id)) ?? this.req('GET', `/inventory/purchase-orders/${id}`);
+  }
+
+  saveOrder(id: string | null, input: POInput): Observable<PurchaseOrder> {
+    return (
+      this.demo((d) => d.saveOrder(id, input)) ??
+      (id
+        ? this.req('PUT', `/inventory/purchase-orders/${id}`, input)
+        : this.req('POST', '/inventory/purchase-orders', input))
+    );
+  }
+
+  removeOrder(id: string): Observable<void> {
+    return (
+      this.demo((d) => d.removeOrder(id)) ?? this.req('DELETE', `/inventory/purchase-orders/${id}`)
+    );
+  }
+
+  orderAction(id: string, action: POAction): Observable<PurchaseOrder> {
+    return (
+      this.demo((d) => d.orderAction(id, action)) ??
+      this.req('POST', `/inventory/purchase-orders/${id}/${action}`, {})
+    );
+  }
+
+  receive(id: string, input: ReceiptInput): Observable<PurchaseOrder> {
+    return (
+      this.demo((d) => d.receive(id, input)) ??
+      this.req('POST', `/inventory/purchase-orders/${id}/receive`, input)
+    );
   }
 }
