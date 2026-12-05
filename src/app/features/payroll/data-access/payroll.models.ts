@@ -1,0 +1,230 @@
+/** Payroll setup (M13, D049): components, structures and employee salary revisions. Money is integer minor units. */
+
+export type ComponentKind = 'earning' | 'deduction';
+export type CalcType = 'fixed' | 'percent_of_basic';
+
+export interface SalaryComponent {
+  id: string;
+  name: string;
+  code: string;
+  kind: ComponentKind;
+  calc: CalcType;
+  /** Basis points of basic (4500 = 45 %); null for fixed components. */
+  rate_bp: number | null;
+  is_basic: boolean;
+  is_taxable: boolean;
+  is_active: boolean;
+  sort: number;
+}
+
+export interface SalaryComponentInput {
+  name: string;
+  code?: string;
+  kind: ComponentKind;
+  calc: CalcType;
+  rate_bp?: number;
+  is_taxable: boolean;
+  is_active: boolean;
+  sort: number;
+}
+
+export interface StructureLine {
+  component_id: string;
+  /** Default amount for a fixed component; null = entered per person. */
+  amount_minor: number | null;
+  /** Rate override for a percentage component; null = the component's rate. */
+  rate_bp: number | null;
+}
+
+export interface SalaryStructure {
+  id: string;
+  name: string;
+  description: string | null;
+  is_active: boolean;
+  /** Staff on this structure today. */
+  employees: number;
+  lines: StructureLine[];
+}
+
+export interface SalaryStructureInput {
+  name: string;
+  description?: string;
+  is_active: boolean;
+  lines: { component_id: string; amount_minor?: number; rate_bp?: number }[];
+}
+
+export interface SalaryLine {
+  component_id: string;
+  code: string;
+  name: string;
+  kind: ComponentKind;
+  is_taxable: boolean;
+  rate_bp?: number | null;
+  amount_minor: number;
+}
+
+export interface Breakdown {
+  lines: SalaryLine[];
+  gross_minor: number;
+  deductions_minor: number;
+  net_minor: number;
+}
+
+export interface SalaryRevision extends Breakdown {
+  id: string;
+  structure_id: string;
+  structure_name: string;
+  effective_from: string;
+  effective_to: string | null;
+  /** Per-person amounts by component id. */
+  amounts: Record<string, number>;
+  reason: string | null;
+  created_by_name?: string;
+  created_at: string;
+  is_current: boolean;
+}
+
+export interface EmployeeSalary {
+  employee_id: string;
+  employee_name: string;
+  employee_code: string;
+  current: SalaryRevision | null;
+  /** Newest first. */
+  history: SalaryRevision[];
+}
+
+export interface SalaryRevisionInput {
+  structure_id: string;
+  effective_from: string;
+  amounts: Record<string, number>;
+  reason?: string;
+}
+
+export interface SalaryRow {
+  employee_id: string;
+  full_name: string;
+  employee_code: string;
+  branch_id: string;
+  status: string;
+  designation_name: string;
+  has_salary: boolean;
+  effective_from: string | null;
+  structure_name: string;
+  gross_minor: number;
+  deductions_minor: number;
+  net_minor: number;
+}
+
+export interface SalaryRegister {
+  rows: SalaryRow[];
+  totals: {
+    employees: number;
+    missing: number;
+    gross_minor: number;
+    deductions_minor: number;
+    net_minor: number;
+  };
+}
+
+export interface RegisterFilter {
+  q?: string;
+  missing?: boolean;
+}
+
+export const PAYROLL_ERRORS: Record<string, string> = {
+  component_code_taken: 'Another component already uses this code.',
+  component_in_use: 'Structures use this component, so its type and calculation can’t change.',
+  basic_fixed: 'Basic salary is always an active, fixed earning.',
+  structure_name_taken: 'Another structure already has this name.',
+  structure_inactive: 'That structure isn’t in use.',
+  revision_order:
+    'Revisions are added in date order; pick a date after the latest revision’s start.',
+  not_latest_revision: 'Only the latest revision can be deleted.',
+  amount_required: 'Enter an amount for every component without a default.',
+  amount_not_in_structure: 'An amount was given for a component that isn’t in the structure.',
+  negative_net: 'Deductions are more than the gross salary.',
+};
+
+/** 4500 → "45%", 833 → "8.33%". */
+export function percentLabel(bp: number): string {
+  const whole = Math.trunc(bp / 100);
+  const frac = bp % 100;
+  return frac ? `${whole}.${String(frac).padStart(2, '0').replace(/0$/, '')}%` : `${whole}%`;
+}
+
+/** "8.33" → 833; null unless a non-negative percentage with up to 2 decimals (≤ 1000 %). */
+export function toBp(text: string | number | null | undefined): number | null {
+  const m = /^(\d{1,4})(?:\.(\d{1,2}))?$/.exec(String(text ?? '').trim());
+  if (!m) return null;
+  const bp = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
+  return bp <= 100000 ? bp : null;
+}
+
+/** Percentage of basic, rounded half-up to the paisa — same as the API. */
+export function percentOf(basic: number, bp: number): number {
+  return Math.floor((basic * bp + 5000) / 10000);
+}
+
+/** Fixed components of a structure that take a per-person amount (basic always; others may override a default). */
+export function amountComponents(
+  components: SalaryComponent[],
+  structure: SalaryStructure,
+): { component: SalaryComponent; default: number | null }[] {
+  const lines = new Map(structure.lines.map((l) => [l.component_id, l]));
+  return components
+    .filter((c) => c.calc === 'fixed' && lines.has(c.id))
+    .map((c) => ({ component: c, default: lines.get(c.id)!.amount_minor }));
+}
+
+/**
+ * Prices a structure for one person, mirroring the API's `Compute`: basic and fixed components take the person's
+ * amount or the structure default; percentages apply to basic. Returns an error code instead of throwing.
+ */
+export function computeSalary(
+  components: SalaryComponent[],
+  structure: SalaryStructure,
+  amounts: Record<string, number>,
+): Breakdown | { error: string } {
+  const lines = new Map(structure.lines.map((l) => [l.component_id, l]));
+  for (const id of Object.keys(amounts))
+    if (!lines.has(id)) return { error: 'amount_not_in_structure' };
+  const fixed = (c: SalaryComponent): number | null => {
+    if (amounts[c.id] !== undefined) return amounts[c.id];
+    return lines.get(c.id)!.amount_minor;
+  };
+  const basicComp = components.find((c) => c.is_basic && lines.has(c.id));
+  if (!basicComp) return { error: 'no_basic' };
+  const basic = fixed(basicComp);
+  if (basic === null) return { error: 'amount_required' };
+  const out: Breakdown = { lines: [], gross_minor: 0, deductions_minor: 0, net_minor: 0 };
+  for (const c of components) {
+    const l = lines.get(c.id);
+    if (!l) continue;
+    const line: SalaryLine = {
+      component_id: c.id,
+      code: c.code,
+      name: c.name,
+      kind: c.kind,
+      is_taxable: c.is_taxable,
+      amount_minor: 0,
+    };
+    if (c.calc === 'percent_of_basic') {
+      const rate = l.rate_bp ?? c.rate_bp ?? 0;
+      line.rate_bp = rate;
+      line.amount_minor = percentOf(basic, rate);
+    } else {
+      const v = fixed(c);
+      if (v === null) return { error: 'amount_required' };
+      if (v < 0) return { error: 'negative_amount' };
+      line.amount_minor = v;
+    }
+    if (c.kind === 'deduction') out.deductions_minor += line.amount_minor;
+    else out.gross_minor += line.amount_minor;
+    out.lines.push(line);
+  }
+  out.net_minor = out.gross_minor - out.deductions_minor;
+  if (out.net_minor < 0) return { error: 'negative_net' };
+  return out;
+}
+
+export const isBreakdown = (b: Breakdown | { error: string }): b is Breakdown => !('error' in b);

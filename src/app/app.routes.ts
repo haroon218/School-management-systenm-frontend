@@ -15,6 +15,7 @@ const IMPLEMENTED = new Set([
   '/staff',
   '/leave',
   '/fees',
+  '/payroll',
   '/attendance',
   '/timetable',
   '/exams',
@@ -124,6 +125,10 @@ export const routes: Routes = [
       {
         path: 'leave',
         loadChildren: () => import('./features/leave/leave.routes'),
+      },
+      {
+        path: 'payroll',
+        loadChildren: () => import('./features/payroll/payroll.routes'),
       },
       {
         path: 'fees',
