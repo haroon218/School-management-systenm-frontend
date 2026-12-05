@@ -1,0 +1,575 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { todayIso } from '../../../shared/ui/date-picker/date-utils';
+import type {
+  Balance,
+  Category,
+  Entry,
+  EntryFilter,
+  EntryInput,
+  EntryLine,
+  Item,
+  ItemFilter,
+  ItemInput,
+  Movement,
+  Person,
+  Store,
+  StoreInput,
+  Unit,
+  UnitInput,
+} from './inventory.models';
+
+const fail = (status: number, code: string, detail: string) =>
+  new HttpErrorResponse({ status, error: { type: '', title: detail, status, code, detail } });
+
+const STAFF: Person[] = [
+  { id: 'emp-1', name: 'Bilal Ahmed', code: 'EMP-001', detail: 'PE teacher' },
+  { id: 'emp-2', name: 'Sana Iqbal', code: 'EMP-002', detail: 'Science teacher' },
+];
+
+const milli = (q: number) => Math.round(q * 1000);
+const divRound = (a: number, b: number) => Math.sign(a) * Math.round(Math.abs(a) / b);
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+type ItemRow = Omit<
+  Item,
+  'qty' | 'value_minor' | 'low' | 'category_name' | 'unit_name' | 'unit_symbol' | 'decimals'
+>;
+type StoreRow = Omit<Store, 'items' | 'value_minor' | 'keeper_name' | 'branch_name'>;
+type EntryRow = Omit<
+  Entry,
+  'store_name' | 'to_store_name' | 'line_count' | 'value_minor' | 'lines'
+>;
+interface MoveRow {
+  id: string;
+  entry_id: string;
+  store_id: string;
+  item_id: string;
+  date: string;
+  milli: number;
+  unit_cost_minor: number;
+  value_minor: number;
+  balance_milli: number;
+}
+
+/** In-memory inventory for the demo workspace (mirrors D072's rules). */
+export class InventoryDemoBackend {
+  private seq = 100;
+  private entrySeq = 0;
+  private categories: Omit<Category, 'items'>[] = [
+    { id: 'cat-1', name: 'Stationery', active: true },
+    { id: 'cat-2', name: 'Cleaning', active: true },
+    { id: 'cat-3', name: 'Science lab', active: true },
+  ];
+  private units: Omit<Unit, 'items'>[] = [
+    { id: 'u-pcs', name: 'Piece', symbol: 'pcs', decimals: false },
+    { id: 'u-box', name: 'Box', symbol: 'box', decimals: false },
+    { id: 'u-ream', name: 'Ream', symbol: 'ream', decimals: false },
+    { id: 'u-l', name: 'Litre', symbol: 'L', decimals: true },
+  ];
+  private items: ItemRow[] = [];
+  private stores: StoreRow[] = [
+    {
+      id: 'st-main',
+      branch_id: 'b-main',
+      name: 'Main store',
+      location: 'Admin block',
+      keeper_employee_id: 'emp-1',
+      active: true,
+    },
+    {
+      id: 'st-lab',
+      branch_id: 'b-main',
+      name: 'Science lab',
+      location: 'Block B',
+      keeper_employee_id: 'emp-2',
+      active: true,
+    },
+  ];
+  private balances = new Map<string, { milli: number; value: number }>();
+  private entries: EntryRow[] = [];
+  private moves: MoveRow[] = [];
+
+  constructor() {
+    this.addItem('it-chalk', 'Chalk box', 'cat-1', 'u-box', 'CHK-01', 5);
+    this.addItem('it-paper', 'A4 paper', 'cat-1', 'u-ream', 'PPR-A4', 10);
+    this.addItem('it-clean', 'Floor cleaner', 'cat-2', 'u-l', '', null);
+    this.addItem('it-tube', 'Test tubes', 'cat-3', 'u-pcs', '', 20);
+    const opening = todayIso().slice(0, 8) + '01';
+    this.createEntry({
+      type: 'receive',
+      store_id: 'st-main',
+      entry_date: opening,
+      reference: 'Opening stock',
+      lines: [
+        { item_id: 'it-chalk', qty: 20, unit_cost_minor: 15000 },
+        { item_id: 'it-paper', qty: 8, unit_cost_minor: 120000 },
+        { item_id: 'it-clean', qty: 12.5, unit_cost_minor: 35000 },
+      ],
+    });
+    this.createEntry({
+      type: 'receive',
+      store_id: 'st-lab',
+      entry_date: opening,
+      reference: 'Opening stock',
+      lines: [{ item_id: 'it-tube', qty: 50, unit_cost_minor: 8000 }],
+    });
+    this.createEntry({
+      type: 'issue',
+      store_id: 'st-main',
+      entry_date: todayIso(),
+      issued_to_employee_id: 'emp-2',
+      lines: [{ item_id: 'it-chalk', qty: 4 }],
+    });
+  }
+
+  private addItem(
+    id: string,
+    name: string,
+    cat: string,
+    unit: string,
+    sku: string,
+    reorder: number | null,
+  ) {
+    this.items.push({
+      id,
+      name,
+      category_id: cat,
+      unit_id: unit,
+      sku,
+      description: '',
+      reorder_level: reorder,
+      is_saleable: false,
+      sale_price_minor: null,
+      active: true,
+    });
+  }
+
+  employees(q: string): Person[] {
+    const t = q.trim().toLowerCase();
+    return STAFF.filter((s) => `${s.name} ${s.code}`.toLowerCase().includes(t));
+  }
+
+  // ── Categories & units ──
+
+  listCategories(archived = false): Category[] {
+    return this.categories
+      .filter((c) => archived || c.active)
+      .map((c) => ({
+        ...c,
+        items: this.items.filter((i) => i.category_id === c.id && i.active).length,
+      }))
+      .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
+  }
+
+  saveCategory(id: string | null, name: string, active = true): Category {
+    if (!name.trim()) throw fail(422, 'validation_failed', 'Give the category a name.');
+    if (this.categories.some((c) => c.id !== id && same(c.name, name)))
+      throw fail(409, 'duplicate_category', 'A category with this name already exists.');
+    let c = this.categories.find((x) => x.id === id);
+    if (!c) {
+      c = { id: `category-${++this.seq}`, name: '', active: true };
+      this.categories.push(c);
+    }
+    Object.assign(c, { name: name.trim(), active });
+    return this.listCategories(true).find((x) => x.id === c!.id)!;
+  }
+
+  removeCategory(id: string): void {
+    if (this.items.some((i) => i.category_id === id))
+      throw fail(409, 'category_in_use', 'Items use this category; archive it instead.');
+    this.categories = this.categories.filter((c) => c.id !== id);
+  }
+
+  listUnits(): Unit[] {
+    return this.units
+      .map((u) => ({ ...u, items: this.items.filter((i) => i.unit_id === u.id).length }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  saveUnit(id: string | null, input: UnitInput): Unit {
+    if (!input.name.trim() || !input.symbol.trim())
+      throw fail(422, 'validation_failed', 'Give the unit a name and symbol.');
+    if (this.units.some((u) => u.id !== id && same(u.name, input.name)))
+      throw fail(409, 'duplicate_unit', 'A unit with this name already exists.');
+    let u = this.units.find((x) => x.id === id);
+    if (u && u.decimals && !input.decimals) {
+      const ids = new Set(this.items.filter((i) => i.unit_id === u!.id).map((i) => i.id));
+      if (this.moves.some((m) => ids.has(m.item_id) && m.milli % 1000 !== 0))
+        throw fail(422, 'fractions_in_use', 'Some stock in this unit is fractional.');
+    }
+    if (!u) {
+      u = { id: `unit-${++this.seq}`, name: '', symbol: '', decimals: false };
+      this.units.push(u);
+    }
+    Object.assign(u, {
+      name: input.name.trim(),
+      symbol: input.symbol.trim(),
+      decimals: input.decimals,
+    });
+    return this.listUnits().find((x) => x.id === u!.id)!;
+  }
+
+  removeUnit(id: string): void {
+    if (this.items.some((i) => i.unit_id === id))
+      throw fail(409, 'unit_in_use', 'Items are counted in this unit.');
+    this.units = this.units.filter((u) => u.id !== id);
+  }
+
+  // ── Items ──
+
+  private bal(store: string, item: string) {
+    return this.balances.get(`${store}|${item}`) ?? { milli: 0, value: 0 };
+  }
+
+  private itemOut(i: ItemRow, storeId?: string): Item {
+    const u = this.units.find((x) => x.id === i.unit_id)!;
+    let m = 0;
+    let v = 0;
+    for (const s of this.stores) {
+      if (storeId && s.id !== storeId) continue;
+      const b = this.bal(s.id, i.id);
+      m += b.milli;
+      v += b.value;
+    }
+    const q = m / 1000;
+    return {
+      ...i,
+      category_name: this.categories.find((c) => c.id === i.category_id)?.name ?? '',
+      unit_name: u.name,
+      unit_symbol: u.symbol,
+      decimals: u.decimals,
+      qty: q,
+      value_minor: v,
+      low: i.reorder_level !== null && m <= milli(i.reorder_level),
+    };
+  }
+
+  listItems(f: ItemFilter): Item[] {
+    const q = f.q?.trim().toLowerCase() ?? '';
+    return this.items
+      .map((i) => this.itemOut(i, f.store_id))
+      .filter(
+        (i) =>
+          (f.archived || i.active) &&
+          (!f.category_id || i.category_id === f.category_id) &&
+          (!q || `${i.name} ${i.sku}`.toLowerCase().includes(q)) &&
+          (!f.low || i.low),
+      )
+      .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
+  }
+
+  getItem(id: string): Item {
+    const i = this.items.find((x) => x.id === id);
+    if (!i) throw fail(404, 'not_found', 'Item not found.');
+    return this.itemOut(i);
+  }
+
+  private stocked(itemId: string) {
+    return this.stores.some((s) => this.bal(s.id, itemId).milli > 0);
+  }
+
+  saveItem(id: string | null, input: ItemInput): Item {
+    if (!input.name.trim()) throw fail(422, 'validation_failed', 'Give the item a name.');
+    const unit = this.units.find((u) => u.id === input.unit_id);
+    if (!unit) throw fail(422, 'validation_failed', 'Choose a unit.');
+    if (input.is_saleable && input.sale_price_minor == null)
+      throw fail(422, 'validation_failed', 'Give a sale price for an item the store sells.');
+    if (input.reorder_level != null && !unit.decimals && !Number.isInteger(input.reorder_level))
+      throw fail(422, 'validation_failed', 'This unit is counted in whole numbers.');
+    if (this.items.some((i) => i.id !== id && same(i.name, input.name)))
+      throw fail(409, 'duplicate_item', 'An item with this name already exists.');
+    if (input.sku && this.items.some((i) => i.id !== id && i.sku && same(i.sku, input.sku!)))
+      throw fail(409, 'duplicate_sku', 'Another item already has this SKU.');
+    let i = this.items.find((x) => x.id === id);
+    const active = input.active ?? true;
+    if (i && ((i.active && !active) || i.unit_id !== input.unit_id) && this.stocked(i.id))
+      throw fail(422, 'in_stock', 'There is still stock.');
+    if (!i) {
+      i = { id: `item-${++this.seq}` } as ItemRow;
+      this.items.push(i);
+    }
+    Object.assign(i, {
+      name: input.name.trim().replace(/\s+/g, ' '),
+      category_id: input.category_id || null,
+      unit_id: input.unit_id,
+      sku: input.sku?.trim() ?? '',
+      description: input.description?.trim() ?? '',
+      reorder_level: input.reorder_level ?? null,
+      is_saleable: input.is_saleable,
+      sale_price_minor: input.is_saleable
+        ? (input.sale_price_minor ?? null)
+        : (input.sale_price_minor ?? null),
+      active,
+    });
+    return this.itemOut(i);
+  }
+
+  removeItem(id: string): void {
+    if (this.moves.some((m) => m.item_id === id))
+      throw fail(409, 'item_in_use', 'This item has stock history; archive it instead.');
+    this.items = this.items.filter((i) => i.id !== id);
+  }
+
+  // ── Stores ──
+
+  private storeOut(s: StoreRow): Store {
+    let items = 0;
+    let value = 0;
+    for (const i of this.items) {
+      const b = this.bal(s.id, i.id);
+      if (b.milli > 0) items++;
+      value += b.value;
+    }
+    return {
+      ...s,
+      branch_name: 'Main Campus',
+      keeper_name: STAFF.find((e) => e.id === s.keeper_employee_id)?.name ?? '',
+      items,
+      value_minor: value,
+    };
+  }
+
+  listStores(archived = false): Store[] {
+    return this.stores
+      .filter((s) => archived || s.active)
+      .map((s) => this.storeOut(s))
+      .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
+  }
+
+  saveStore(id: string | null, input: StoreInput): Store {
+    if (!input.name.trim()) throw fail(422, 'validation_failed', 'Give the store a name.');
+    if (this.stores.some((s) => s.id !== id && same(s.name, input.name)))
+      throw fail(409, 'duplicate_store', 'A store with this name already exists at the branch.');
+    let s = this.stores.find((x) => x.id === id);
+    const active = input.active ?? true;
+    if (s && s.active && !active && this.items.some((i) => this.bal(s!.id, i.id).milli > 0))
+      throw fail(422, 'in_stock', 'There is still stock.');
+    if (!s) {
+      s = { id: `store-${++this.seq}`, branch_id: input.branch_id } as StoreRow;
+      this.stores.push(s);
+    }
+    Object.assign(s, {
+      name: input.name.trim(),
+      location: input.location?.trim() ?? '',
+      keeper_employee_id: input.keeper_employee_id || null,
+      active,
+    });
+    return this.storeOut(s);
+  }
+
+  removeStore(id: string): void {
+    if (this.moves.some((m) => m.store_id === id))
+      throw fail(409, 'store_in_use', 'This store has stock history; archive it instead.');
+    this.stores = this.stores.filter((s) => s.id !== id);
+  }
+
+  // ── Stock ──
+
+  private apply(
+    entry: string,
+    store: string,
+    item: string,
+    date: string,
+    dm: number,
+    cost?: number,
+    inValue?: number,
+  ) {
+    const b = this.bal(store, item);
+    let v: number;
+    let uc: number;
+    let next: { milli: number; value: number };
+    if (inValue !== undefined) {
+      v = inValue;
+      uc = divRound(v * 1000, dm);
+      next = { milli: b.milli + dm, value: b.value + v };
+    } else if (dm > 0) {
+      uc = cost ?? (b.milli > 0 ? divRound(b.value * 1000, b.milli) : 0);
+      v = divRound(dm * uc, 1000);
+      next = { milli: b.milli + dm, value: b.value + v };
+    } else {
+      const out = -dm;
+      if (out > b.milli)
+        throw fail(422, 'insufficient_stock', 'There isn’t enough stock in the store for this.');
+      const take = out === b.milli ? b.value : divRound(b.value * out, b.milli);
+      v = -take;
+      uc = divRound(take * 1000, out);
+      next = { milli: b.milli - out, value: b.value - take };
+    }
+    this.balances.set(`${store}|${item}`, next);
+    this.moves.push({
+      id: `mv-${++this.seq}`,
+      entry_id: entry,
+      store_id: store,
+      item_id: item,
+      date,
+      milli: dm,
+      unit_cost_minor: uc,
+      value_minor: v,
+      balance_milli: next.milli,
+    });
+    return v;
+  }
+
+  createEntry(input: EntryInput): Entry {
+    if (input.entry_date > todayIso())
+      throw fail(422, 'validation_failed', 'The date can’t be in the future.');
+    const store = this.stores.find((s) => s.id === input.store_id);
+    if (!store) throw fail(422, 'validation_failed', 'Choose a store.');
+    if (!store.active) throw fail(422, 'inactive', 'The item or store is archived.');
+    if (input.type === 'transfer') {
+      const to = this.stores.find((s) => s.id === input.to_store_id);
+      if (!to || to.id === store.id)
+        throw fail(422, 'validation_failed', 'Choose a different store to move the stock to.');
+      if (!to.active) throw fail(422, 'inactive', 'The item or store is archived.');
+    }
+    if (input.type === 'issue' && !input.issued_to_employee_id && !input.issued_to?.trim())
+      throw fail(422, 'validation_failed', 'Say who the stock was issued to.');
+    if (input.type === 'adjust' && !input.notes?.trim())
+      throw fail(422, 'validation_failed', 'Say why the stock is being adjusted.');
+    if (!input.lines.length) throw fail(422, 'validation_failed', 'Add at least one item.');
+    const ids = new Set<string>();
+    const sign = { receive: 1, return: 1, issue: -1, transfer: -1, adjust: 0 }[input.type];
+    const plan = input.lines.map((l) => {
+      if (ids.has(l.item_id))
+        throw fail(422, 'validation_failed', 'Each item can appear only once.');
+      ids.add(l.item_id);
+      const it = this.getItem(l.item_id);
+      if (!it.active) throw fail(422, 'inactive', 'The item or store is archived.');
+      let dm = milli(l.qty);
+      if (!dm || (sign && dm < 0))
+        throw fail(422, 'validation_failed', 'Quantities must be more than zero.');
+      if (!it.decimals && dm % 1000)
+        throw fail(422, 'whole_units', 'This item is counted in whole units.');
+      if (sign) dm *= sign;
+      return { it, dm, cost: dm > 0 ? l.unit_cost_minor : undefined };
+    });
+    // Check everything first so a failure changes nothing.
+    for (const p of plan) {
+      if (p.dm < 0 && -p.dm > this.bal(store.id, p.it.id).milli)
+        throw fail(422, 'insufficient_stock', 'There isn’t enough stock in the store for this.');
+    }
+    const id = `entry-${++this.seq}`;
+    const emp = STAFF.find((e) => e.id === input.issued_to_employee_id);
+    this.entries.push({
+      id,
+      entry_no: `STK-${String(++this.entrySeq).padStart(5, '0')}`,
+      type: input.type,
+      store_id: store.id,
+      to_store_id: input.type === 'transfer' ? input.to_store_id! : null,
+      entry_date: input.entry_date,
+      issued_to_employee_id: emp?.id ?? null,
+      issued_to: emp?.name ?? input.issued_to?.trim() ?? '',
+      reference: input.reference?.trim() ?? '',
+      notes: input.notes?.trim() ?? '',
+      created_by_name: 'Demo Admin',
+      created_at: new Date().toISOString(),
+    });
+    for (const p of plan) {
+      const v = this.apply(id, store.id, p.it.id, input.entry_date, p.dm, p.cost);
+      if (input.type === 'transfer')
+        this.apply(id, input.to_store_id!, p.it.id, input.entry_date, -p.dm, undefined, -v);
+    }
+    return this.getEntry(id);
+  }
+
+  private entryOut(e: EntryRow, withLines = false): Entry {
+    const own = this.moves.filter((m) => m.entry_id === e.id && m.store_id === e.store_id);
+    const lines: EntryLine[] = own.map((m) => {
+      const it = this.getItem(m.item_id);
+      return {
+        item_id: m.item_id,
+        item_name: it.name,
+        unit_symbol: it.unit_symbol,
+        qty: m.milli / 1000,
+        unit_cost_minor: m.unit_cost_minor,
+        value_minor: m.value_minor,
+      };
+    });
+    return {
+      ...e,
+      store_name: this.stores.find((s) => s.id === e.store_id)?.name ?? '',
+      to_store_name: this.stores.find((s) => s.id === e.to_store_id)?.name ?? '',
+      line_count: own.length,
+      value_minor: own.reduce((n, m) => n + Math.abs(m.value_minor), 0),
+      ...(withLines ? { lines } : {}),
+    };
+  }
+
+  getEntry(id: string): Entry {
+    const e = this.entries.find((x) => x.id === id);
+    if (!e) throw fail(404, 'not_found', 'Stock entry not found.');
+    return this.entryOut(e, true);
+  }
+
+  listEntries(f: EntryFilter): Entry[] {
+    const q = f.q?.trim().toLowerCase() ?? '';
+    return this.entries
+      .filter(
+        (e) =>
+          (!f.store_id || e.store_id === f.store_id || e.to_store_id === f.store_id) &&
+          (!f.type || e.type === f.type) &&
+          (!q || `${e.entry_no} ${e.reference} ${e.issued_to}`.toLowerCase().includes(q)),
+      )
+      .map((e) => this.entryOut(e))
+      .sort(
+        (a, b) =>
+          b.entry_date.localeCompare(a.entry_date) ||
+          b.created_at.localeCompare(a.created_at) ||
+          b.entry_no.localeCompare(a.entry_no),
+      );
+  }
+
+  stock(storeId?: string, itemId?: string): Balance[] {
+    const out: Balance[] = [];
+    for (const s of this.stores) {
+      if (storeId && s.id !== storeId) continue;
+      for (const i of this.items) {
+        if (itemId && i.id !== itemId) continue;
+        const b = this.bal(s.id, i.id);
+        if (b.milli <= 0) continue;
+        const it = this.itemOut(i, s.id);
+        out.push({
+          store_id: s.id,
+          store_name: s.name,
+          item_id: i.id,
+          item_name: i.name,
+          sku: i.sku,
+          category_name: it.category_name,
+          unit_symbol: it.unit_symbol,
+          qty: b.milli / 1000,
+          value_minor: b.value,
+          avg_cost_minor: divRound(b.value * 1000, b.milli),
+          low: i.reorder_level !== null && b.milli <= milli(i.reorder_level),
+        });
+      }
+    }
+    return out.sort(
+      (a, b) => a.store_name.localeCompare(b.store_name) || a.item_name.localeCompare(b.item_name),
+    );
+  }
+
+  ledger(itemId: string, storeId?: string): Movement[] {
+    this.getItem(itemId);
+    return this.moves
+      .filter((m) => m.item_id === itemId && (!storeId || m.store_id === storeId))
+      .map((m) => {
+        const e = this.entries.find((x) => x.id === m.entry_id)!;
+        return {
+          id: m.id,
+          entry_id: e.id,
+          entry_no: e.entry_no,
+          type: e.type,
+          store_id: m.store_id,
+          store_name: this.stores.find((s) => s.id === m.store_id)?.name ?? '',
+          date: m.date,
+          qty: m.milli / 1000,
+          unit_cost_minor: m.unit_cost_minor,
+          value_minor: m.value_minor,
+          balance_qty: m.balance_milli / 1000,
+          issued_to: e.issued_to,
+          reference: e.reference,
+        };
+      })
+      .reverse();
+  }
+}

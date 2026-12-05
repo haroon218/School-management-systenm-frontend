@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { todayIso } from '../../../shared/ui/date-picker/date-utils';
+import { InventoryDemoBackend } from './inventory.demo';
+import { avgCost, parseQty, qty } from './inventory.models';
+
+const code = (fn: () => unknown) => {
+  try {
+    fn();
+  } catch (e) {
+    return (e as { error: { code: string } }).error.code;
+  }
+  return null;
+};
+
+const chalk = (d: InventoryDemoBackend, store = 'st-main') =>
+  d.stock(store, 'it-chalk')[0]?.qty ?? 0;
+
+describe('InventoryDemoBackend', () => {
+  it('holds the seeded stock at moving average cost', () => {
+    const d = new InventoryDemoBackend();
+    expect(chalk(d)).toBe(16);
+    const it = d.getItem('it-chalk');
+    expect(it.value_minor).toBe(16 * 15000);
+    expect(d.getItem('it-clean').qty).toBe(12.5);
+  });
+
+  it('receives at a new cost and averages it', () => {
+    const d = new InventoryDemoBackend();
+    d.createEntry({
+      type: 'receive',
+      store_id: 'st-main',
+      entry_date: todayIso(),
+      lines: [{ item_id: 'it-chalk', qty: 4, unit_cost_minor: 20000 }],
+    });
+    const b = d.stock('st-main', 'it-chalk')[0];
+    expect(b.qty).toBe(20);
+    expect(b.avg_cost_minor).toBe(16000);
+  });
+
+  it('refuses issues beyond the stock and fractions of whole items', () => {
+    const d = new InventoryDemoBackend();
+    const base = {
+      type: 'issue' as const,
+      store_id: 'st-main',
+      entry_date: todayIso(),
+      issued_to: 'Science dept',
+    };
+    expect(code(() => d.createEntry({ ...base, lines: [{ item_id: 'it-chalk', qty: 99 }] }))).toBe(
+      'insufficient_stock',
+    );
+    expect(code(() => d.createEntry({ ...base, lines: [{ item_id: 'it-chalk', qty: 1.5 }] }))).toBe(
+      'whole_units',
+    );
+  });
+
+  it('transfers stock between stores with its value', () => {
+    const d = new InventoryDemoBackend();
+    d.createEntry({
+      type: 'transfer',
+      store_id: 'st-main',
+      to_store_id: 'st-lab',
+      entry_date: todayIso(),
+      lines: [{ item_id: 'it-chalk', qty: 6 }],
+    });
+    expect(chalk(d)).toBe(10);
+    expect(chalk(d, 'st-lab')).toBe(6);
+    expect(d.getItem('it-chalk').value_minor).toBe(16 * 15000);
+    const card = d.ledger('it-chalk', 'st-lab');
+    expect(card.at(-1)?.balance_qty).toBe(6);
+  });
+
+  it('protects masters that are in use', () => {
+    const d = new InventoryDemoBackend();
+    expect(code(() => d.removeItem('it-chalk'))).toBe('item_in_use');
+    expect(code(() => d.removeStore('st-main'))).toBe('store_in_use');
+  });
+});
+
+describe('inventory helpers', () => {
+  it('formats and parses quantities', () => {
+    expect(qty(2)).toBe('2');
+    expect(qty(12.5)).toBe('12.5');
+    expect(qty(0.1 + 0.2)).toBe('0.3');
+    expect(parseQty(' 3.25 ')).toBe(3.25);
+    expect(parseQty('')).toBeNaN();
+    expect(avgCost(4, 1000)).toBe(250);
+    expect(avgCost(0, 1000)).toBe(0);
+  });
+});

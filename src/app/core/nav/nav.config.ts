@@ -318,6 +318,13 @@ export const ADMIN_NAV: NavSection[] = [
         userTypes: ['guardian'],
         module: 'M18',
       },
+      {
+        label: 'Inventory',
+        icon: 'archive',
+        link: '/inventory',
+        permissions: ['inventory.view', 'inventory.manage', 'inventory.stock'],
+        module: 'M19',
+      },
     ],
   },
   {
