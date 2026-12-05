@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { permissionGuard } from '../../core/auth/guards';
-import { ANY_PAYROLL, OWN, RUN_VIEW, SALARY_VIEW } from './components/payroll-nav';
+import { ANY_PAYROLL, LOAN_VIEW, OWN, RUN_VIEW, SALARY_VIEW } from './components/payroll-nav';
 
 /** `/payroll` — salary register first, else runs, else your own payslips, else structures. */
 const routes: Routes = [
@@ -36,6 +36,20 @@ const routes: Routes = [
     canMatch: [permissionGuard],
     data: { permissions: RUN_VIEW },
     loadComponent: () => import('./pages/run-detail.page').then((m) => m.RunDetailPage),
+  },
+  {
+    path: 'loans',
+    title: 'Loans and advances',
+    canMatch: [permissionGuard],
+    data: { permissions: LOAN_VIEW },
+    loadComponent: () => import('./pages/loans.page').then((m) => m.LoansPage),
+  },
+  {
+    path: 'tax',
+    title: 'Income tax',
+    canMatch: [permissionGuard],
+    data: { permissions: ANY_PAYROLL },
+    loadComponent: () => import('./pages/tax.page').then((m) => m.TaxPage),
   },
   {
     path: 'my',

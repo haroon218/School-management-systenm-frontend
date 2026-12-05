@@ -357,3 +357,154 @@ export function dayPay(gross: number, days: number, dim: number): number {
   const halves = Math.round(days * 2);
   return Math.floor((gross * halves + dim) / (2 * dim));
 }
+
+// ── Loans, advances and tax (3.5, D051) ──
+
+export type LoanKind = 'loan' | 'advance';
+export type LoanStatus = 'active' | 'completed' | 'cancelled';
+
+export const LOAN_KIND_LABEL: Record<LoanKind, string> = {
+  loan: 'Loan',
+  advance: 'Salary advance',
+};
+
+export const LOAN_STATUS: Record<
+  LoanStatus,
+  { label: string; tone: 'neutral' | 'info' | 'success' | 'warning' }
+> = {
+  active: { label: 'Recovering', tone: 'info' },
+  completed: { label: 'Repaid', tone: 'success' },
+  cancelled: { label: 'Cancelled', tone: 'neutral' },
+};
+
+export interface LoanRecovery {
+  /** YYYY-MM */
+  period: string;
+  amount_minor: number;
+  run_status: RunStatus;
+}
+
+export interface Loan {
+  id: string;
+  employee_id: string;
+  employee_name: string;
+  employee_code: string;
+  kind: LoanKind;
+  principal_minor: number;
+  installment_minor: number;
+  /** YYYY-MM */
+  start_period: string;
+  reason: string | null;
+  status: LoanStatus;
+  recovered_minor: number;
+  outstanding_minor: number;
+  created_at: string;
+  cancelled_at: string | null;
+  /** Detail only. */
+  recoveries?: LoanRecovery[];
+}
+
+export interface LoanInput {
+  employee_id: string;
+  kind: LoanKind;
+  principal_minor: number;
+  /** Ignored for an advance. */
+  installment_minor: number;
+  start_period: string;
+  reason?: string;
+}
+
+export const LOAN_ERRORS: Record<string, string> = {
+  employee_left: 'This employee leaves before the first instalment is due.',
+  invalid_status: 'Only an active loan can be cancelled.',
+};
+
+/** Months to repay: ceil(principal ÷ instalment). */
+export function instalments(principal: number, installment: number): number {
+  return installment > 0 ? Math.ceil(principal / installment) : 0;
+}
+
+export interface TaxSlab {
+  from_minor: number;
+  to_minor: number | null;
+  fixed_minor: number;
+  rate_bp: number;
+}
+
+export interface TaxTable {
+  fiscal_year: number;
+  /** "2026–27" */
+  label: string;
+  start_month: number;
+  /** YYYY-MM */
+  from: string;
+  to: string;
+  slabs: TaxSlab[];
+}
+
+export interface TaxMonth {
+  period: string;
+  gross_minor: number;
+  taxable_minor: number;
+  tax_minor: number;
+}
+
+export interface TaxCertificate {
+  employee_id: string;
+  employee_name: string;
+  employee_code: string;
+  fiscal_year: number;
+  label: string;
+  from: string;
+  to: string;
+  months: TaxMonth[];
+  gross_minor: number;
+  taxable_minor: number;
+  tax_minor: number;
+}
+
+/** Yearly tax: the last band starting at or below income; fixed + rate × (income − from), half-up (API rule). */
+export function annualTax(slabs: TaxSlab[], income: number): number {
+  if (income <= 0) return 0;
+  let band: TaxSlab | undefined;
+  for (const s of slabs) if (s.from_minor <= income) band = s;
+  if (!band) return 0;
+  return band.fixed_minor + Math.floor(((income - band.from_minor) * band.rate_bp + 5000) / 10000);
+}
+
+/** Monthly withholding: a twelfth of the yearly tax on monthly taxable pay × 12. */
+export function monthlyTax(slabs: TaxSlab[], monthlyTaxable: number): number {
+  return Math.floor((annualTax(slabs, monthlyTaxable * 12) + 6) / 12);
+}
+
+/** Same checks as the API; returns the first bad index and why, or null. */
+export function slabProblem(slabs: TaxSlab[]): { index: number; message: string } | null {
+  for (let i = 0; i < slabs.length; i++) {
+    const s = slabs[i];
+    const prev = slabs[i - 1];
+    const last = i === slabs.length - 1;
+    let message = '';
+    if (i === 0 && s.from_minor !== 0) message = 'The first slab must start at 0.';
+    else if (prev && prev.to_minor !== s.from_minor)
+      message = 'Each slab must start where the previous one ends.';
+    else if (s.to_minor !== null && s.to_minor <= s.from_minor)
+      message = 'A slab must end above where it starts.';
+    else if (s.to_minor === null && !last) message = 'Only the last slab can be open-ended.';
+    else if (s.to_minor !== null && last) message = 'The last slab must be open-ended.';
+    else if (s.rate_bp < 0 || s.rate_bp > 10000 || s.fixed_minor < 0)
+      message = 'Rates are 0–100 % and fixed amounts can’t be negative.';
+    if (message) return { index: i, message };
+  }
+  return null;
+}
+
+/** The tax year a date falls in, by the year it starts. */
+export function fiscalYearOf(iso: string, startMonth: number): number {
+  const [y, m] = iso.split('-').map(Number);
+  return m >= startMonth ? y : y - 1;
+}
+
+/** 2026 → "2026–27" (or "2026" for a calendar tax year). */
+export function fiscalYearLabel(year: number, startMonth: number): string {
+  return startMonth === 1 ? String(year) : `${year}–${String((year + 1) % 100).padStart(2, '0')}`;
+}

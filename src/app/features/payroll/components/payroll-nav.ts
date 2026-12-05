@@ -10,6 +10,8 @@ export const RUN_VIEW = ['payroll.run.view', 'payroll.run.manage', 'payroll.run.
 export const RUN_MANAGE = ['payroll.run.manage'];
 export const RUN_APPROVE = ['payroll.run.approve'];
 export const OWN = ['payroll.payslip.own'];
+export const LOAN_VIEW = ['payroll.loan.manage', 'payroll.salary.view', 'payroll.salary.manage'];
+export const LOAN_MANAGE = ['payroll.loan.manage'];
 
 /** Sub-navigation shared by the payroll pages. */
 @Component({
@@ -37,6 +39,8 @@ export class PayrollNav {
   protected readonly links = [
     { label: 'Salaries', link: '/payroll', perm: SALARY_VIEW, exact: true },
     { label: 'Runs', link: '/payroll/runs', perm: RUN_VIEW, exact: false },
+    { label: 'Loans', link: '/payroll/loans', perm: LOAN_VIEW, exact: true },
+    { label: 'Tax', link: '/payroll/tax', perm: ANY_PAYROLL, exact: true },
     { label: 'Structures', link: '/payroll/structures', perm: ANY_PAYROLL, exact: true },
     { label: 'Components', link: '/payroll/components', perm: ANY_PAYROLL, exact: true },
     { label: 'My payslips', link: '/payroll/my', perm: OWN, exact: true },

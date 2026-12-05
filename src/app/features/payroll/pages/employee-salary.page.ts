@@ -24,11 +24,20 @@ import {
   UiPageHeader,
   UiSkeleton,
 } from '../../../shared/ui';
-import { PayrollNav, SALARY_MANAGE } from '../components/payroll-nav';
+import { LOAN_MANAGE, PayrollNav, SALARY_MANAGE } from '../components/payroll-nav';
+import { LoanDetailDrawer, type LoanDetailData } from '../components/loan-detail.drawer';
+import { LoanDrawer, type LoanDrawerData } from '../components/loan.drawer';
+import {
+  TaxCertificateDrawer,
+  type TaxCertificateData,
+} from '../components/tax-certificate.drawer';
 import { AccountDrawer, type AccountDrawerData } from '../components/account.drawer';
 import { SalaryDrawer, type SalaryDrawerData } from '../components/salary.drawer';
 import { PayrollApi } from '../data-access/payroll.api';
 import {
+  LOAN_KIND_LABEL,
+  LOAN_STATUS,
+  type Loan,
   PAY_MODE_LABEL,
   PAYROLL_ERRORS,
   percentLabel,
@@ -61,6 +70,9 @@ import {
       [breadcrumbs]="[{ label: 'Payroll', link: '/payroll' }, { label: s?.employee_name ?? '…' }]"
     >
       @if (s) {
+        <button uiButton variant="outline" icon="file-text" (click)="certificate()">
+          Tax certificate
+        </button>
         <button *hasPermission="manage" uiButton icon="pencil" (click)="revise()">
           {{ s.history.length ? 'Revise salary' : 'Set salary' }}
         </button>
@@ -178,6 +190,48 @@ import {
               <ui-skeleton class="mt-3 h-12" />
             }
           </ui-card>
+          <ui-card>
+            <ui-card-header title="Loans and advances" subtitle="Recovered from payroll">
+              <button
+                *hasPermission="loanManage"
+                uiButton
+                variant="ghost"
+                size="sm"
+                icon="plus"
+                (click)="newLoan()"
+              >
+                New
+              </button>
+            </ui-card-header>
+            @if (loans(); as ls) {
+              <ul class="mt-3 divide-y divide-border text-sm" data-testid="employee-loans">
+                @for (l of ls; track l.id) {
+                  <li>
+                    <button
+                      type="button"
+                      class="flex w-full items-center justify-between gap-3 py-2 text-left hover:text-primary-600"
+                      (click)="openLoan(l)"
+                    >
+                      <span>
+                        <span class="block font-medium text-fg">{{ kindLabel[l.kind] }}</span>
+                        <span class="text-xs text-fg-muted"
+                          >{{ l.principal_minor | money }} · {{ loanStatus[l.status].label }}</span
+                        >
+                      </span>
+                      <span class="text-right tabular-nums">
+                        <span class="block text-fg">{{ l.outstanding_minor | money }}</span>
+                        <span class="text-xs text-fg-muted">left</span>
+                      </span>
+                    </button>
+                  </li>
+                } @empty {
+                  <li class="py-2 text-fg-muted">No loans or advances.</li>
+                }
+              </ul>
+            } @else {
+              <ui-skeleton class="mt-3 h-12" />
+            }
+          </ui-card>
         </div>
 
         <ui-card flush>
@@ -242,6 +296,10 @@ export class EmployeeSalaryPage {
   protected readonly payMode: Record<string, string> = PAY_MODE_LABEL;
   protected readonly salary = signal<EmployeeSalary | null>(null);
   protected readonly account = signal<PayAccount | null>(null);
+  protected readonly loans = signal<Loan[] | null>(null);
+  protected readonly loanManage = LOAN_MANAGE;
+  protected readonly kindLabel: Record<string, string> = LOAN_KIND_LABEL;
+  protected readonly loanStatus: Record<string, { label: string }> = LOAN_STATUS;
   protected readonly error = signal<string | null>(null);
 
   constructor() {
@@ -265,6 +323,49 @@ export class EmployeeSalaryPage {
     } catch (e) {
       this.error.set(toProblem(e).detail ?? 'Something went wrong.');
     }
+    void this.loadLoans();
+  }
+
+  private async loadLoans(): Promise<void> {
+    this.loans.set(null);
+    try {
+      this.loans.set(await firstValueFrom(this.api.loans({ employee_id: this.id() })));
+    } catch {
+      this.loans.set([]);
+    }
+  }
+
+  protected certificate(): void {
+    const id = this.id();
+    this.drawer.open<void, TaxCertificateData, TaxCertificateDrawer>(TaxCertificateDrawer, {
+      load: (year) => this.api.taxCertificate(id, year),
+      pdf: (year) => this.api.pdf({ certificate: id, year }),
+    });
+  }
+
+  protected openLoan(l: Loan): void {
+    this.drawer
+      .open<boolean, LoanDetailData, LoanDetailDrawer>(LoanDetailDrawer, {
+        load: () => this.api.loan(l.id),
+        cancel: () => this.api.cancelLoan(l.id),
+      })
+      .closed.subscribe((changed) => changed && void this.loadLoans());
+  }
+
+  protected newLoan(): void {
+    const s = this.salary();
+    if (!s) return;
+    this.drawer
+      .open<boolean, LoanDrawerData, LoanDrawer>(LoanDrawer, {
+        employees: [{ value: s.employee_id, label: s.employee_name, hint: s.employee_code }],
+        employeeId: s.employee_id,
+        create: (input) => firstValueFrom(this.api.createLoan(input)),
+      })
+      .closed.subscribe((ok) => {
+        if (!ok) return;
+        this.toast.success('Loan recorded');
+        void this.loadLoans();
+      });
   }
 
   protected date(iso: string): string {

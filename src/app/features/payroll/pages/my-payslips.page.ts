@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { toProblem } from '../../../core/http/api.models';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import {
@@ -15,11 +15,19 @@ import {
   UiPageHeader,
 } from '../../../shared/ui';
 import { PayrollNav } from '../components/payroll-nav';
+import { LoanDetailDrawer, type LoanDetailData } from '../components/loan-detail.drawer';
 import { PayslipDrawer, type PayslipDrawerData } from '../components/payslip.drawer';
+import {
+  TaxCertificateDrawer,
+  type TaxCertificateData,
+} from '../components/tax-certificate.drawer';
 import { PayrollApi } from '../data-access/payroll.api';
 import {
+  LOAN_KIND_LABEL,
+  LOAN_STATUS,
   periodLabel,
   RUN_STATUS,
+  type Loan,
   type MyPayslip,
   type RunStatus,
 } from '../data-access/payroll.models';
@@ -44,7 +52,11 @@ import {
       title="My payslips"
       description="Your monthly payslips once payroll is approved. Open one to download it."
       [breadcrumbs]="[{ label: 'Payroll', link: '/payroll' }, { label: 'My payslips' }]"
-    />
+    >
+      <button uiButton variant="outline" icon="file-text" (click)="certificate()">
+        Tax certificate
+      </button>
+    </ui-page-header>
     <app-payroll-nav />
 
     @if (error(); as err) {
@@ -90,6 +102,42 @@ import {
         </ui-data-table>
       </ui-card>
     }
+    @if (loans()?.length) {
+      <ui-card class="mt-4" flush>
+        <h2 class="px-5 pt-4 text-sm font-semibold text-fg">My loans and advances</h2>
+        <ul
+          class="mt-2 divide-y divide-border border-t border-border text-sm"
+          data-testid="my-loans"
+        >
+          @for (l of loans(); track l.id) {
+            <li>
+              <button
+                type="button"
+                class="flex w-full items-center justify-between gap-3 px-5 py-3 text-left hover:bg-surface-2"
+                (click)="openLoan(l)"
+              >
+                <span>
+                  <span class="block font-medium text-fg">{{ kindLabel[l.kind] }}</span>
+                  <span class="text-xs text-fg-muted"
+                    >{{ l.principal_minor | money }} · {{ l.installment_minor | money }} a
+                    month</span
+                  >
+                </span>
+                <span class="flex items-center gap-3">
+                  <ui-badge [tone]="loanStatus[l.status].tone">{{
+                    loanStatus[l.status].label
+                  }}</ui-badge>
+                  <span class="text-right tabular-nums">
+                    <span class="block text-fg">{{ l.outstanding_minor | money }}</span>
+                    <span class="text-xs text-fg-muted">left</span>
+                  </span>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      </ui-card>
+    }
   `,
 })
 export class MyPayslipsPage {
@@ -99,6 +147,9 @@ export class MyPayslipsPage {
   protected readonly label = periodLabel;
   protected readonly items = signal<MyPayslip[] | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly loans = signal<Loan[] | null>(null);
+  protected readonly kindLabel: Record<string, string> = LOAN_KIND_LABEL;
+  protected readonly loanStatus: Record<string, (typeof LOAN_STATUS)['active']> = LOAN_STATUS;
 
   protected readonly columns: TableColumn<MyPayslip>[] = [
     { key: 'period', header: 'Month' },
@@ -109,6 +160,24 @@ export class MyPayslipsPage {
 
   constructor() {
     void this.load();
+    firstValueFrom(this.api.myLoans()).then(
+      (l) => this.loans.set(l),
+      () => this.loans.set([]),
+    );
+  }
+
+  protected certificate(): void {
+    this.drawer.open<void, TaxCertificateData, TaxCertificateDrawer>(TaxCertificateDrawer, {
+      load: (year) => this.api.taxCertificate(null, year),
+      pdf: (year) => this.api.pdf({ certificate: null, year }),
+    });
+  }
+
+  protected openLoan(l: Loan): void {
+    // Self-service: no cancel.
+    this.drawer.open<boolean, LoanDetailData, LoanDetailDrawer>(LoanDetailDrawer, {
+      load: () => of({ ...l, recoveries: undefined }),
+    });
   }
 
   async load(): Promise<void> {

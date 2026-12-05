@@ -62,7 +62,7 @@ import {
       <select
         uiSelect
         aria-label="Year"
-        class="w-32"
+        class="max-w-32"
         [ngModel]="year()"
         (ngModelChange)="setYear(+$event)"
       >

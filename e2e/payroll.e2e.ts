@@ -145,3 +145,71 @@ test('payment details on a salary page', async ({ page }) => {
   await expect(page.getByTestId('pay-account')).toContainText('Cheque');
   await expect(page.getByTestId('pay-account')).not.toContainText('HBL');
 });
+
+test('loans and advances: record, recover, cancel', async ({ page }) => {
+  await loginDemo(page);
+  await openSection(page, 'Payroll');
+  await page.getByRole('link', { name: 'Loans' }).click();
+  await expect(page.getByRole('heading', { name: 'Loans and advances', level: 1 })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Bilal Ahmed/ })).toContainText('Recovering');
+
+  await page.getByRole('button', { name: 'New loan' }).click();
+  const drawer = page.getByRole('dialog');
+  await drawer.getByRole('combobox', { name: 'Employee' }).fill('Mariam');
+  await page.getByRole('option', { name: /Mariam Siddiqui/ }).click();
+  await drawer.getByRole('textbox', { name: 'Amount' }).fill('30000');
+  await drawer.getByRole('textbox', { name: 'Monthly instalment' }).fill('50000');
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(drawer.getByText('The instalment can’t be more than the amount.')).toBeVisible();
+  await drawer.getByRole('textbox', { name: 'Monthly instalment' }).fill('10000');
+  await expect(drawer.getByTestId('schedule')).toContainText('3 instalments');
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Loan recorded')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Mariam Siddiqui/ })).toBeVisible();
+
+  await page.getByRole('row', { name: /Bilal Ahmed/ }).click();
+  const detail = page.getByRole('dialog');
+  await expect(detail.getByTestId('outstanding')).toContainText('40,000');
+  await expect(detail.getByRole('listitem')).toHaveCount(2);
+  await detail.getByRole('button', { name: 'Cancel loan' }).click();
+  await page
+    .getByRole('dialog')
+    .filter({ hasText: 'Cancel this loan?' })
+    .getByRole('button', { name: 'Cancel loan' })
+    .click();
+  await expect(page.getByText('Loan cancelled')).toBeVisible();
+  await detail.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await page.getByRole('combobox', { name: 'Status' }).selectOption('cancelled');
+  await expect(page.getByRole('row', { name: /Bilal Ahmed/ })).toContainText('Cancelled');
+});
+
+test('income tax slabs and certificates', async ({ page }) => {
+  await loginDemo(page);
+  await openSection(page, 'Payroll');
+  await page.getByRole('link', { name: 'Tax', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Income tax', level: 1 })).toBeVisible();
+  await expect(page.getByTestId('tax-example')).toContainText('10,000');
+
+  await page.getByRole('textbox', { name: 'Slab 2 rate' }).fill('abc');
+  await expect(page.getByRole('alert')).toContainText('Slab 2');
+  await page.getByRole('textbox', { name: 'Slab 2 rate' }).fill('6');
+  await page.getByRole('button', { name: 'Save slabs' }).click();
+  await expect(page.getByText('Tax slabs saved')).toBeVisible();
+
+  // Next tax year starts empty and can copy this one.
+  const year = page.getByRole('combobox', { name: 'Tax year' });
+  await year.selectOption({ index: 0 });
+  await expect(page.getByText('No tax withheld this year')).toBeVisible();
+  await page.getByRole('button', { name: /^Copy/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Slab 2 rate' })).toHaveValue('6');
+  await page.getByRole('button', { name: 'Save slabs' }).click();
+  await expect(page.getByText('Tax slabs saved')).toBeVisible();
+
+  await page.getByRole('link', { name: 'My payslips' }).click();
+  await expect(page.getByTestId('my-loans')).toContainText('Loan');
+  await page.getByRole('button', { name: 'Tax certificate' }).click();
+  const cert = page.getByRole('dialog');
+  await expect(cert.getByTestId('tax-total')).toBeVisible();
+  await cert.getByRole('button', { name: 'Download PDF' }).click();
+  await expect(page.getByText('PDF downloads aren’t set up')).toBeVisible();
+});

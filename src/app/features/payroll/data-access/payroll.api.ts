@@ -8,6 +8,11 @@ import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import { PayrollDemoBackend } from './payroll.demo';
 import type {
   EmployeeSalary,
+  Loan,
+  LoanInput,
+  TaxCertificate,
+  TaxSlab,
+  TaxTable,
   MyPayslip,
   PayAccount,
   Payslip,
@@ -193,8 +198,68 @@ export class PayrollApi {
     });
   }
 
+  // ── Loans and tax (D051) ──
+
+  loans(f: { employee_id?: string; status?: string } = {}): Observable<Loan[]> {
+    return (
+      this.demo((d) => d.listLoans(f)) ??
+      this.req('GET', '/payroll/loans', undefined, {
+        employee_id: f.employee_id || undefined,
+        status: f.status || undefined,
+      } as ListParams)
+    );
+  }
+
+  loan(id: string): Observable<Loan> {
+    return this.demo((d) => d.getLoan(id)) ?? this.req('GET', `/payroll/loans/${id}`);
+  }
+
+  createLoan(input: LoanInput): Observable<Loan> {
+    return this.demo((d) => d.createLoan(input)) ?? this.req('POST', '/payroll/loans', input);
+  }
+
+  cancelLoan(id: string): Observable<Loan> {
+    return this.demo((d) => d.cancelLoan(id)) ?? this.req('POST', `/payroll/loans/${id}/cancel`);
+  }
+
+  myLoans(): Observable<Loan[]> {
+    return this.demo((d) => d.myLoans()) ?? this.req('GET', '/my/loans');
+  }
+
+  taxSlabs(year?: number): Observable<TaxTable> {
+    return (
+      this.demo((d) => d.taxSlabs(year)) ??
+      this.req('GET', '/payroll/tax-slabs', undefined, { fiscal_year: year } as ListParams)
+    );
+  }
+
+  setTaxSlabs(year: number, slabs: TaxSlab[]): Observable<TaxTable> {
+    return (
+      this.demo((d) => d.setTaxSlabs(year, slabs)) ??
+      this.req('PUT', '/payroll/tax-slabs', { fiscal_year: year, slabs })
+    );
+  }
+
+  /** A staff member's certificate, or with `null` your own. */
+  taxCertificate(employeeId: string | null, year?: number): Observable<TaxCertificate> {
+    return (
+      this.demo((d) => d.taxCertificate(employeeId, year)) ??
+      this.req(
+        'GET',
+        employeeId ? `/payroll/employees/${employeeId}/tax-certificate` : '/my/tax-certificate',
+        undefined,
+        { fiscal_year: year } as ListParams,
+      )
+    );
+  }
+
   /** Payslip PDF: one of a run's (`run`), all of a run's (`all`), or one of your own (`mine`). */
-  pdf(target: { run: string; payslip?: string } | { mine: string }): Observable<Blob> {
+  pdf(
+    target:
+      | { run: string; payslip?: string }
+      | { mine: string }
+      | { certificate: string | null; year: number },
+  ): Observable<Blob> {
     if (this.auth.isDemo()) {
       const detail = 'PDF downloads aren’t set up on this server.';
       return throwError(
@@ -204,6 +269,16 @@ export class PayrollApi {
             error: { type: '', title: detail, status: 503, code: 'pdf_unavailable', detail },
           }),
       ).pipe(delay(300));
+    }
+    if ('certificate' in target) {
+      const base = target.certificate
+        ? `/payroll/employees/${target.certificate}/tax-certificate/pdf`
+        : '/my/tax-certificate/pdf';
+      return this.http.get(`${this.api}${base}`, {
+        params: { fiscal_year: target.year },
+        responseType: 'blob',
+        context: silent(),
+      });
     }
     const path =
       'mine' in target

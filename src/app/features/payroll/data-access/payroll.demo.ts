@@ -3,7 +3,16 @@ import { addDays, todayIso } from '../../../shared/ui/date-picker/date-utils';
 import {
   computeSalary,
   dayPay,
+  fiscalYearLabel,
+  fiscalYearOf,
   isBreakdown,
+  monthlyTax,
+  slabProblem,
+  type Loan,
+  type LoanInput,
+  type TaxCertificate,
+  type TaxSlab,
+  type TaxTable,
   type EmployeeSalary,
   type MyPayslip,
   type PayAccount,
@@ -112,8 +121,52 @@ export class PayrollDemoBackend {
   private runs: PayrollRun[] = [];
   private slips = new Map<string, Payslip>();
   private accounts = new Map<string, PayAccount>();
+  private loans: Omit<Loan, 'status' | 'recovered_minor' | 'outstanding_minor' | 'recoveries'>[] =
+    [];
+  private recoveries: { loan_id: string; slip_id: string; period: string; amount_minor: number }[] =
+    [];
+  private taxable = new Map<string, number>();
+  private slabs = new Map<number, TaxSlab[]>();
+  private readonly fyStart = 7;
 
   constructor() {
+    // A salaried tax table for this tax year and the last one.
+    const fy = fiscalYearOf(todayIso(), this.fyStart);
+    const table: TaxSlab[] = [
+      { from_minor: 0, to_minor: 60000000, fixed_minor: 0, rate_bp: 0 },
+      { from_minor: 60000000, to_minor: 120000000, fixed_minor: 0, rate_bp: 500 },
+      { from_minor: 120000000, to_minor: 220000000, fixed_minor: 3000000, rate_bp: 1500 },
+      { from_minor: 220000000, to_minor: null, fixed_minor: 18000000, rate_bp: 2500 },
+    ];
+    this.slabs.set(fy, table);
+    this.slabs.set(fy - 1, table);
+    const month = todayIso().slice(0, 7);
+    const loan = (
+      emp: number,
+      kind: 'loan' | 'advance',
+      principal: number,
+      inst: number,
+      back: number,
+      reason: string | null,
+    ) =>
+      this.loans.push({
+        id: nid('loan'),
+        employee_id: `emp-${emp}`,
+        employee_name: STAFF[emp - 1][0],
+        employee_code: `EMP-${String(emp).padStart(3, '0')}`,
+        kind,
+        principal_minor: principal,
+        installment_minor: kind === 'advance' ? principal : inst,
+        start_period: shiftMonth(month, -back),
+        reason,
+        created_at: `${shiftMonth(month, -back - 1)}-20T09:00:00Z`,
+        cancelled_at: null,
+      });
+    loan(2, 'loan', 6000000, 1000000, 2, 'Motorbike');
+    loan(3, 'advance', 1500000, 0, 1, 'Family emergency');
+    loan(9, 'loan', 10000000, 2000000, 2, 'Home repairs');
+    loan(4, 'loan', 3000000, 500000, 0, null);
+
     STAFF.forEach((_, i) => {
       const basic = BASICS[i];
       if (!basic) return;
@@ -383,7 +436,9 @@ export class PayrollDemoBackend {
   }
 
   private compute(run: PayrollRun): void {
-    for (const p of run.payslips) this.slips.delete(p.id);
+    const gone = new Set(run.payslips.map((p) => p.id));
+    for (const id of gone) this.slips.delete(id);
+    this.recoveries = this.recoveries.filter((r) => !gone.has(r.slip_id));
     const end = `${shiftMonth(run.period, 1)}-01`;
     const last = addDays(end, -1);
     const dim = Number(last.slice(8));
@@ -414,12 +469,52 @@ export class PayrollDemoBackend {
         );
       if (absent)
         lines.push(this.synthetic('ABSENT', 'Absence (1 day)', dayPay(gross, absent, dim)));
+      // Tax on annualised taxable pay, then loan recoveries, each capped at what's left (D051).
+      const taxableEarn = lines
+        .filter((l) => l.kind !== 'deduction' && l.is_taxable)
+        .reduce((a, l) => a + l.amount_minor, 0);
+      const docked = lines
+        .filter((l) => l.code === 'UNPAID' || l.code === 'ABSENT')
+        .reduce((a, l) => a + l.amount_minor, 0);
+      const taxable =
+        gross && taxableEarn
+          ? Math.max(0, taxableEarn - Math.floor((docked * taxableEarn + gross / 2) / gross))
+          : 0;
+      const slipId = nid('slip');
+      let left =
+        gross - lines.filter((l) => l.kind === 'deduction').reduce((a, l) => a + l.amount_minor, 0);
+      const take = (code: string, name: string, want: number) => {
+        const amt = Math.min(want, left);
+        if (amt <= 0) return 0;
+        lines.push(this.synthetic(code, name, amt));
+        left -= amt;
+        return amt;
+      };
+      const slabs = this.slabs.get(fiscalYearOf(`${run.period}-01`, this.fyStart)) ?? [];
+      if (slabs.length) take('TAX', 'Income tax', monthlyTax(slabs, taxable));
+      for (const l of this.loans) {
+        const st = this.loanOut(l);
+        if (l.employee_id !== id || st.status !== 'active' || l.start_period > run.period) continue;
+        const amt = take(
+          l.kind === 'advance' ? 'ADVANCE' : 'LOAN',
+          l.kind === 'advance' ? 'Salary advance recovery' : 'Loan recovery',
+          Math.min(l.installment_minor, st.outstanding_minor),
+        );
+        if (amt)
+          this.recoveries.push({
+            loan_id: l.id,
+            slip_id: slipId,
+            period: run.period,
+            amount_minor: amt,
+          });
+      }
+      this.taxable.set(slipId, taxable);
       const deductions = lines
         .filter((l) => l.kind === 'deduction')
         .reduce((a, l) => a + l.amount_minor, 0);
       const acct = this.account(id);
       const slip: Payslip = {
-        id: nid('slip'),
+        id: slipId,
         employee_id: id,
         employee_name: name,
         employee_code: code,
@@ -594,6 +689,8 @@ export class PayrollDemoBackend {
     const run = this.findRun(id);
     if (run.status !== 'draft' && run.status !== 'computed')
       throw fail(409, 'invalid_status', `A run that is ${run.status} can’t be deleted.`);
+    const gone = new Set(run.payslips.map((p) => p.id));
+    this.recoveries = this.recoveries.filter((r) => !gone.has(r.slip_id));
     this.runs = this.runs.filter((r) => r.id !== id);
   }
 
@@ -678,6 +775,147 @@ export class PayrollDemoBackend {
         : { ...a, bank_name: null, account_number: null };
     this.accounts.set(employeeId, out);
     return out;
+  }
+  // ── Loans and tax (D051) ──
+
+  private loanOut(l: (typeof this.loans)[number]): Loan {
+    const recovered = this.recoveries
+      .filter((r) => r.loan_id === l.id)
+      .reduce((a, r) => a + r.amount_minor, 0);
+    const outstanding = Math.max(0, l.principal_minor - recovered);
+    return {
+      ...l,
+      status: l.cancelled_at ? 'cancelled' : outstanding === 0 ? 'completed' : 'active',
+      recovered_minor: recovered,
+      outstanding_minor: outstanding,
+    };
+  }
+
+  private loanDetail(id: string): Loan {
+    const l = this.loans.find((x) => x.id === id);
+    if (!l) throw fail(404, 'not_found', 'Loan not found.');
+    return {
+      ...this.loanOut(l),
+      recoveries: this.recoveries
+        .filter((r) => r.loan_id === id)
+        .sort((a, b) => a.period.localeCompare(b.period))
+        .map((r) => ({
+          period: r.period,
+          amount_minor: r.amount_minor,
+          run_status: this.slips.get(r.slip_id)?.run_status ?? 'computed',
+        })),
+    };
+  }
+
+  listLoans(f: { employee_id?: string; status?: string } = {}): Loan[] {
+    return this.loans
+      .map((l) => this.loanOut(l))
+      .filter((l) => !f.employee_id || l.employee_id === f.employee_id)
+      .filter((l) => !f.status || l.status === f.status)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  getLoan(id: string): Loan {
+    return this.loanDetail(id);
+  }
+
+  createLoan(input: LoanInput): Loan {
+    const i = Number(input.employee_id.replace('emp-', '')) - 1;
+    if (!STAFF[i]) throw fail(404, 'not_found', 'Employee not found.');
+    const inst = input.kind === 'advance' ? input.principal_minor : input.installment_minor;
+    if (input.kind === 'loan' && (!inst || inst > input.principal_minor))
+      throw fail(422, 'validation_failed', 'The instalment can’t be more than the amount.');
+    const l = {
+      id: nid('loan'),
+      employee_id: input.employee_id,
+      employee_name: STAFF[i][0],
+      employee_code: `EMP-${String(i + 1).padStart(3, '0')}`,
+      kind: input.kind,
+      principal_minor: input.principal_minor,
+      installment_minor: inst,
+      start_period: input.start_period,
+      reason: input.reason?.trim() || null,
+      created_at: new Date().toISOString(),
+      cancelled_at: null,
+    };
+    this.loans.push(l);
+    return this.loanDetail(l.id);
+  }
+
+  cancelLoan(id: string): Loan {
+    const l = this.loans.find((x) => x.id === id);
+    if (!l) throw fail(404, 'not_found', 'Loan not found.');
+    if (this.loanOut(l).status !== 'active')
+      throw fail(409, 'invalid_status', 'Only an active loan can be cancelled.');
+    l.cancelled_at = new Date().toISOString();
+    return this.loanDetail(id);
+  }
+
+  myLoans(): Loan[] {
+    return this.listLoans({ employee_id: 'emp-9' });
+  }
+
+  private table(year: number): TaxTable {
+    const from = `${year}-${String(this.fyStart).padStart(2, '0')}`;
+    return {
+      fiscal_year: year,
+      label: fiscalYearLabel(year, this.fyStart),
+      start_month: this.fyStart,
+      from,
+      to: shiftMonth(from, 11),
+      slabs: (this.slabs.get(year) ?? []).map((x) => ({ ...x })),
+    };
+  }
+
+  taxSlabs(year?: number): TaxTable {
+    return this.table(year ?? fiscalYearOf(todayIso(), this.fyStart));
+  }
+
+  setTaxSlabs(year: number, slabs: TaxSlab[]): TaxTable {
+    const bad = slabProblem(slabs);
+    if (bad) throw fail(422, 'validation_failed', bad.message);
+    this.slabs.set(
+      year,
+      slabs.map((x) => ({ ...x })),
+    );
+    return this.table(year);
+  }
+
+  taxCertificate(employeeId: string | null, year?: number): TaxCertificate {
+    const emp = employeeId ?? 'emp-9';
+    const i = Number(emp.replace('emp-', '')) - 1;
+    if (!STAFF[i]) throw fail(404, 'not_found', 'Employee not found.');
+    const t = this.taxSlabs(year);
+    const months = [...this.slips.values()]
+      .filter(
+        (sl) =>
+          sl.employee_id === emp &&
+          (sl.run_status === 'paid' || sl.run_status === 'locked') &&
+          sl.period >= t.from &&
+          sl.period <= t.to,
+      )
+      .sort((a, b) => a.period.localeCompare(b.period))
+      .map((sl) => ({
+        period: sl.period,
+        gross_minor: sl.gross_minor,
+        taxable_minor: this.taxable.get(sl.id) ?? 0,
+        tax_minor: sl.lines.filter((l) => l.code === 'TAX').reduce((a, l) => a + l.amount_minor, 0),
+      }));
+    const sum = (k: 'gross_minor' | 'taxable_minor' | 'tax_minor') =>
+      months.reduce((a, m) => a + m[k], 0);
+    return {
+      employee_id: emp,
+      employee_name: STAFF[i][0],
+      employee_code: `EMP-${String(i + 1).padStart(3, '0')}`,
+      fiscal_year: t.fiscal_year,
+      label: t.label,
+      from: t.from,
+      to: t.to,
+      months,
+      gross_minor: sum('gross_minor'),
+      taxable_minor: sum('taxable_minor'),
+      tax_minor: sum('tax_minor'),
+    };
   }
 }
 

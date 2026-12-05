@@ -42,6 +42,7 @@ export const DEMO_ME: Me = {
     'payroll.run.manage',
     'payroll.run.approve',
     'payroll.payslip.own',
+    'payroll.loan.manage',
     'fees.invoice.view',
     'fees.invoice.create',
     'fees.invoice.void',

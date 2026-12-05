@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PayrollDemoBackend } from './payroll.demo';
+import { fiscalYearOf } from './payroll.models';
 
 describe('PayrollDemoBackend', () => {
   it('lists staff with and without a salary', () => {
@@ -68,7 +69,7 @@ describe('PayrollDemoBackend runs', () => {
     expect(run.skipped.map((s) => s.employee_name)).toEqual(['Imtiaz Ali', 'Sadia Parveen']);
     const usman = d.payslip(run.id, run.payslips.find((p) => p.employee_id === 'emp-6')!.id);
     expect(usman.unpaid_leave_days).toBe(2);
-    expect(usman.lines.at(-1)!.code).toBe('UNPAID');
+    expect(usman.lines.map((l) => l.code)).toContain('UNPAID');
     expect(() => d.createRun('b-main', thisMonth)).toThrow();
     expect(() => d.bankCsv(run.id)).toThrow();
     d.transition(run.id, 'approve');
@@ -76,5 +77,46 @@ describe('PayrollDemoBackend runs', () => {
     d.pay(run.id, `${thisMonth}-28`, 'Batch 1');
     expect(d.myPayslips()).toHaveLength(3);
     expect(() => d.deleteRun(run.id)).toThrow();
+  });
+
+  it('withholds tax and recovers loans when computing, without double-counting', () => {
+    const d = new PayrollDemoBackend();
+    const bilal = () => d.listLoans({ employee_id: 'emp-2' })[0];
+    expect(bilal().recovered_minor).toBe(2000000); // two paid months
+    expect(d.listLoans({ status: 'completed' }).map((l) => l.employee_name)).toEqual([
+      'Fatima Noor',
+    ]);
+    const run = d.createRun('b-main', thisMonth);
+    const slip = d.payslip(run.id, run.payslips.find((p) => p.employee_id === 'emp-2')!.id);
+    expect(slip.lines.map((l) => l.code)).toEqual(expect.arrayContaining(['TAX', 'LOAN']));
+    expect(bilal().recovered_minor).toBe(3000000);
+    d.recompute(run.id);
+    expect(bilal().recovered_minor).toBe(3000000);
+    d.deleteRun(run.id);
+    expect(bilal().recovered_minor).toBe(2000000);
+  });
+
+  it('records, cancels and certifies', () => {
+    const d = new PayrollDemoBackend();
+    const adv = d.createLoan({
+      employee_id: 'emp-5',
+      kind: 'advance',
+      principal_minor: 1000000,
+      installment_minor: 0,
+      start_period: thisMonth,
+    });
+    expect(adv.installment_minor).toBe(1000000);
+    expect(d.cancelLoan(adv.id).status).toBe('cancelled');
+    expect(() => d.cancelLoan(adv.id)).toThrow();
+    expect(() =>
+      d.setTaxSlabs(2026, [{ from_minor: 5, to_minor: null, fixed_minor: 0, rate_bp: 0 }]),
+    ).toThrow();
+    const [y, m] = thisMonth.split('-').map(Number);
+    const lastMonth = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 10);
+    const cert = d.taxCertificate(null, fiscalYearOf(lastMonth, 7));
+    expect(cert.employee_name).toBe('Sana Malik');
+    expect(cert.months.length).toBeGreaterThan(0);
+    expect(cert.tax_minor).toBeGreaterThan(0);
+    expect(d.myLoans()).toHaveLength(1);
   });
 });
