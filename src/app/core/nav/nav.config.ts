@@ -242,6 +242,18 @@ export const ADMIN_NAV: NavSection[] = [
     title: 'Administration',
     items: [
       {
+        label: 'Front office',
+        icon: 'inbox',
+        link: '/front-office',
+        permissions: [
+          'frontoffice.view',
+          'frontoffice.manage',
+          'frontoffice.gatepass.issue',
+          'frontoffice.gatepass.override',
+        ],
+        module: 'M20',
+      },
+      {
         label: 'Certificates',
         icon: 'award',
         link: '/documents',
