@@ -13,6 +13,14 @@ import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import { FrontOfficeDemoBackend } from './front-office.demo';
 import type {
   Call,
+  Child,
+  Complaint,
+  ComplaintFilter,
+  ComplaintInput,
+  ComplaintStatus,
+  ComplaintSummary,
+  FamilyComplaintInput,
+  TriageInput,
   CallInput,
   DayFilter,
   EmployeeHit,
@@ -227,5 +235,80 @@ export class FrontOfficeApi {
 
   deleteCall(id: string): Observable<void> {
     return this.demo((d) => d.deleteCall(id)) ?? this.req('DELETE', `/calls/${id}`);
+  }
+
+  // ── Complaints (D064) ──
+
+  complaintSummary(): Observable<ComplaintSummary> {
+    return this.demo((d) => d.complaintSummary()) ?? this.req('GET', '/complaints/summary');
+  }
+
+  complaints(f: ComplaintFilter): Observable<Complaint[]> {
+    return (
+      this.demo((d) => d.complaintList(f)) ??
+      this.req('GET', '/complaints', undefined, { ...f, mine: f.mine || undefined })
+    );
+  }
+
+  complaint(id: string): Observable<Complaint> {
+    return this.demo((d) => d.complaint(id)) ?? this.req('GET', `/complaints/${id}`);
+  }
+
+  logComplaint(input: ComplaintInput): Observable<Complaint> {
+    return this.demo((d) => d.logComplaint(input)) ?? this.req('POST', '/complaints', input);
+  }
+
+  triage(id: string, input: TriageInput): Observable<Complaint> {
+    return this.demo((d) => d.triage(id, input)) ?? this.req('PUT', `/complaints/${id}`, input);
+  }
+
+  setStatus(id: string, status: ComplaintStatus, note: string): Observable<Complaint> {
+    return (
+      this.demo((d) => d.setStatus(id, status, note)) ??
+      this.req('POST', `/complaints/${id}/status`, { status, note })
+    );
+  }
+
+  comment(id: string, note: string, internal: boolean): Observable<Complaint> {
+    return (
+      this.demo((d) => d.comment(id, note, internal)) ??
+      this.req('POST', `/complaints/${id}/comments`, { note, internal })
+    );
+  }
+
+  // ── Family portal ──
+
+  myChildren(): Observable<Child[]> {
+    return (
+      this.demo((d) => d.myChildren()) ??
+      this.http
+        .get<ItemResponse<Child[]>>(`${this.api}/my/homework/children`, { context: silent() })
+        .pipe(map((r) => r.data ?? []))
+    );
+  }
+
+  myComplaints(): Observable<Complaint[]> {
+    return this.demo((d) => d.myComplaints()) ?? this.my('GET', '/my/complaints');
+  }
+
+  myComplaint(id: string): Observable<Complaint> {
+    return this.demo((d) => d.myComplaint(id)) ?? this.my('GET', `/my/complaints/${id}`);
+  }
+
+  raiseComplaint(input: FamilyComplaintInput): Observable<Complaint> {
+    return this.demo((d) => d.raise(input)) ?? this.my('POST', '/my/complaints', input);
+  }
+
+  replyToComplaint(id: string, note: string): Observable<Complaint> {
+    return (
+      this.demo((d) => d.reply(id, note)) ??
+      this.my('POST', `/my/complaints/${id}/replies`, { note })
+    );
+  }
+
+  private my<T>(method: string, path: string, body?: unknown): Observable<T> {
+    return this.http
+      .request<ItemResponse<T>>(method, `${this.api}${path}`, { body, context: silent() })
+      .pipe(map((r) => r?.data as T));
   }
 }

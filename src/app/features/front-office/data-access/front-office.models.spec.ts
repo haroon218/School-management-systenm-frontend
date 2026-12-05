@@ -7,6 +7,9 @@ import {
   foError,
   label,
   minutesInside,
+  nextStatuses,
+  updateTitle,
+  type ComplaintUpdate,
   type PickupCard,
 } from './front-office.models';
 
@@ -55,5 +58,20 @@ describe('front office models', () => {
       error: { code: 'already_out', detail: 'Already out.' },
     });
     expect(foError(plain)).toBe('Already out.');
+  });
+
+  it('moves complaints only forward, with resolved reopenable and closed final', () => {
+    expect(nextStatuses('open')).toEqual(['in_progress', 'resolved', 'closed']);
+    expect(nextStatuses('in_progress')).toEqual(['resolved', 'closed']);
+    expect(nextStatuses('resolved')).toEqual(['in_progress', 'closed']);
+    expect(nextStatuses('closed')).toEqual([]);
+  });
+
+  it('titles trail entries', () => {
+    const u = (from?: string, to?: string) =>
+      ({ from_status: from, to_status: to }) as ComplaintUpdate;
+    expect(updateTitle(u())).toBe('');
+    expect(updateTitle(u('open', 'resolved'))).toBe('Resolved');
+    expect(updateTitle(u('resolved', 'in_progress'))).toBe('Reopened');
   });
 });

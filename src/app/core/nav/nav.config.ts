@@ -250,7 +250,17 @@ export const ADMIN_NAV: NavSection[] = [
           'frontoffice.manage',
           'frontoffice.gatepass.issue',
           'frontoffice.gatepass.override',
+          'frontoffice.complaint.view',
+          'frontoffice.complaint.log',
+          'frontoffice.complaint.manage',
         ],
+        module: 'M20',
+      },
+      {
+        label: 'Complaints',
+        icon: 'message-square',
+        link: '/front-office/my',
+        userTypes: ['guardian'],
         module: 'M20',
       },
       {

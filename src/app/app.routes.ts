@@ -27,6 +27,7 @@ const IMPLEMENTED = new Set([
   '/library',
   '/transport',
   '/front-office',
+  '/front-office/my',
   '/learning',
   '/learning/my',
 ]);

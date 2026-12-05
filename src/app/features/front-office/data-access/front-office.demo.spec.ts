@@ -109,4 +109,59 @@ describe('FrontOfficeDemoBackend', () => {
       'no_follow_up',
     );
   });
+
+  it('works a complaint through to closed', () => {
+    const d = new FrontOfficeDemoBackend();
+    const c = d.logComplaint({
+      branch_id: 'b-main',
+      source: 'phone',
+      raised_by_name: 'Mr. Butt',
+      raised_by_phone: null,
+      student_id: 'st-hamza',
+      category: 'fees',
+      subject: 'Double charged',
+      description: 'Charged twice for October.',
+      priority: 'normal',
+      assigned_to: null,
+    });
+    expect(c).toMatchObject({
+      complaint_no: 'CMP-00005',
+      status: 'open',
+      student_name: 'Hamza Iqbal',
+    });
+    expect(
+      d.triage(c.id, { category: 'fees', priority: 'high', assigned_to: 'em-farhan' })
+        .assigned_name,
+    ).toBe('Farhan Ali');
+    expect(code(() => d.setStatus(c.id, 'resolved', ''))).toBe('validation_failed');
+    d.setStatus(c.id, 'resolved', 'Refunded');
+    expect(d.complaint(c.id)).toMatchObject({ status: 'resolved', resolution: 'Refunded' });
+    d.setStatus(c.id, 'closed', '');
+    expect(code(() => d.setStatus(c.id, 'in_progress', ''))).toBe('complaint_closed');
+    expect(code(() => d.comment(c.id, 'x', false))).toBe('complaint_closed');
+  });
+
+  it('shows families only their own complaints, without internal notes; a reply reopens', () => {
+    const d = new FrontOfficeDemoBackend();
+    expect(d.myComplaints().map((c) => c.complaint_no)).toEqual(['CMP-00003']);
+    const mine = d.myComplaint('k3');
+    expect(mine.updates!.some((u) => u.internal)).toBe(false);
+    expect(mine.assigned_name).toBeUndefined();
+    expect(code(() => d.myComplaint('k1'))).toBe('not_found');
+    const after = d.reply('k3', 'Still too much.');
+    expect(after.status).toBe('in_progress');
+    expect(after.updates!.at(-1)).toMatchObject({ by_family: true, to_status: 'in_progress' });
+    const raised = d.raise({
+      student_id: 'st-ali',
+      category: 'safety',
+      subject: 'Gate left open',
+      description: 'At 2 pm.',
+    });
+    expect(raised.from_portal).toBe(true);
+    expect(
+      code(() =>
+        d.raise({ student_id: 'st-sara', category: 'other', subject: 'x', description: 'y' }),
+      ),
+    ).toBe('not_found');
+  });
 });

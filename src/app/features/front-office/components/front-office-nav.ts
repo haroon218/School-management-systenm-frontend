@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
-import { PASSES, VIEW } from '../data-access/front-office.perms';
+import { COMPLAINTS, PASSES, VIEW } from '../data-access/front-office.perms';
 
 /** Sub-navigation shared by the front office pages. */
 @Component({
@@ -30,5 +30,6 @@ export class FrontOfficeNav {
     { label: 'Gate passes', link: '/front-office/gate-passes', perm: PASSES },
     { label: 'Post', link: '/front-office/post', perm: VIEW },
     { label: 'Calls', link: '/front-office/calls', perm: VIEW },
+    { label: 'Complaints', link: '/front-office/complaints', perm: COMPLAINTS },
   ];
 }

@@ -1,20 +1,30 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { addDays, todayIso } from '../../../shared/ui/date-picker/date-utils';
-import type {
-  Call,
-  CallInput,
-  DayFilter,
-  EmployeeHit,
-  GatePass,
-  GatePassInput,
-  Pickup,
-  PickupCard,
-  Postal,
-  PostalInput,
-  StudentHit,
-  Summary,
-  Visitor,
-  VisitorInput,
+import {
+  nextStatuses,
+  type Call,
+  type CallInput,
+  type DayFilter,
+  type EmployeeHit,
+  type GatePass,
+  type GatePassInput,
+  type Pickup,
+  type PickupCard,
+  type Postal,
+  type PostalInput,
+  type StudentHit,
+  type Summary,
+  type Visitor,
+  type VisitorInput,
+  type Child,
+  type Complaint,
+  type ComplaintFilter,
+  type ComplaintInput,
+  type ComplaintStatus,
+  type ComplaintSummary,
+  type ComplaintUpdate,
+  type FamilyComplaintInput,
+  type TriageInput,
 } from './front-office.models';
 
 export const fail = (status: number, code: string, detail: string) =>
@@ -52,8 +62,11 @@ const STUDENTS: (StudentHit & { pickups: Pickup[] })[] = [
   },
 ];
 
+const ME = { employee: 'em-me', name: 'Demo Admin', guardian: 'Raza Ahmed' };
+
 const EMPLOYEES: EmployeeHit[] = [
-  { id: 'em-amina', name: 'Amina Sheikh', code: 'EMP-0002', detail: 'Principal' },
+  { id: ME.employee, name: ME.name, code: 'EMP-0001', detail: 'Principal' },
+  { id: 'em-amina', name: 'Amina Sheikh', code: 'EMP-0002', detail: 'Vice principal' },
   { id: 'em-farhan', name: 'Farhan Ali', code: 'EMP-0007', detail: 'Accountant' },
   { id: 'em-hina', name: 'Hina Malik', code: 'EMP-0004', detail: 'Teacher' },
 ];
@@ -423,6 +436,245 @@ export class FrontOfficeDemoBackend {
       follow_up_on: i.follow_up_on,
     };
   }
+
+  // ── Complaints (D064) ──
+
+  private cmpNo = 5;
+  private complaints: Complaint[] = [
+    complaint(
+      'k1',
+      'CMP-00001',
+      'phone',
+      'Mrs. Tahira',
+      'st-sara',
+      'transport',
+      'Bus late in the mornings',
+      'The van has been 30–40 minutes late all week.',
+      'high',
+      'open',
+      null,
+      ago(60 * 26),
+    ),
+    complaint(
+      'k2',
+      'CMP-00002',
+      'walk_in',
+      'Khalid Mehmood',
+      null,
+      'facilities',
+      'Broken fan in Grade 5 A',
+      'One of the ceiling fans has not worked for a week.',
+      'normal',
+      'in_progress',
+      'em-hina',
+      ago(60 * 50),
+    ),
+    complaint(
+      'k3',
+      'CMP-00003',
+      'portal',
+      ME.guardian,
+      'st-ali',
+      'academic',
+      'Too much weekend homework',
+      'Ali has three hours of homework every weekend.',
+      'normal',
+      'resolved',
+      'em-amina',
+      ago(60 * 24 * 6),
+    ),
+    complaint(
+      'k4',
+      'CMP-00004',
+      'letter',
+      'Rashid Traders',
+      null,
+      'fees',
+      'Unpaid invoice for uniforms',
+      'Invoice INV-2231 is overdue.',
+      'low',
+      'closed',
+      'em-farhan',
+      ago(60 * 24 * 20),
+    ),
+  ];
+  /** Complaints the demo guardian raised from the portal. */
+  private mine = new Set(['k3']);
+  private trail: Record<string, ComplaintUpdate[]> = {
+    k2: [
+      upd('Demo Admin', 'Assigned to Hina Malik', { internal: true }),
+      upd('Hina Malik', 'Electrician booked for Thursday.', { from: 'open', to: 'in_progress' }),
+    ],
+    k3: [
+      upd('Demo Admin', 'Check with the class teacher first.', { internal: true }),
+      upd('Amina Sheikh', 'We are looking into it.', {}),
+      upd('Amina Sheikh', 'Weekend homework is now capped at one hour.', {
+        from: 'in_progress',
+        to: 'resolved',
+      }),
+    ],
+    k4: [upd('Farhan Ali', 'Paid on 12 Nov.', { from: 'open', to: 'closed' })],
+  };
+
+  complaintSummary(): ComplaintSummary {
+    const active = this.complaints.filter((c) => c.status === 'open' || c.status === 'in_progress');
+    return {
+      open: this.complaints.filter((c) => c.status === 'open').length,
+      in_progress: this.complaints.filter((c) => c.status === 'in_progress').length,
+      high_priority: active.filter((c) => c.priority === 'high' || c.priority === 'urgent').length,
+      unassigned: active.filter((c) => !c.assigned_to).length,
+      resolved_last_30_days: this.complaints.filter((c) => c.status === 'resolved').length,
+    };
+  }
+
+  complaintList(f: ComplaintFilter): Complaint[] {
+    const rank = { urgent: 0, high: 1, normal: 2, low: 3 };
+    const active = (c: Complaint) => c.status === 'open' || c.status === 'in_progress';
+    return this.complaints
+      .filter((c) => !f.status || (f.status === 'active' ? active(c) : c.status === f.status))
+      .filter((c) => !f.category || c.category === f.category)
+      .filter((c) => !f.mine || c.assigned_to === ME.employee)
+      .filter((c) => match(f.q, c.subject, c.complaint_no, c.raised_by_name, c.student_name))
+      .sort(
+        (a, b) =>
+          Number(active(b)) - Number(active(a)) ||
+          rank[a.priority] - rank[b.priority] ||
+          b.created_at.localeCompare(a.created_at),
+      )
+      .map((c) => ({ ...c, updates: undefined }));
+  }
+
+  complaint(id: string): Complaint {
+    const c = this.cmp(id);
+    return { ...c, updates: this.trail[id] ?? [] };
+  }
+
+  logComplaint(i: ComplaintInput): Complaint {
+    if (!i.subject.trim())
+      throw fail(422, 'validation_failed', 'Enter what the complaint is about.');
+    const c = complaint(
+      `k${++this.seq}`,
+      `CMP-${String(this.cmpNo++).padStart(5, '0')}`,
+      i.source,
+      i.raised_by_name,
+      i.student_id,
+      i.category,
+      i.subject,
+      i.description,
+      i.priority,
+      'open',
+      i.assigned_to,
+      new Date().toISOString(),
+    );
+    c.raised_by_phone = i.raised_by_phone ?? '';
+    this.complaints.push(c);
+    return this.complaint(c.id);
+  }
+
+  triage(id: string, i: TriageInput): Complaint {
+    const c = this.cmp(id);
+    if (c.status === 'closed') throw fail(422, 'complaint_closed', 'This complaint is closed.');
+    if (c.assigned_to !== i.assigned_to) {
+      const who = EMPLOYEES.find((e) => e.id === i.assigned_to);
+      this.add(
+        id,
+        upd(ME.name, who ? `Assigned to ${who.name}` : 'Unassigned', { internal: true }),
+      );
+    }
+    Object.assign(c, { category: i.category, priority: i.priority }, assignee(i.assigned_to));
+    return this.complaint(id);
+  }
+
+  setStatus(id: string, to: ComplaintStatus, note: string): Complaint {
+    const c = this.cmp(id);
+    if (c.status === 'closed') throw fail(422, 'complaint_closed', 'This complaint is closed.');
+    if (!nextStatuses(c.status).includes(to))
+      throw fail(
+        422,
+        'invalid_transition',
+        'A complaint can’t move to that status from where it is.',
+      );
+    if (to === 'resolved' && !note.trim())
+      throw fail(422, 'validation_failed', 'Say how the complaint was resolved.');
+    const now = new Date().toISOString();
+    this.add(id, upd(ME.name, note.trim(), { from: c.status, to }));
+    c.status = to;
+    if (to === 'resolved') Object.assign(c, { resolution: note.trim(), resolved_at: now });
+    if (to === 'closed') c.closed_at = now;
+    if (to === 'in_progress') c.resolved_at = null;
+    return this.complaint(id);
+  }
+
+  comment(id: string, note: string, internal: boolean): Complaint {
+    const c = this.cmp(id);
+    if (c.status === 'closed') throw fail(422, 'complaint_closed', 'This complaint is closed.');
+    if (!note.trim()) throw fail(422, 'validation_failed', 'Write a note.');
+    this.add(id, upd(ME.name, note.trim(), { internal }));
+    return this.complaint(id);
+  }
+
+  myChildren(): Child[] {
+    return [{ student_id: 'st-ali', full_name: 'Ali Raza' }];
+  }
+
+  myComplaints(): Complaint[] {
+    return this.complaints
+      .filter((c) => this.mine.has(c.id))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((c) => family({ ...c, updates: undefined }));
+  }
+
+  myComplaint(id: string): Complaint {
+    if (!this.mine.has(id)) throw fail(404, 'not_found', 'Complaint not found.');
+    const c = this.complaint(id);
+    return family({ ...c, updates: c.updates!.filter((u) => !u.internal) });
+  }
+
+  raise(i: FamilyComplaintInput): Complaint {
+    if (!this.myChildren().some((c) => c.student_id === i.student_id))
+      throw fail(404, 'not_found', 'Student not found.');
+    const c = complaint(
+      `k${++this.seq}`,
+      `CMP-${String(this.cmpNo++).padStart(5, '0')}`,
+      'portal',
+      ME.guardian,
+      i.student_id,
+      i.category,
+      i.subject,
+      i.description,
+      'normal',
+      'open',
+      null,
+      new Date().toISOString(),
+    );
+    this.complaints.push(c);
+    this.mine.add(c.id);
+    return this.myComplaint(c.id);
+  }
+
+  reply(id: string, note: string): Complaint {
+    const c = this.cmp(id);
+    if (!this.mine.has(id)) throw fail(404, 'not_found', 'Complaint not found.');
+    if (c.status === 'closed') throw fail(422, 'complaint_closed', 'This complaint is closed.');
+    if (!note.trim()) throw fail(422, 'validation_failed', 'Write a reply.');
+    const reopen = c.status === 'resolved';
+    this.add(id, {
+      ...upd(ME.guardian, note.trim(), reopen ? { from: 'resolved', to: 'in_progress' } : {}),
+      by_family: true,
+    });
+    if (reopen) Object.assign(c, { status: 'in_progress', resolved_at: null });
+    return this.myComplaint(id);
+  }
+
+  private cmp(id: string): Complaint {
+    const c = this.complaints.find((x) => x.id === id);
+    if (!c) throw fail(404, 'not_found', 'Complaint not found.');
+    return c;
+  }
+
+  private add(id: string, u: ComplaintUpdate): void {
+    (this.trail[id] ??= []).push(u);
+  }
 }
 
 const due = (c: Call) => !!c.follow_up_on && !c.followed_up_at && c.follow_up_on <= todayIso();
@@ -505,5 +757,75 @@ function call(
     follow_up_on: followUp,
     followed_up_at: followedUp,
     follow_up_due: false,
+  };
+}
+
+let updSeq = 0;
+function upd(
+  author: string,
+  note: string,
+  o: { from?: string; to?: string; internal?: boolean },
+): ComplaintUpdate {
+  return {
+    id: `u${++updSeq}`,
+    author_name: author,
+    by_family: false,
+    from_status: o.from,
+    to_status: o.to,
+    note,
+    internal: !!o.internal,
+    created_at: new Date(Date.now() - (100 - updSeq) * 3600000).toISOString(),
+  };
+}
+
+function assignee(id: string | null): Pick<Complaint, 'assigned_to' | 'assigned_name'> {
+  const e = EMPLOYEES.find((x) => x.id === id);
+  return { assigned_to: e?.id ?? null, assigned_name: e?.name ?? '' };
+}
+
+/** Families never see who works the complaint or the phone on file. */
+function family(c: Complaint): Complaint {
+  const { assigned_to: _a, assigned_name: _n, raised_by_phone: _p, ...rest } = c;
+  return rest;
+}
+
+function complaint(
+  id: string,
+  no: string,
+  source: Complaint['source'],
+  by: string,
+  studentId: string | null,
+  category: Complaint['category'],
+  subject: string,
+  description: string,
+  priority: Complaint['priority'],
+  status: Complaint['status'] | null,
+  assignedTo: string | null,
+  at: string,
+): Complaint {
+  const st = STUDENTS.find((s) => s.id === studentId);
+  const s = status ?? 'open';
+  return {
+    id,
+    branch_id: BRANCH,
+    complaint_no: no,
+    source,
+    raised_by_name: by,
+    raised_by_phone: '',
+    from_portal: source === 'portal',
+    student_id: st?.id ?? null,
+    student_name: st?.name ?? '',
+    admission_no: st?.code ?? '',
+    category,
+    subject: subject.trim(),
+    description: description.trim(),
+    priority,
+    status: s,
+    ...assignee(assignedTo),
+    resolution: s === 'resolved' ? 'Weekend homework is now capped at one hour.' : '',
+    resolved_at: s === 'resolved' ? at : null,
+    closed_at: s === 'closed' ? at : null,
+    created_at: at,
+    updated_at: at,
   };
 }

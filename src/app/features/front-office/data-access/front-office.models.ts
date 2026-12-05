@@ -229,3 +229,153 @@ export function foError(e: unknown, fallback = 'Something went wrong.'): string 
   const p = toProblem(e);
   return p.errors?.[0]?.message ?? p.detail ?? fallback;
 }
+
+// ── Complaints (4.6, D064) ──
+
+export type ComplaintStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
+export type ComplaintCategory =
+  'academic' | 'fees' | 'transport' | 'facilities' | 'staff' | 'safety' | 'other';
+export type Priority = 'low' | 'normal' | 'high' | 'urgent';
+export type ComplaintSource = 'walk_in' | 'phone' | 'email' | 'letter' | 'portal' | 'staff';
+
+export const COMPLAINT_CATEGORIES: [ComplaintCategory, string][] = [
+  ['academic', 'Academic'],
+  ['fees', 'Fees'],
+  ['transport', 'Transport'],
+  ['facilities', 'Facilities'],
+  ['staff', 'Staff conduct'],
+  ['safety', 'Safety'],
+  ['other', 'Other'],
+];
+export const PRIORITIES: [Priority, string][] = [
+  ['low', 'Low'],
+  ['normal', 'Normal'],
+  ['high', 'High'],
+  ['urgent', 'Urgent'],
+];
+export const COMPLAINT_STATUSES: [ComplaintStatus, string][] = [
+  ['open', 'Open'],
+  ['in_progress', 'In progress'],
+  ['resolved', 'Resolved'],
+  ['closed', 'Closed'],
+];
+export const SOURCES: [ComplaintSource, string][] = [
+  ['walk_in', 'In person'],
+  ['phone', 'Phone'],
+  ['email', 'Email'],
+  ['letter', 'Letter'],
+  ['staff', 'Staff member'],
+  ['portal', 'Parent portal'],
+];
+
+export interface ComplaintUpdate {
+  id: string;
+  author_name: string;
+  by_family: boolean;
+  from_status?: string;
+  to_status?: string;
+  note: string;
+  internal: boolean;
+  created_at: string;
+}
+
+export interface Complaint {
+  id: string;
+  branch_id: string;
+  complaint_no: string;
+  source: ComplaintSource;
+  raised_by_name: string;
+  raised_by_phone?: string;
+  from_portal: boolean;
+  student_id: string | null;
+  student_name: string;
+  admission_no: string;
+  category: ComplaintCategory;
+  subject: string;
+  description: string;
+  priority: Priority;
+  status: ComplaintStatus;
+  assigned_to?: string | null;
+  assigned_name?: string;
+  resolution: string;
+  resolved_at: string | null;
+  closed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  updates?: ComplaintUpdate[];
+}
+
+export interface ComplaintSummary {
+  open: number;
+  in_progress: number;
+  high_priority: number;
+  unassigned: number;
+  resolved_last_30_days: number;
+}
+
+export interface ComplaintFilter {
+  status: string;
+  category: string;
+  q: string;
+  mine: boolean;
+}
+
+export interface ComplaintInput {
+  branch_id: string;
+  source: Exclude<ComplaintSource, 'portal'>;
+  raised_by_name: string;
+  raised_by_phone: string | null;
+  student_id: string | null;
+  category: ComplaintCategory;
+  subject: string;
+  description: string;
+  priority: Priority;
+  assigned_to: string | null;
+}
+
+export interface TriageInput {
+  category: ComplaintCategory;
+  priority: Priority;
+  assigned_to: string | null;
+}
+
+export interface FamilyComplaintInput {
+  student_id: string;
+  category: ComplaintCategory;
+  subject: string;
+  description: string;
+}
+
+export interface Child {
+  student_id: string;
+  full_name: string;
+}
+
+/** Where a complaint may go next (closed is final; resolved can be reopened) — mirrors D064. */
+export function nextStatuses(s: ComplaintStatus): ComplaintStatus[] {
+  switch (s) {
+    case 'open':
+      return ['in_progress', 'resolved', 'closed'];
+    case 'in_progress':
+      return ['resolved', 'closed'];
+    case 'resolved':
+      return ['in_progress', 'closed'];
+    default:
+      return [];
+  }
+}
+
+export type Tone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
+
+export const statusTone = (s: ComplaintStatus): Tone =>
+  ({ open: 'warning', in_progress: 'info', resolved: 'success', closed: 'neutral' })[s] as Tone;
+
+export const priorityTone = (p: Priority): Tone =>
+  ({ low: 'neutral', normal: 'neutral', high: 'warning', urgent: 'danger' })[p] as Tone;
+
+/** The line a trail entry shows: "Resolved", "Reopened", or nothing for a plain note. */
+export function updateTitle(u: ComplaintUpdate): string {
+  if (!u.to_status) return '';
+  if (u.from_status === 'resolved' && u.to_status === 'in_progress') return 'Reopened';
+  return label(COMPLAINT_STATUSES, u.to_status);
+}
