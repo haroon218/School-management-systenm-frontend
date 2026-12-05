@@ -70,7 +70,7 @@ describe('CommsDemoBackend', () => {
 
   it('overrides and resets templates, rejecting unknown variables', () => {
     const d = new CommsDemoBackend();
-    expect(d.templates().templates).toHaveLength(9);
+    expect(d.templates().templates).toHaveLength(26);
     expect(() =>
       d.saveTemplate({
         event_key: 'attendance.absent',

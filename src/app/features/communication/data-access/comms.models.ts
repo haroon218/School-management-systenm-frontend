@@ -336,6 +336,21 @@ export const SAMPLE_VARS: Record<string, string> = {
   'result.percentage': '82.5',
   'result.grade': 'A',
   'result.outcome': 'Passed',
+  'fees.amount': 'PKR 12,500',
+  'fees.due_date': '10 Dec 2026',
+  'fees.days_overdue': '12',
+  'fees.invoices': 'INV-00421',
+  'sender.name': 'Sana Malik',
+  'message.excerpt': 'Hamza did really well in the maths quiz today…',
+  'applicant.name': 'Zara Malik',
+  'application.number': 'APP-00042',
+  'class.name': 'Class 1',
+  'branch.name': 'Main Campus',
+  'year.name': '2027–28',
+  'test.date': 'Sat, 9 Jan 2027, 10:00 AM',
+  'test.venue': 'Exam hall',
+  'offer.expires_on': '20 Jan 2027',
+  'decision.note': 'Welcome to Greenfield!',
 };
 
 export function formatBytes(n: number): string {
