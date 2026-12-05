@@ -166,9 +166,162 @@ export const HS_ERRORS: Record<string, string> = {
   already_ended: 'This stay has already ended.',
   already_started: 'This stay has started; end it instead.',
   year_closed: 'This academic year is closed.',
+  not_resident: 'The student doesn’t have a bed in this hostel then.',
+  already_out: 'This visitor has already left.',
+  outpass_overlap: 'The student already has an out-pass for some of this time.',
+  outpass_state: 'The out-pass can’t do that now; refresh to see where it is.',
 };
 
 export function hsError(e: unknown, fallback = 'Something went wrong.'): string {
   const p = toProblem(e);
   return HS_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? fallback;
+}
+
+// ── Hostel life (4.11b, D071) ──
+
+export type Meal = 'breakfast' | 'lunch' | 'snack' | 'dinner';
+export const MEALS: [Meal, string][] = [
+  ['breakfast', 'Breakfast'],
+  ['lunch', 'Lunch'],
+  ['snack', 'Snack'],
+  ['dinner', 'Dinner'],
+];
+/** Weekdays Monday first; the number is the API's (0 = Sunday). */
+export const WEEKDAYS: [number, string][] = [
+  [1, 'Monday'],
+  [2, 'Tuesday'],
+  [3, 'Wednesday'],
+  [4, 'Thursday'],
+  [5, 'Friday'],
+  [6, 'Saturday'],
+  [0, 'Sunday'],
+];
+
+export interface MenuItem {
+  weekday: number;
+  meal: Meal;
+  items: string;
+}
+
+export interface MyMenu {
+  hostel_id: string;
+  hostel_name: string;
+  items: MenuItem[];
+}
+
+/** What is served at a meal on a weekday ('' when nothing is set). */
+export const served = (menu: MenuItem[], weekday: number, meal: Meal) =>
+  menu.find((m) => m.weekday === weekday && m.meal === meal)?.items ?? '';
+
+export interface Visitor {
+  id: string;
+  hostel_id: string;
+  hostel_name: string;
+  student_id: string | null;
+  student_name: string;
+  visitor_name: string;
+  relation: string;
+  phone: string;
+  id_no: string;
+  purpose: string;
+  in_at: string;
+  out_at: string | null;
+  logged_by_name: string;
+}
+
+export interface VisitorInput {
+  hostel_id: string;
+  student_id?: string;
+  visitor_name: string;
+  relation?: string;
+  phone?: string;
+  id_no?: string;
+  purpose?: string;
+}
+
+export interface VisitorFilter {
+  hostel_id?: string;
+  date?: string;
+  inside?: boolean;
+}
+
+export type OutpassStatus =
+  'requested' | 'approved' | 'rejected' | 'out' | 'returned' | 'cancelled';
+
+export const OUTPASS_STATUS: Record<OutpassStatus, string> = {
+  requested: 'Asked',
+  approved: 'Approved',
+  rejected: 'Turned down',
+  out: 'Out',
+  returned: 'Back',
+  cancelled: 'Cancelled',
+};
+
+export const outpassTone = (o: { status: OutpassStatus; overdue: boolean }) =>
+  o.overdue
+    ? 'danger'
+    : (
+        {
+          requested: 'warning',
+          approved: 'info',
+          rejected: 'neutral',
+          out: 'primary',
+          returned: 'success',
+          cancelled: 'neutral',
+        } as const
+      )[o.status];
+
+export interface Outpass {
+  id: string;
+  hostel_id: string;
+  hostel_name: string;
+  student_id: string;
+  student_name: string;
+  admission_no: string;
+  reason: string;
+  out_at: string;
+  expected_in_at: string;
+  escort_name: string;
+  status: OutpassStatus;
+  by_family: boolean;
+  requested_by_name: string;
+  decided_by_name: string;
+  decided_at: string | null;
+  decision_note: string;
+  left_at: string | null;
+  returned_at: string | null;
+  overdue: boolean;
+  created_at: string;
+}
+
+export interface OutpassInput {
+  student_id: string;
+  reason: string;
+  out_at: string;
+  expected_in_at: string;
+  escort_name?: string;
+}
+
+export interface OutpassFilter {
+  hostel_id?: string;
+  student_id?: string;
+  /** "open" = asked, approved or out. */
+  status?: string;
+}
+
+/** A pass can be cancelled until the student leaves. */
+export const canCancel = (o: Outpass) => o.status === 'requested' || o.status === 'approved';
+
+/** A `datetime-local` input value for an instant (local time, minutes). */
+export function localInput(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** The next whole hour from now plus `hours`. */
+export function nextHour(hours = 0): Date {
+  const d = new Date();
+  d.setMinutes(0, 0, 0);
+  d.setHours(d.getHours() + 1 + hours);
+  return d;
 }

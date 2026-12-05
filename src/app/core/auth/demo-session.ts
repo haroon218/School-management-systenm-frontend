@@ -109,6 +109,8 @@ export const DEMO_ME: Me = {
     'hostel.view',
     'hostel.manage',
     'hostel.allocate',
+    'hostel.visitor.log',
+    'hostel.outpass.manage',
     'frontoffice.view',
     'frontoffice.manage',
     'frontoffice.gatepass.issue',

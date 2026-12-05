@@ -19,8 +19,16 @@ import type {
   Child,
   Hostel,
   HostelInput,
+  MenuItem,
   MoveInput,
+  MyMenu,
   MyStay,
+  Outpass,
+  OutpassFilter,
+  OutpassInput,
+  Visitor,
+  VisitorFilter,
+  VisitorInput,
   Person,
   Room,
   RoomInput,
@@ -209,6 +217,105 @@ export class HostelApi {
       this.req<MyStay[]>('GET', '/my/hostel', undefined, { student_id: studentId }).pipe(
         map((l) => l ?? []),
       )
+    );
+  }
+
+  // ── Hostel life (D071) ──
+
+  menu(hostelId: string): Observable<MenuItem[]> {
+    return (
+      this.demo((d) => d.menu(hostelId)) ??
+      this.req<MenuItem[]>('GET', `/hostels/${hostelId}/menu`).pipe(map((l) => l ?? []))
+    );
+  }
+
+  setMenu(hostelId: string, items: MenuItem[]): Observable<MenuItem[]> {
+    return (
+      this.demo((d) => d.setMenu(hostelId, items)) ??
+      this.req<MenuItem[]>('PUT', `/hostels/${hostelId}/menu`, { items }).pipe(map((l) => l ?? []))
+    );
+  }
+
+  myMenu(studentId: string): Observable<MyMenu | null> {
+    return (
+      this.demo((d) => d.myMenu(studentId)) ??
+      this.req<MyMenu | null>('GET', '/my/hostel/menu', undefined, { student_id: studentId })
+    );
+  }
+
+  visitors(f: VisitorFilter): Observable<Visitor[]> {
+    return (
+      this.demo((d) => d.visitors(f)) ??
+      this.req<Visitor[]>('GET', '/hostels/visitors', undefined, {
+        ...f,
+        inside: f.inside || undefined,
+      }).pipe(map((l) => l ?? []))
+    );
+  }
+
+  logVisitor(input: VisitorInput): Observable<Visitor> {
+    return this.demo((d) => d.logVisitor(input)) ?? this.req('POST', '/hostels/visitors', input);
+  }
+
+  visitorOut(id: string): Observable<Visitor> {
+    return this.demo((d) => d.visitorOut(id)) ?? this.req('POST', `/hostels/visitors/${id}/out`);
+  }
+
+  outpasses(f: OutpassFilter): Observable<Outpass[]> {
+    return (
+      this.demo((d) => d.outpasses(f)) ??
+      this.req<Outpass[]>('GET', '/hostels/outpasses', undefined, f).pipe(map((l) => l ?? []))
+    );
+  }
+
+  issueOutpass(input: OutpassInput): Observable<Outpass> {
+    return (
+      this.demo((d) => d.issueOutpass(input, false)) ??
+      this.req('POST', '/hostels/outpasses', input)
+    );
+  }
+
+  decideOutpass(id: string, approve: boolean, note?: string): Observable<Outpass> {
+    return (
+      this.demo((d) => d.stepOutpass(id, approve ? 'approve' : 'reject', note)) ??
+      this.req('POST', `/hostels/outpasses/${id}/decide`, { approve, note: note || undefined })
+    );
+  }
+
+  outpassLeft(id: string): Observable<Outpass> {
+    return (
+      this.demo((d) => d.stepOutpass(id, 'out')) ?? this.req('POST', `/hostels/outpasses/${id}/out`)
+    );
+  }
+
+  outpassBack(id: string): Observable<Outpass> {
+    return (
+      this.demo((d) => d.stepOutpass(id, 'in')) ?? this.req('POST', `/hostels/outpasses/${id}/in`)
+    );
+  }
+
+  cancelOutpass(id: string, note?: string, mine = false): Observable<Outpass> {
+    return (
+      this.demo((d) => d.stepOutpass(id, 'cancel', note)) ??
+      this.req('POST', `${mine ? '/my/hostel' : '/hostels'}/outpasses/${id}/cancel`, {
+        note: note || undefined,
+      })
+    );
+  }
+
+  myOutpasses(studentId: string): Observable<Outpass[]> {
+    return (
+      this.demo((d) => d.outpasses({ student_id: studentId })) ??
+      this.req<Outpass[]>('GET', '/my/hostel/outpasses', undefined, {
+        student_id: studentId,
+      }).pipe(map((l) => l ?? []))
+    );
+  }
+
+  requestOutpass(input: OutpassInput): Observable<Outpass> {
+    return (
+      this.demo((d) => d.issueOutpass(input, true)) ??
+      this.req('POST', '/my/hostel/outpasses', input)
     );
   }
 }

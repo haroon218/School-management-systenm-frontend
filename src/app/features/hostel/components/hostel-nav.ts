@@ -26,5 +26,7 @@ export class HostelNav {
   protected readonly links = [
     { label: 'Hostels', link: '/hostel', exact: true },
     { label: 'Residents', link: '/hostel/residents', exact: false },
+    { label: 'Visitors', link: '/hostel/visitors', exact: false },
+    { label: 'Out-passes', link: '/hostel/outpasses', exact: false },
   ];
 }

@@ -80,6 +80,7 @@ import { ALLOCATE, MANAGE } from '../data-access/hostel.perms';
         "
       >
         <a uiButton variant="ghost" icon="arrow-left" routerLink="/hostel">All hostels</a>
+        <a uiButton variant="outline" [routerLink]="['/hostel', h.id, 'menu']">Mess menu</a>
         <ng-container *hasPermission="managePerm">
           <button uiButton variant="outline" icon="pencil" (click)="edit(h)">Edit</button>
           <button uiButton variant="outline" icon="plus" (click)="room(h)">Add room</button>

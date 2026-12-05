@@ -302,7 +302,13 @@ export const ADMIN_NAV: NavSection[] = [
         label: 'Hostel',
         icon: 'home',
         link: '/hostel',
-        permissions: ['hostel.view', 'hostel.manage', 'hostel.allocate'],
+        permissions: [
+          'hostel.view',
+          'hostel.manage',
+          'hostel.allocate',
+          'hostel.visitor.log',
+          'hostel.outpass.manage',
+        ],
         module: 'M18',
       },
       {

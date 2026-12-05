@@ -76,3 +76,80 @@ test('a family sees where their child stays', async ({ page }) => {
   await expect(stay).toContainText('101');
   await expect(stay).toContainText('Bilal Ahmed');
 });
+
+test('decide and track out-passes, log visitors and set the mess menu', async ({ page }) => {
+  await loginDemo(page);
+  await navigate(page, '/hostel/outpasses');
+  await expect(page.getByRole('heading', { name: 'Hostel', level: 1 })).toBeVisible();
+  await expect(page.getByTestId('outpass-Inaya Qureshi')).toContainText('Late back');
+
+  // Approve the family's request, then Hamza leaves.
+  const hamza = page.getByTestId('outpass-Hamza Qureshi');
+  await expect(hamza.getByTestId('outpass-status')).toHaveText('Asked');
+  await page.getByRole('button', { name: 'Decide the out-pass for Hamza Qureshi' }).click();
+  const decide = page.getByRole('dialog');
+  await decide.getByRole('textbox', { name: 'Note' }).fill('Back by Sunday evening');
+  await decide.getByRole('button', { name: 'Approve' }).click();
+  await expect(hamza.getByTestId('outpass-status')).toHaveText('Approved');
+  await page.getByRole('button', { name: 'Hamza Qureshi left' }).click();
+  await expect(hamza.getByTestId('outpass-status')).toHaveText('Out');
+
+  // Staff issue one for Ahmed.
+  await page.getByRole('button', { name: 'Issue an out-pass' }).click();
+  const issue = page.getByRole('dialog');
+  const student = issue.getByRole('combobox', { name: 'Student' });
+  await student.fill('Ahmed');
+  await expect(page.getByRole('option', { name: /Ahmed Khan/ })).toHaveCount(1);
+  await student.press('ArrowDown');
+  await student.press('Enter');
+  await issue.getByRole('textbox', { name: 'Reason' }).fill('Eye check-up');
+  await issue.getByRole('button', { name: 'Issue' }).click();
+  await expect(page.getByTestId('outpass-Ahmed Khan').getByTestId('outpass-status')).toHaveText(
+    'Approved',
+  );
+
+  // The visitor log.
+  await page.getByRole('link', { name: 'Visitors' }).click();
+  await expect(page.getByTestId('visitor-Tariq Qureshi')).toContainText('Inside');
+  await page.getByRole('button', { name: 'Log a visitor' }).click();
+  const visit = page.getByRole('dialog');
+  await visit.getByRole('combobox', { name: 'Hostel' }).selectOption({ label: 'Iqbal House' });
+  await visit.getByRole('textbox', { name: 'Visitor’s name' }).fill('Kamran Khan');
+  const seeing = visit.getByRole('combobox', { name: 'Visiting' });
+  await seeing.fill('Ahmed');
+  await expect(page.getByRole('option', { name: /Ahmed Khan/ })).toHaveCount(1);
+  await seeing.press('ArrowDown');
+  await seeing.press('Enter');
+  await visit.getByRole('textbox', { name: 'Relation' }).fill('Uncle');
+  await visit.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByTestId('visitor-Kamran Khan')).toContainText('Ahmed Khan');
+  await page.getByRole('button', { name: 'Sign out Kamran Khan' }).click();
+  await expect(page.getByTestId('visitor-Kamran Khan')).not.toContainText('Inside');
+
+  // The mess menu.
+  await navigate(page, '/hostel/hs-1/menu');
+  await expect(page.getByRole('heading', { name: 'Iqbal House · Mess menu' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Monday Breakfast' })).toHaveValue(
+    'Paratha, omelette, tea',
+  );
+  await page.getByRole('textbox', { name: 'Tuesday Dinner' }).fill('Karahi, naan');
+  await page.getByRole('button', { name: 'Save menu' }).click();
+  await expect(page.getByText('Menu saved')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Tuesday Dinner' })).toHaveValue('Karahi, naan');
+});
+
+test('a family sees the menu and asks for an out-pass', async ({ page }) => {
+  await loginDemo(page);
+  await navigate(page, '/hostel/my');
+  await expect(page.getByTestId('my-menu')).toContainText('Paratha, omelette, tea');
+  await page.getByRole('button', { name: 'Ask for an out-pass' }).click();
+  const ask = page.getByRole('dialog');
+  await ask.getByRole('textbox', { name: 'Reason' }).fill('Cousin’s wedding');
+  await ask.getByRole('textbox', { name: 'Picked up by' }).fill('Raza Khan');
+  await ask.getByRole('button', { name: 'Send request' }).click();
+  const pass = page.getByTestId('my-pass-Cousin’s wedding');
+  await expect(pass.getByTestId('my-pass-status')).toHaveText('Asked');
+  await page.getByRole('button', { name: 'Cancel the out-pass: Cousin’s wedding' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel out-pass' }).click();
+  await expect(pass.getByTestId('my-pass-status')).toHaveText('Cancelled');
+});

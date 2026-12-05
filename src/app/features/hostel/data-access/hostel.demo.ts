@@ -8,8 +8,16 @@ import type {
   Child,
   Hostel,
   HostelInput,
+  MenuItem,
   MoveInput,
+  MyMenu,
   MyStay,
+  Outpass,
+  OutpassFilter,
+  OutpassInput,
+  Visitor,
+  VisitorFilter,
+  VisitorInput,
   Person,
   Room,
   RoomInput,
@@ -44,6 +52,15 @@ const overlaps = (
   to: string | null,
 ) => a.from_date <= (to ?? '9999-12-31') && (a.to_date ?? '9999-12-31') >= from;
 
+/** The local calendar day of an instant. */
+const localDay = (iso: string) => {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+const hoursFromNow = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+const MEAL_ORDER = ['breakfast', 'lunch', 'snack', 'dinner'];
+
 const fits = (type: string, gender: string) =>
   type === 'mixed' ||
   (type === 'boys' && gender === 'male') ||
@@ -69,6 +86,9 @@ export class HostelDemoBackend {
   private hostels: HostelRow[] = [];
   private rooms: RoomRow[] = [];
   private stays: StayRow[] = [];
+  private menus = new Map<string, MenuItem[]>();
+  private visitorLog: Visitor[] = [];
+  private passes: Outpass[] = [];
 
   constructor() {
     const today = todayIso();
@@ -83,6 +103,79 @@ export class HostelDemoBackend {
       this.stay('st-2', 'stu-3', 'rm-101', 2, addDays(today, -30)),
       this.stay('st-3', 'stu-4', 'rm-g1', 1, addDays(today, -15)),
     );
+    this.menus.set('hs-1', [
+      { weekday: 1, meal: 'breakfast', items: 'Paratha, omelette, tea' },
+      { weekday: 1, meal: 'lunch', items: 'Chicken pulao, raita' },
+      { weekday: 1, meal: 'dinner', items: 'Daal chawal, salad' },
+      { weekday: 5, meal: 'lunch', items: 'Biryani' },
+    ]);
+    this.visitorLog.push({
+      id: 'vis-1',
+      hostel_id: 'hs-1',
+      hostel_name: 'Iqbal House',
+      student_id: 'stu-3',
+      student_name: 'Hamza Qureshi',
+      visitor_name: 'Tariq Qureshi',
+      relation: 'Father',
+      phone: '+92 333 1112223',
+      id_no: '',
+      purpose: 'Bringing winter clothes',
+      in_at: hoursFromNow(-0.1),
+      out_at: null,
+      logged_by_name: 'Demo Admin',
+    });
+    this.passes.push(
+      this.pass('op-1', 'stu-3', 'Family wedding', hoursFromNow(26), hoursFromNow(50), {
+        status: 'requested',
+        by_family: true,
+        requested_by_name: 'Tariq Qureshi',
+        escort_name: 'Tariq Qureshi',
+      }),
+      this.pass('op-2', 'stu-4', 'Dentist appointment', hoursFromNow(-5), hoursFromNow(-1), {
+        status: 'out',
+        decided_by_name: 'Demo Admin',
+        left_at: hoursFromNow(-5),
+      }),
+    );
+  }
+
+  private pass(
+    id: string,
+    studentId: string,
+    reason: string,
+    outAt: string,
+    inAt: string,
+    extra: Partial<Outpass>,
+  ): Outpass {
+    const st = STUDENTS.find((x) => x.id === studentId)!;
+    const stay = this.stays.find((x) => x.student_id === studentId && covers(x, localDay(outAt)));
+    const h = this.hostels.find(
+      (x) => x.id === this.rooms.find((r) => r.id === stay?.room_id)?.hostel_id,
+    );
+    if (!h) throw fail(422, 'not_resident', 'The student has no hostel bed on that day.');
+    return {
+      id,
+      hostel_id: h.id,
+      hostel_name: h.name,
+      student_id: studentId,
+      student_name: st.name,
+      admission_no: st.code,
+      reason,
+      out_at: outAt,
+      expected_in_at: inAt,
+      escort_name: '',
+      status: 'approved',
+      by_family: false,
+      requested_by_name: 'Demo Admin',
+      decided_by_name: '',
+      decided_at: null,
+      decision_note: '',
+      left_at: null,
+      returned_at: null,
+      overdue: false,
+      created_at: new Date().toISOString(),
+      ...extra,
+    };
   }
 
   private addHostel(id: string, name: string, type: Hostel['type'], warden: string): void {
@@ -523,5 +616,180 @@ export class HostelDemoBackend {
           warden_phone: h.warden_phone,
         };
       });
+  }
+
+  // ── Hostel life (D071) ──
+
+  menu(hostelId: string): MenuItem[] {
+    this.get(hostelId);
+    return [...(this.menus.get(hostelId) ?? [])].sort(
+      (a, b) => a.weekday - b.weekday || MEAL_ORDER.indexOf(a.meal) - MEAL_ORDER.indexOf(b.meal),
+    );
+  }
+
+  setMenu(hostelId: string, items: MenuItem[]): MenuItem[] {
+    this.get(hostelId);
+    const keys = new Set(items.map((i) => `${i.weekday}-${i.meal}`));
+    if (keys.size !== items.length)
+      throw fail(422, 'validation_failed', 'Each day and meal can appear only once.');
+    this.menus.set(
+      hostelId,
+      items
+        .map((i) => ({ ...i, items: i.items.trim().replace(/\s+/g, ' ') }))
+        .filter((i) => i.items),
+    );
+    return this.menu(hostelId);
+  }
+
+  private hostelOf(studentId: string, day: string) {
+    const stay = this.stays.find((x) => x.student_id === studentId && covers(x, day));
+    const room = this.rooms.find((r) => r.id === stay?.room_id);
+    return this.hostels.find((h) => h.id === room?.hostel_id);
+  }
+
+  myMenu(studentId: string): MyMenu | null {
+    if (studentId !== 'stu-1') throw fail(404, 'not_found', 'Student not found.');
+    const h = this.hostelOf(studentId, todayIso());
+    return h ? { hostel_id: h.id, hostel_name: h.name, items: this.menu(h.id) } : null;
+  }
+
+  visitors(f: VisitorFilter): Visitor[] {
+    return this.visitorLog
+      .filter(
+        (v) =>
+          (!f.hostel_id || v.hostel_id === f.hostel_id) &&
+          (!f.date || localDay(v.in_at) === f.date) &&
+          (!f.inside || !v.out_at),
+      )
+      .sort((a, b) => b.in_at.localeCompare(a.in_at));
+  }
+
+  logVisitor(input: VisitorInput): Visitor {
+    const h = this.hostels.find((x) => x.id === input.hostel_id);
+    if (!h) throw fail(422, 'validation_failed', 'Choose a hostel.');
+    if (!input.visitor_name.trim())
+      throw fail(422, 'validation_failed', 'Give the visitor’s name.');
+    let student = '';
+    if (input.student_id) {
+      if (this.hostelOf(input.student_id, todayIso())?.id !== h.id)
+        throw fail(422, 'not_resident', 'The student doesn’t stay in this hostel.');
+      student = STUDENTS.find((x) => x.id === input.student_id)!.name;
+    }
+    const v: Visitor = {
+      id: `visit-${++this.seq}`,
+      hostel_id: h.id,
+      hostel_name: h.name,
+      student_id: input.student_id ?? null,
+      student_name: student,
+      visitor_name: input.visitor_name.trim(),
+      relation: input.relation ?? '',
+      phone: input.phone ?? '',
+      id_no: input.id_no ?? '',
+      purpose: input.purpose ?? '',
+      in_at: new Date().toISOString(),
+      out_at: null,
+      logged_by_name: 'Demo Admin',
+    };
+    this.visitorLog.push(v);
+    return v;
+  }
+
+  visitorOut(id: string): Visitor {
+    const v = this.visitorLog.find((x) => x.id === id);
+    if (!v) throw fail(404, 'not_found', 'Visitor not found.');
+    if (v.out_at) throw fail(422, 'already_out', 'This visitor has already left.');
+    v.out_at = new Date().toISOString();
+    return v;
+  }
+
+  private passOut(o: Outpass): Outpass {
+    return { ...o, overdue: o.status === 'out' && Date.parse(o.expected_in_at) < Date.now() };
+  }
+
+  outpasses(f: OutpassFilter): Outpass[] {
+    if (f.student_id && !STUDENTS.some((s) => s.id === f.student_id))
+      throw fail(404, 'not_found', 'Student not found.');
+    const open = ['requested', 'approved', 'out'];
+    return this.passes
+      .filter(
+        (o) =>
+          (!f.hostel_id || o.hostel_id === f.hostel_id) &&
+          (!f.student_id || o.student_id === f.student_id) &&
+          (!f.status || (f.status === 'open' ? open.includes(o.status) : o.status === f.status)),
+      )
+      .map((o) => this.passOut(o))
+      .sort(
+        (a, b) =>
+          Number(b.status === 'requested') - Number(a.status === 'requested') ||
+          b.out_at.localeCompare(a.out_at),
+      );
+  }
+
+  issueOutpass(input: OutpassInput, family: boolean): Outpass {
+    if (!input.reason.trim()) throw fail(422, 'validation_failed', 'Give a reason.');
+    if (Date.parse(input.expected_in_at) <= Date.parse(input.out_at))
+      throw fail(422, 'validation_failed', 'The return must be after leaving.');
+    if (family && input.student_id !== 'stu-1') throw fail(404, 'not_found', 'Student not found.');
+    const live = ['requested', 'approved', 'out'];
+    if (
+      this.passes.some(
+        (o) =>
+          o.student_id === input.student_id &&
+          live.includes(o.status) &&
+          o.out_at < input.expected_in_at &&
+          o.expected_in_at > input.out_at,
+      )
+    )
+      throw fail(
+        409,
+        'outpass_overlap',
+        'The student already has an out-pass for some of this time.',
+      );
+    const o = this.pass(
+      `pass-${++this.seq}`,
+      input.student_id,
+      input.reason.trim(),
+      input.out_at,
+      input.expected_in_at,
+      family
+        ? {
+            status: 'requested',
+            by_family: true,
+            requested_by_name: 'Demo Guardian',
+            escort_name: input.escort_name ?? '',
+          }
+        : {
+            decided_by_name: 'Demo Admin',
+            decided_at: new Date().toISOString(),
+            escort_name: input.escort_name ?? '',
+          },
+    );
+    this.passes.push(o);
+    return this.passOut(o);
+  }
+
+  stepOutpass(id: string, action: 'approve' | 'reject' | 'out' | 'in' | 'cancel', note?: string) {
+    const o = this.passes.find((x) => x.id === id);
+    if (!o) throw fail(404, 'not_found', 'Out-pass not found.');
+    const next = (
+      {
+        approve: o.status === 'requested' && 'approved',
+        reject: o.status === 'requested' && 'rejected',
+        out: o.status === 'approved' && 'out',
+        in: o.status === 'out' && 'returned',
+        cancel: (o.status === 'requested' || o.status === 'approved') && 'cancelled',
+      } as const
+    )[action];
+    if (!next) throw fail(422, 'outpass_state', 'The out-pass can’t do that now.');
+    const now = new Date().toISOString();
+    o.status = next;
+    if (action === 'approve' || action === 'reject') {
+      o.decided_by_name = 'Demo Admin';
+      o.decided_at = now;
+    }
+    if (note) o.decision_note = note;
+    if (action === 'out') o.left_at = now;
+    if (action === 'in') o.returned_at = now;
+    return this.passOut(o);
   }
 }
