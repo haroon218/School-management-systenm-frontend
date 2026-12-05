@@ -13,6 +13,13 @@ export const SETUP = ['accounts.setup.manage'];
 export const DRAFT = ['accounts.journal.create', 'accounts.journal.approve'];
 export const SUBMIT = ['accounts.journal.create'];
 export const APPROVE = ['accounts.journal.approve'];
+/** Bills, vendors, payments and other income (D054). */
+export const EXPENSE = ['accounts.expense.manage'];
+export const EXPENSE_APPROVE = ['accounts.expense.approve'];
+export const EXPENSE_DRAFT = [...EXPENSE, ...EXPENSE_APPROVE];
+export const EXPENSE_VIEW = ['accounts.ledger.view', ...EXPENSE_DRAFT];
+/** Anyone who sees some part of accounts. */
+export const ANY = [...VIEW, ...EXPENSE_DRAFT];
 
 /** Sub-navigation shared by the accounts pages. */
 @Component({
@@ -24,7 +31,7 @@ export const APPROVE = ['accounts.journal.approve'];
     <nav aria-label="Accounts" class="-mb-px flex gap-1 overflow-x-auto">
       @for (l of links; track l.link) {
         <a
-          *hasPermission="view"
+          *hasPermission="l.perms"
           [routerLink]="l.link"
           routerLinkActive="!border-primary-600 !text-fg"
           [routerLinkActiveOptions]="{ exact: true }"
@@ -37,12 +44,15 @@ export const APPROVE = ['accounts.journal.approve'];
   `,
 })
 export class AccountsNav {
-  protected readonly view = VIEW;
   protected readonly links = [
-    { label: 'Chart of accounts', link: '/accounts' },
-    { label: 'Journals', link: '/accounts/journals' },
-    { label: 'Ledger', link: '/accounts/ledger' },
-    { label: 'Trial balance', link: '/accounts/trial-balance' },
-    { label: 'Fiscal years', link: '/accounts/fiscal-years' },
+    { label: 'Chart of accounts', link: '/accounts', perms: VIEW },
+    { label: 'Journals', link: '/accounts/journals', perms: VIEW },
+    { label: 'Bills', link: '/accounts/bills', perms: EXPENSE_VIEW },
+    { label: 'Other income', link: '/accounts/income', perms: EXPENSE_VIEW },
+    { label: 'Vendors', link: '/accounts/vendors', perms: EXPENSE_VIEW },
+    { label: 'Bank & cash', link: '/accounts/money', perms: EXPENSE_VIEW },
+    { label: 'Ledger', link: '/accounts/ledger', perms: VIEW },
+    { label: 'Trial balance', link: '/accounts/trial-balance', perms: VIEW },
+    { label: 'Fiscal years', link: '/accounts/fiscal-years', perms: VIEW },
   ];
 }

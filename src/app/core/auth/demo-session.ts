@@ -47,6 +47,8 @@ export const DEMO_ME: Me = {
     'accounts.setup.manage',
     'accounts.journal.create',
     'accounts.journal.approve',
+    'accounts.expense.manage',
+    'accounts.expense.approve',
     'fees.invoice.view',
     'fees.invoice.create',
     'fees.invoice.void',

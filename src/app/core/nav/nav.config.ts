@@ -149,6 +149,8 @@ export const ADMIN_NAV: NavSection[] = [
           'accounts.setup.manage',
           'accounts.journal.create',
           'accounts.journal.approve',
+          'accounts.expense.manage',
+          'accounts.expense.approve',
         ],
         module: 'M14',
       },

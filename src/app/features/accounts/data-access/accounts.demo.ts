@@ -91,7 +91,7 @@ interface StoredLine {
   memo: string | null;
 }
 type Stored = Omit<Journal, 'lines'> & { lines: StoredLine[] };
-type RawAccount = Omit<
+export type RawAccount = Omit<
   Account,
   'depth' | 'used' | 'debit_minor' | 'credit_minor' | 'balance_minor'
 >;
@@ -112,6 +112,7 @@ export class AccountsDemoBackend {
     system_key: key || null,
     is_active: true,
     description: null,
+    money_kind: key === 'cash' || key === 'bank' ? key : null,
   }));
   private years: Omit<FiscalYear, 'is_current'>[] = [];
   private entries: Stored[] = [];
@@ -646,6 +647,107 @@ export class AccountsDemoBackend {
         out.debit_minor === out.credit_minor &&
         out.closing_debit_minor === out.closing_credit_minor,
     };
+  }
+
+  // ---- for the expenses demo (D054) ----
+
+  /** An account as stored (404 when missing). */
+  rawAccount(id: string): RawAccount {
+    return this.account(id);
+  }
+
+  rawAccounts(): RawAccount[] {
+    return this.accounts;
+  }
+
+  /** Adds a posting account under a group with the next free code (step 10). */
+  addAccountUnder(parentId: string, name: string, extra: Partial<RawAccount> = {}): RawAccount {
+    const parent = this.account(parentId);
+    const codes = new Set(this.accounts.map((a) => a.code));
+    let n = Math.max(
+      Number(parent.code),
+      ...this.children(parentId).map((a) => Number(a.code) || 0),
+    );
+    do n += 10;
+    while (codes.has(String(n)));
+    const a: RawAccount = {
+      id: nid('ac'),
+      parent_id: parentId,
+      code: String(n),
+      name,
+      type: parent.type,
+      is_group: false,
+      system_key: null,
+      is_active: true,
+      description: null,
+      money_kind: null,
+      ...extra,
+    };
+    this.accounts.push(a);
+    return a;
+  }
+
+  /** Records and posts an automatic entry (strict period checks); returns its id and voucher number. */
+  autoPost(
+    branch: string,
+    date: string,
+    source: SourceType,
+    memo: string,
+    lines: [account: string, debit: number, credit: number, memo?: string | null][],
+    sourceId: string,
+  ): { id: string; number: string } {
+    const e = this.store(
+      {
+        branch_id: branch,
+        date,
+        memo,
+        lines: lines.map(([account_id, debit_minor, credit_minor, m]) => ({
+          account_id,
+          debit_minor,
+          credit_minor,
+          memo: m ?? undefined,
+        })),
+      },
+      source,
+    );
+    e.source_id = sourceId;
+    e.created_by_name = '';
+    this.postEntry(e);
+    return { id: e.id, number: e.number! };
+  }
+
+  /** Mirrors a posted automatic entry today and marks it reversed. */
+  autoReverse(id: string, memo: string): void {
+    const e = this.entry(id);
+    if (e.status !== 'posted') return;
+    const r = this.store(
+      {
+        branch_id: e.branch_id,
+        date: this.today,
+        memo,
+        lines: e.lines.map((l) => ({
+          account_id: l.account_id,
+          debit_minor: l.credit_minor,
+          credit_minor: l.debit_minor,
+          memo: l.memo ?? undefined,
+        })),
+      },
+      e.source_type,
+    );
+    r.source_id = e.source_id;
+    r.reversal_of = { id: e.id, number: e.number };
+    this.postEntry(r);
+    e.status = 'reversed';
+    e.reversed_by = { id: r.id, number: r.number };
+  }
+
+  /** Debit balance of an account from posted entries (optionally one branch). */
+  debitBalance(id: string, branch?: string): number {
+    let n = 0;
+    for (const e of this.postedEntries())
+      if (!branch || e.branch_id === branch)
+        for (const l of e.lines) if (l.account_id === id) n += l.debit_minor - l.credit_minor;
+    return n;
   }
 
   // ---- helpers ----

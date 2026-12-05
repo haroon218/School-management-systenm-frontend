@@ -11,6 +11,7 @@ import {
 } from '../../../core/http/api.models';
 import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import { AccountsDemoBackend } from './accounts.demo';
+import { ExpensesDemoBackend } from './expenses.demo';
 import type {
   Account,
   AccountInput,
@@ -25,6 +26,21 @@ import type {
   TrialBalance,
   VoucherInput,
 } from './accounts.models';
+import type {
+  Bill,
+  BillAction,
+  BillFilter,
+  BillInput,
+  BillPaymentInput,
+  BillSummary,
+  Income,
+  IncomeFilter,
+  IncomeInput,
+  MoneyAccount,
+  MoneyAccountInput,
+  Vendor,
+  VendorInput,
+} from './expenses.models';
 
 const silent = () => new HttpContext().set(SILENT_ERRORS, true);
 
@@ -35,11 +51,26 @@ export class AccountsApi {
   private readonly auth = inject(AuthService);
   private readonly api = environment.apiUrl;
   private demoBackend?: AccountsDemoBackend;
+  private expensesDemo?: ExpensesDemoBackend;
 
   private demo<T>(fn: (d: AccountsDemoBackend) => T): Observable<T> | null {
     if (!this.auth.isDemo()) return null;
     const d = (this.demoBackend ??= new AccountsDemoBackend());
     return defer(() => of(structuredClone(fn(d)) as T)).pipe(delay(250));
+  }
+
+  private xdemo<T>(fn: (d: ExpensesDemoBackend) => T): Observable<T> | null {
+    if (!this.auth.isDemo()) return null;
+    const gl = (this.demoBackend ??= new AccountsDemoBackend());
+    const d = (this.expensesDemo ??= new ExpensesDemoBackend(gl));
+    return defer(() => of(structuredClone(fn(d)) as T)).pipe(delay(250));
+  }
+
+  private list<T>(path: string, f: object): Observable<ListResponse<T>> {
+    return this.http.get<ListResponse<T>>(`${this.api}${path}`, {
+      params: cleanParams({ ...f } as ListParams),
+      context: silent(),
+    });
   }
 
   private req<T>(method: string, path: string, body?: unknown, params?: ListParams): Observable<T> {
@@ -145,6 +176,95 @@ export class AccountsApi {
     return (
       this.demo((d) => d.trialBalance(f)) ??
       this.req('GET', '/accounts/trial-balance', undefined, { ...f })
+    );
+  }
+
+  // ---- 3.8: bank and cash accounts, vendors, bills, other income (D054) ----
+
+  moneyAccounts(f: { branch_id?: string } = {}): Observable<MoneyAccount[]> {
+    return (
+      this.xdemo((d) => d.moneyAccounts(f)) ??
+      this.req('GET', '/accounts/money-accounts', undefined, f)
+    );
+  }
+
+  saveMoneyAccount(id: string | null, input: MoneyAccountInput): Observable<MoneyAccount> {
+    return (
+      this.xdemo((d) => d.saveMoneyAccount(id, input)) ??
+      (id
+        ? this.req('PUT', `/accounts/money-accounts/${id}`, input)
+        : this.req('POST', '/accounts/money-accounts', input))
+    );
+  }
+
+  vendors(f: { q?: string; active?: boolean } = {}): Observable<Vendor[]> {
+    return (
+      this.xdemo((d) => d.listVendors(f)) ?? this.req('GET', '/accounts/vendors', undefined, f)
+    );
+  }
+
+  saveVendor(id: string | null, input: VendorInput): Observable<Vendor> {
+    return (
+      this.xdemo((d) => d.saveVendor(id, input)) ??
+      (id
+        ? this.req('PUT', `/accounts/vendors/${id}`, input)
+        : this.req('POST', '/accounts/vendors', input))
+    );
+  }
+
+  bills(f: BillFilter): Observable<ListResponse<BillSummary>> {
+    return this.xdemo((d) => d.listBills(f)) ?? this.list('/accounts/bills', f);
+  }
+
+  bill(id: string): Observable<Bill> {
+    return this.xdemo((d) => d.bill(id)) ?? this.req('GET', `/accounts/bills/${id}`);
+  }
+
+  saveBill(id: string | null, input: BillInput): Observable<Bill> {
+    return (
+      this.xdemo((d) => (id ? d.updateBill(id, input) : d.createBill(input))) ??
+      (id
+        ? this.req('PUT', `/accounts/bills/${id}`, input)
+        : this.req('POST', '/accounts/bills', input))
+    );
+  }
+
+  deleteBill(id: string): Observable<void> {
+    return this.xdemo((d) => d.deleteBill(id)) ?? this.req('DELETE', `/accounts/bills/${id}`);
+  }
+
+  billAct(id: string, action: BillAction, reason?: string): Observable<Bill> {
+    return (
+      this.xdemo((d) => d.act(id, action, reason)) ??
+      this.req('POST', `/accounts/bills/${id}/${action}`, action === 'reject' ? { reason } : {})
+    );
+  }
+
+  payBill(id: string, input: BillPaymentInput): Observable<Bill> {
+    return (
+      this.xdemo((d) => d.pay(id, input)) ??
+      this.req('POST', `/accounts/bills/${id}/payments`, input)
+    );
+  }
+
+  voidBillPayment(id: string, paymentId: string): Observable<Bill> {
+    return (
+      this.xdemo((d) => d.voidPayment(id, paymentId)) ??
+      this.req('POST', `/accounts/bills/${id}/payments/${paymentId}/void`, {})
+    );
+  }
+
+  incomes(f: IncomeFilter): Observable<ListResponse<Income>> {
+    return this.xdemo((d) => d.listIncome(f)) ?? this.list('/accounts/income', f);
+  }
+
+  createIncome(input: IncomeInput): Observable<Income> {
+    return this.xdemo((d) => d.createIncome(input)) ?? this.req('POST', '/accounts/income', input);
+  }
+
+  voidIncome(id: string): Observable<Income> {
+    return (
+      this.xdemo((d) => d.voidIncome(id)) ?? this.req('POST', `/accounts/income/${id}/void`, {})
     );
   }
 }

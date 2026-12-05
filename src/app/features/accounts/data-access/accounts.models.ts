@@ -32,6 +32,8 @@ export interface Account {
   credit_minor: number;
   /** On the account's normal side; groups roll up their children. */
   balance_minor: number;
+  /** Set on bank and cash accounts (D054). */
+  money_kind?: 'cash' | 'bank' | null;
 }
 
 export interface AccountInput {
