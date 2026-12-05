@@ -221,6 +221,25 @@ export const ADMIN_NAV: NavSection[] = [
         module: 'M15',
       },
       {
+        label: 'Events',
+        icon: 'calendar',
+        link: '/events',
+        permissions: [
+          'activities.view',
+          'activities.manage',
+          'activities.members.manage',
+          'activities.events.manage',
+        ],
+        module: 'M15',
+      },
+      {
+        label: 'Events',
+        icon: 'calendar',
+        link: '/events/my',
+        userTypes: ['guardian'],
+        module: 'M15',
+      },
+      {
         label: 'Library',
         icon: 'library',
         link: '/library',

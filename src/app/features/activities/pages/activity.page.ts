@@ -364,7 +364,8 @@ export class ActivityPage {
   protected role(m: Member): void {
     this.drawer
       .open<boolean, RoleFormData>(RoleDrawer, {
-        member: m,
+        name: m.student_name,
+        role: m.role,
         save: (role) => firstValueFrom(this.api.setRole(m.id, role)),
       })
       .closed.subscribe((ok) => {

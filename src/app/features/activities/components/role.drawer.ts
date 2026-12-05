@@ -4,21 +4,22 @@ import { FormsModule } from '@angular/forms';
 import { UiButton } from '../../../shared/ui/button/button';
 import { UiDrawerShell } from '../../../shared/ui/drawer/drawer';
 import { UiFormField, UiInput } from '../../../shared/ui/form-field/form-field';
-import { aError, type Member } from '../data-access/activities.models';
+import { aError } from '../data-access/activities.models';
 import { ErrorAlert } from './error-alert';
 
 export interface RoleFormData {
-  member: Member;
+  name: string;
+  role: string;
   save: (role: string | null) => Promise<void>;
 }
 
-/** Change a member's role (Captain, Secretary…). */
+/** Change a member's or participant's role (Captain, Secretary…). */
 @Component({
   selector: 'app-role-drawer',
   imports: [ErrorAlert, FormsModule, UiButton, UiDrawerShell, UiFormField, UiInput],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ui-drawer-shell title="Change role" [description]="data.member.student_name">
+    <ui-drawer-shell title="Change role" [description]="data.name">
       <app-error-alert [message]="error()" />
       <form novalidate (submit)="$event.preventDefault(); save()">
         <ui-form-field label="Role" for="rl-role" hint="Leave empty for an ordinary member.">
@@ -35,7 +36,7 @@ export interface RoleFormData {
 export class RoleDrawer {
   protected readonly data = inject<RoleFormData>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
-  protected role = this.data.member.role;
+  protected role = this.data.role;
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 

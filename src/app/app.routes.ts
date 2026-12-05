@@ -34,6 +34,8 @@ const IMPLEMENTED = new Set([
   '/behaviour/my',
   '/activities',
   '/activities/my',
+  '/events',
+  '/events/my',
   '/learning',
   '/learning/my',
 ]);
@@ -205,6 +207,10 @@ export const routes: Routes = [
       {
         path: 'activities',
         loadChildren: () => import('./features/activities/activities.routes'),
+      },
+      {
+        path: 'events',
+        loadChildren: () => import('./features/activities/events.routes'),
       },
       {
         path: 'communication',

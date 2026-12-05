@@ -14,14 +14,14 @@ import type {
 export const fail = (status: number, code: string, detail: string) =>
   new HttpErrorResponse({ status, error: { type: '', title: detail, status, code, detail } });
 
-const STUDENTS: Person[] = [
+export const STUDENTS: Person[] = [
   { id: 'stu-1', name: 'Ahmed Khan', code: 'GGS-01000', detail: 'Class 1 A' },
   { id: 'stu-2', name: 'Noor Malik', code: 'GGS-01001', detail: 'Class 1 A' },
   { id: 'stu-3', name: 'Hamza Qureshi', code: 'GGS-01002', detail: 'Class 2 A' },
   { id: 'stu-4', name: 'Inaya Qureshi', code: 'GGS-01003', detail: 'Class 2 B' },
 ];
 
-const STAFF: Person[] = [
+export const STAFF: Person[] = [
   { id: 'emp-1', name: 'Bilal Ahmed', code: 'EMP-001', detail: 'PE teacher' },
   { id: 'emp-2', name: 'Sana Iqbal', code: 'EMP-002', detail: 'Science teacher' },
 ];
