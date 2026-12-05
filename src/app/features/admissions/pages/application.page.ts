@@ -553,7 +553,9 @@ export class ApplicationPage {
       subject: `${this.name()} · ${this.app()!.application_no}`,
       ownerType: 'application_document',
       attach: async (type, fileId, file) => {
-        const doc = await firstValueFrom(this.api.addDocument(id, type as DocumentType, fileId, file));
+        const doc = await firstValueFrom(
+          this.api.addDocument(id, type as DocumentType, fileId, file),
+        );
         this.docs.update((d) => [...(d ?? []), doc]);
       },
       errors: ADM_ERRORS,

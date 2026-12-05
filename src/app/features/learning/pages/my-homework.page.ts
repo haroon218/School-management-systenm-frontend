@@ -14,6 +14,7 @@ import {
   UiSelect,
   UiSkeleton,
 } from '../../../shared/ui';
+import { LearningNav } from '../components/learning-nav';
 import { MyHomeworkDrawer, type MyHomeworkData } from '../components/my-homework.drawer';
 import { HomeworkApi } from '../data-access/homework.api';
 import {
@@ -32,6 +33,7 @@ import {
   imports: [
     DatePipe,
     FormsModule,
+    LearningNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -46,6 +48,7 @@ import {
       title="My children’s homework"
       description="What’s been set, what’s due, and the teacher’s feedback."
     />
+    <app-learning-nav family />
 
     @if (error(); as err) {
       <ui-card>

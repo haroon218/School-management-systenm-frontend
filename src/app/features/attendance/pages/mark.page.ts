@@ -125,11 +125,7 @@ import {
     } @else {
       @let d = data()!;
       @if (d.lessons?.length) {
-        <div
-          class="mb-3 flex flex-wrap items-center gap-2"
-          role="group"
-          aria-label="Register"
-        >
+        <div class="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Register">
           <button
             type="button"
             class="rounded-full border px-3 py-1 text-sm transition-colors"
@@ -382,7 +378,9 @@ export class MarkPage {
     this.data.set(null);
     if (!id) return;
     try {
-      const d = await firstValueFrom(this.api.sectionDay(id, this.day(), this.period() || undefined));
+      const d = await firstValueFrom(
+        this.api.sectionDay(id, this.day(), this.period() || undefined),
+      );
       if (mine !== this.seq) return;
       this.adopt(d);
     } catch (e) {
@@ -408,7 +406,8 @@ export class MarkPage {
 
   protected go(q: { section?: string | null; date?: string | null; period?: string | null }): void {
     // A lesson belongs to one section and day: changing either drops it.
-    if ((q.section !== undefined || q.date !== undefined) && q.period === undefined) q.period = null;
+    if ((q.section !== undefined || q.date !== undefined) && q.period === undefined)
+      q.period = null;
     void this.router.navigate([], {
       queryParams: q,
       queryParamsHandling: 'merge',

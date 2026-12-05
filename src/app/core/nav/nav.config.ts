@@ -119,18 +119,21 @@ export const ADMIN_NAV: NavSection[] = [
         module: 'M10',
       },
       {
-        label: 'Homework',
+        label: 'Learning',
         icon: 'book-open',
         link: '/learning',
         permissions: [
           'learning.homework.view',
           'learning.homework.assign',
           'learning.homework.manage',
+          'learning.content.view',
+          'learning.content.assign',
+          'learning.content.manage',
         ],
         module: 'M11',
       },
       {
-        label: 'Homework',
+        label: 'Learning',
         icon: 'book-open',
         link: '/learning/my',
         userTypes: ['guardian'],

@@ -14,7 +14,8 @@ export type FileOwnerType =
   | 'import'
   | 'school_logo'
   | 'announcement'
-  | 'homework';
+  | 'homework'
+  | 'study_material';
 
 export interface StoredFile {
   id: string;

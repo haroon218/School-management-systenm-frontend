@@ -17,6 +17,7 @@ import {
   UiSkeleton,
 } from '../../../shared/ui';
 import { HomeworkFormDrawer, type HomeworkFormData } from '../components/homework-form.drawer';
+import { LearningNav } from '../components/learning-nav';
 import { HomeworkApi } from '../data-access/homework.api';
 import {
   sectionsOf,
@@ -34,6 +35,7 @@ import { HW_SET } from '../data-access/homework.perms';
     DatePipe,
     FormsModule,
     HasPermissionDirective,
+    LearningNav,
     RouterLink,
     UiBadge,
     UiButton,
@@ -52,6 +54,7 @@ import { HW_SET } from '../data-access/homework.perms';
     >
       <button *hasPermission="setPerm" uiButton icon="plus" (click)="create()">Set homework</button>
     </ui-page-header>
+    <app-learning-nav />
 
     <div class="mb-4 flex flex-wrap gap-3">
       <select

@@ -11,7 +11,7 @@ async function navigate(page: Page, url: string): Promise<void> {
 
 test('set homework, review the class, and hand work in as a family', async ({ page }) => {
   await loginDemo(page);
-  await openSection(page, 'Homework');
+  await openSection(page, 'Learning');
   await expect(page.getByRole('heading', { name: 'Homework', level: 1 })).toBeVisible();
   await expect(page.getByTestId('hw-Fractions worksheet')).toContainText('1 of 3 in');
 

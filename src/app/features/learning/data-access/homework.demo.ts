@@ -16,9 +16,9 @@ import type {
   WorkStatus,
 } from './homework.models';
 
-const fail = (status: number, code: string, detail: string) =>
+export const fail = (status: number, code: string, detail: string) =>
   new HttpErrorResponse({ status, error: { type: '', title: detail, status, code, detail } });
-const invalid = (field: string, message: string) =>
+export const invalid = (field: string, message: string) =>
   new HttpErrorResponse({
     status: 422,
     error: {
@@ -31,23 +31,23 @@ const invalid = (field: string, message: string) =>
     },
   });
 
-const HOUR = 3600_000;
+export const HOUR = 3600_000;
 let seq = 0;
 const nid = (p: string) => `${p}-h${++seq}`;
 const isoDay = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-const SECTIONS = [
+export const SECTIONS = [
   { id: 'sec-5a', name: 'A', class_id: 'cls-5', class_name: 'Grade 5' },
   { id: 'sec-5b', name: 'B', class_id: 'cls-5', class_name: 'Grade 5' },
   { id: 'sec-6a', name: 'A', class_id: 'cls-6', class_name: 'Grade 6' },
 ];
-const SUBJECTS = [
+export const SUBJECTS = [
   { id: 'sub-math', name: 'Mathematics' },
   { id: 'sub-eng', name: 'English' },
   { id: 'sub-sci', name: 'Science' },
 ];
-const STUDENTS: {
+export const STUDENTS: {
   id: string;
   full_name: string;
   admission_no: string;
@@ -91,7 +91,7 @@ const STUDENTS: {
   },
 ];
 /** The demo user is also the guardian of these children. */
-const MY_CHILDREN = ['st-ali'];
+export const MY_CHILDREN = ['st-ali'];
 
 interface Sub {
   student_id: string;
@@ -123,6 +123,21 @@ interface Stored {
 }
 
 /** Homework over in-memory classes and students, with the API's rules (D056). */
+/** Every section subject (the demo user is the owner). */
+export function demoTargets(): Target[] {
+  return SECTIONS.flatMap((s) =>
+    SUBJECTS.map((j) => ({
+      section_id: s.id,
+      section_name: s.name,
+      class_id: s.class_id,
+      class_name: s.class_name,
+      branch_id: 'b-main',
+      subject_id: j.id,
+      subject_name: j.name,
+    })),
+  );
+}
+
 export class HomeworkDemoBackend {
   private items: Stored[] = [];
   private files = new Map<string, Attachment>();
@@ -210,17 +225,7 @@ export class HomeworkDemoBackend {
   }
 
   targets(): Target[] {
-    return SECTIONS.flatMap((s) =>
-      SUBJECTS.map((j) => ({
-        section_id: s.id,
-        section_name: s.name,
-        class_id: s.class_id,
-        class_name: s.class_name,
-        branch_id: 'b-main',
-        subject_id: j.id,
-        subject_name: j.name,
-      })),
-    );
+    return demoTargets();
   }
 
   private get(id: string): Stored {
