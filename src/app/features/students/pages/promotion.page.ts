@@ -384,6 +384,7 @@ export class PromotionPage {
   protected readonly applying = signal(false);
   private seq = 0;
   private rosterSeq = 0;
+  private rosterLoading = false;
 
   protected readonly items = computed(() => {
     const c = this.cls();
@@ -436,6 +437,9 @@ export class PromotionPage {
     const mine = ++this.seq;
     this.overview.set(null);
     this.error.set(null);
+    // Drop any roster load for the previous years.
+    this.rosterSeq++;
+    this.rosterLoading = false;
     this.roster.set(null);
     if (!this.fromId() || !this.toId()) return;
     try {
@@ -455,6 +459,8 @@ export class PromotionPage {
   }
 
   protected pickClass(id: string | null): void {
+    // Re-picking the open class keeps its roster and the decisions made so far.
+    if (id === this.classId() && (this.roster() || this.rosterLoading)) return;
     if (id !== this.classId()) {
       this.aggregationId.set('');
       this.suggestions.set(null);
@@ -469,6 +475,7 @@ export class PromotionPage {
     this.roster.set(null);
     this.rosterError.set(null);
     if (!c) return;
+    this.rosterLoading = true;
     try {
       const rows = await firstValueFrom(this.api.promotionRoster(this.fromId(), this.toId(), c.id));
       if (mine !== this.rosterSeq) return;
@@ -480,6 +487,8 @@ export class PromotionPage {
     } catch (e) {
       if (mine === this.rosterSeq)
         this.rosterError.set(toProblem(e).detail ?? 'Something went wrong.');
+    } finally {
+      if (mine === this.rosterSeq) this.rosterLoading = false;
     }
   }
 
