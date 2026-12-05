@@ -61,6 +61,13 @@ export const ADMIN_NAV: NavSection[] = [
         permissions: ['hr.employee.view'],
         module: 'M06',
       },
+      {
+        label: 'Leave',
+        icon: 'calendar-check',
+        link: '/leave',
+        permissions: ['hr.leave.apply', 'hr.leave.approve', 'hr.leave.manage'],
+        module: 'M06',
+      },
     ],
   },
   {
