@@ -176,6 +176,18 @@ export const ADMIN_NAV: NavSection[] = [
     title: 'Administration',
     items: [
       {
+        label: 'Certificates',
+        icon: 'award',
+        link: '/documents',
+        permissions: [
+          'documents.template.manage',
+          'documents.certificate.view',
+          'documents.certificate.issue',
+          'documents.certificate.revoke',
+        ],
+        module: 'M22',
+      },
+      {
         label: 'Reports',
         icon: 'chart',
         link: '/reports',

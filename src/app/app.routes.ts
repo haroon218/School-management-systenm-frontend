@@ -19,6 +19,7 @@ const IMPLEMENTED = new Set([
   '/exams',
   '/communication',
   '/admissions',
+  '/documents',
 ]);
 const roadmapRoutes: Routes = ADMIN_NAV.flatMap((s) => s.items)
   .filter((i) => !IMPLEMENTED.has(i.link))
@@ -78,6 +79,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/admissions/pages/apply.page').then((m) => m.ApplyPage),
   },
   {
+    // Public certificate verification (the QR code on every certificate links here).
+    path: 'verify/:school/:code',
+    title: 'Verify a certificate',
+    loadComponent: () => import('./features/documents/pages/verify.page').then((m) => m.VerifyPage),
+  },
+  {
     path: '',
     canMatch: [authGuard],
     loadComponent: () => import('./core/layout/shell').then((m) => m.Shell),
@@ -135,6 +142,10 @@ export const routes: Routes = [
       {
         path: 'admissions',
         loadChildren: () => import('./features/admissions/admissions.routes'),
+      },
+      {
+        path: 'documents',
+        loadChildren: () => import('./features/documents/documents.routes'),
       },
       {
         path: 'communication',

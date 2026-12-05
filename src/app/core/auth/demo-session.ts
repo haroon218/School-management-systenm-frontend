@@ -80,6 +80,10 @@ export const DEMO_ME: Me = {
     'admissions.application.manage',
     'admissions.application.decide',
     'admissions.setup.manage',
+    'documents.template.manage',
+    'documents.certificate.view',
+    'documents.certificate.issue',
+    'documents.certificate.revoke',
   ],
   branches: [
     { id: 'b-main', name: 'Main Campus', code: 'MAIN', is_main: true },

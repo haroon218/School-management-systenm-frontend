@@ -4,7 +4,7 @@
 
 ## Next up
 
-**F2.6 Admissions is done.** Next: **F2.7 Documents & certificates (M22)** waits on backend 2.7 (next up there): certificate templates, issue log with numbering and PDF download, student documents; read `docs/UI_MODULES.md ## M22` once it lands. Admissions follow-ups: applicant notifications and document uploads (need a backend). Also open: messaging threads (`/communication/messages`, needs a backend), and the M04 year-end promotion wizard (applies the combined-result promotion suggestions) once the backend has it. Not built yet: attendance leave requests and offline mark queue,
+**Phase 2 screens are done (F2.7 Certificates shipped).** Next: the M04 year-end promotion wizard as soon as the backend has it (backend next up), then student documents tab on the student profile (files owner type `student_document` exists). Admissions follow-ups: applicant notifications and document uploads (need a backend). Also open: messaging threads (`/communication/messages`, needs a backend), and the M04 year-end promotion wizard (applies the combined-result promotion suggestions) once the backend has it. Not built yet: attendance leave requests and offline mark queue,
 standalone `/guardians` list page, bulk challan printing, bulk reminders from defaulters, a real-API E2E spec
 (gate on `E2E_API=1`).
 
@@ -50,8 +50,11 @@ standalone `/guardians` list page, bulk challan printing, bulk reminders from de
 | F2.4 | Results: compute/publish/lock, ranks, remarks, combined results, report cards    | M10    | 2.4         | ✅     |
 | F2.5 | Communication: notices + receipts, templates, delivery log, bell, my notices     | M12    | 2.5         | ✅     |
 | F2.6 | Admissions: enquiry board, applications, test/decision/enrol, seats, online form | M05    | 2.6         | ✅     |
+| F2.7 | Certificates: templates designer, bulk issue, register, print/PDF, revoke, public verify | M22 | 2.7 | ✅ |
 
 ## Session log (newest first)
+
+- 2026-12-05 — F2.7 Certificates (M22): nav “Certificates” (`/documents`), `/documents/issued` (register with valid/revoked tabs, type filter, search, load more; issue drawer with student search + add all, the template's custom fields, issue date and live preview; after issuing, print or download the batch), `/documents/issued/:id` (sandboxed page preview, verification link + copy, print, PDF, revoke with reason), `/documents/templates` (cards, starter templates, issue from a template), `/documents/templates/:id|new` (designer: placeholder picker inserting at the cursor, custom fields, paper/orientation, active switch, debounced live preview), public `/verify/:school/:code`. Demo backend renders certificates in memory (same escaping as the server). Icon `award`. 189 tests, 19 E2E green.
 
 - 2026-12-04 — F2.6 Admissions: `/admissions/enquiries` (board by stage + table toggle, due follow-ups, search; enquiry drawer; detail drawer with stage buttons, lost reason, follow-up log, delete, start application), `/admissions/applications` (summary tiles, status tabs, search, load more; office application drawer prefilled from an enquiry, with the form's questions and fee), `/admissions/applications/:id` (progress stepper, applicant, answers, entrance test, fee, decision; dialogs for test/score/fee/accept/waitlist/reject with the `class_full` override, enrol with section picker, withdraw), `/admissions/seats` (funnel chart + table, seats by class with fill bars), `/admissions/form` (open/close, year, closing date, fee, classes, extra questions with types/options/required/keys, reorder, share link), public `/apply/:school/:branch` (3-step mobile form, receipt with application number; dev builds serve the demo school `greenfield` from memory). 181 tests, 17 E2E green.
 
