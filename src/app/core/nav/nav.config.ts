@@ -210,7 +210,14 @@ export const ADMIN_NAV: NavSection[] = [
         label: 'Activities',
         icon: 'trophy',
         link: '/activities',
-        permissions: ['activities.view'],
+        permissions: ['activities.view', 'activities.manage', 'activities.members.manage'],
+        module: 'M15',
+      },
+      {
+        label: 'Activities',
+        icon: 'trophy',
+        link: '/activities/my',
+        userTypes: ['guardian'],
         module: 'M15',
       },
       {
