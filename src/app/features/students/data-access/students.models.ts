@@ -352,3 +352,11 @@ export function currentEnrollment(s: Student, yearId: string | null): Enrollment
     null
   );
 }
+
+/** Allergy/condition summary from the health module (D065); shown as a banner on the profile. */
+export interface HealthAlert {
+  has_alert: boolean;
+  allergies: string[];
+  conditions: string[];
+  medications: string;
+}

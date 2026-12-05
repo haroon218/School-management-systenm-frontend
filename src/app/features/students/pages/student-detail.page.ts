@@ -50,6 +50,7 @@ import { GuardianDrawer, type GuardianDrawerData } from '../components/guardian.
 import { PlacementDrawer, type PlacementData } from '../components/placement.drawer';
 import { StudentEditDrawer, type StudentEditData } from '../components/student-edit.drawer';
 import { StudentStore } from '../data-access/student.store';
+import { StudentsApi } from '../data-access/students.api';
 import {
   RELATIONSHIP_LABEL,
   STATUS_LABEL,
@@ -57,6 +58,7 @@ import {
   ageOn,
   type GuardianDraft,
   type GuardianLink,
+  type HealthAlert,
   type StudentDocument,
 } from '../data-access/students.models';
 
@@ -180,6 +182,32 @@ import {
             }
           </div>
         </div>
+        @if (alert(); as a) {
+          <div
+            role="note"
+            data-testid="health-alert"
+            class="mt-4 flex gap-2 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger"
+          >
+            <ui-icon name="warning" [size]="16" class="mt-0.5 shrink-0" />
+            <div class="flex-1">
+              @if (a.allergies.length) {
+                <div><b class="font-medium">Allergies:</b> {{ a.allergies.join(', ') }}</div>
+              }
+              @if (a.conditions.length) {
+                <div><b class="font-medium">Conditions:</b> {{ a.conditions.join(', ') }}</div>
+              }
+              @if (a.medications) {
+                <div><b class="font-medium">Medication:</b> {{ a.medications }}</div>
+              }
+            </div>
+            <a
+              *hasPermission="healthPerms"
+              class="shrink-0 font-medium underline"
+              [routerLink]="['/health/students', s.id]"
+              >Health record</a
+            >
+          </div>
+        }
         @if (s.medical_notes) {
           <div class="mt-4 flex gap-2 rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">
             <ui-icon name="warning" [size]="16" class="mt-0.5 shrink-0" />
@@ -580,6 +608,9 @@ export class StudentDetailPage {
 
   /** Student id whose documents are loaded (the tab loads them on first open). */
   private readonly docsFor = signal<string | null>(null);
+  private readonly api = inject(StudentsApi);
+  protected readonly healthPerms = ['welfare.health.view', 'welfare.health.manage'];
+  protected readonly alert = signal<HealthAlert | null>(null);
   protected readonly docsLoaded = computed(() => this.docsFor() === this.store.student()?.id);
   protected readonly docLabel = DOCUMENT_TYPE_LABEL;
   protected readonly size = fileSize;
@@ -590,6 +621,11 @@ export class StudentDetailPage {
       untracked(() => {
         this.tab.set('overview');
         void this.store.load(id);
+        this.alert.set(null);
+        this.api.healthAlert(id).subscribe({
+          next: (a) => this.alert.set(a.has_alert && this.id() === id ? a : null),
+          error: () => this.alert.set(null),
+        });
       });
     });
     effect(() => {

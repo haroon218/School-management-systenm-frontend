@@ -9,6 +9,7 @@ import type {
   GuardianLink,
   PortalStatus,
   GuardianSummary,
+  HealthAlert,
   LinkFlags,
   SectionOption,
   Student,
@@ -302,6 +303,18 @@ export class StudentsDemoBackend {
   }
 
   // ── Lookups ─────────────────────────────────────────────────────────────
+  /** Matches the health demo: Ahmed Khan (stu-1) has allergies and asthma. */
+  healthAlert(id: string): HealthAlert {
+    return id === 'stu-1'
+      ? {
+          has_alert: true,
+          allergies: ['Peanuts', 'Bee stings'],
+          conditions: ['Asthma'],
+          medications: 'Inhaler before sport',
+        }
+      : { has_alert: false, allergies: [], conditions: [], medications: '' };
+  }
+
   classes(branchId?: string): ClassOption[] {
     return branchId && branchId !== 'b-main' ? [] : CLASSES;
   }

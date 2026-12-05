@@ -264,6 +264,20 @@ export const ADMIN_NAV: NavSection[] = [
         module: 'M20',
       },
       {
+        label: 'Health',
+        icon: 'heart-pulse',
+        link: '/health',
+        permissions: ['welfare.health.view', 'welfare.health.manage', 'welfare.infirmary.record'],
+        module: 'M21',
+      },
+      {
+        label: 'Health',
+        icon: 'heart-pulse',
+        link: '/health/my',
+        userTypes: ['guardian'],
+        module: 'M21',
+      },
+      {
         label: 'Certificates',
         icon: 'award',
         link: '/documents',

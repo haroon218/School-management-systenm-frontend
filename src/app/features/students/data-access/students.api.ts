@@ -25,6 +25,7 @@ import type {
   ClassOption,
   GuardianFields,
   GuardianSummary,
+  HealthAlert,
   LinkFlags,
   PortalStatus,
   SectionOption,
@@ -115,6 +116,18 @@ export class StudentsApi {
   }
 
   // ── Documents (D045) ────────────────────────────────────────────────────
+  /** Allergies and conditions (D065). Silent: staff without health access still get the banner, but a failure just hides it. */
+  healthAlert(id: string): Observable<HealthAlert> {
+    return (
+      this.demo((d) => d.healthAlert(id)) ??
+      this.http
+        .get<ItemResponse<HealthAlert>>(`${this.api}/welfare/students/${id}/alert`, {
+          context: silent(),
+        })
+        .pipe(map((r) => r.data))
+    );
+  }
+
   documents(id: string): Observable<StudentDocument[]> {
     return this.demo((d) => d.documents(id)) ?? this.fetch(`/students/${id}/documents`);
   }
