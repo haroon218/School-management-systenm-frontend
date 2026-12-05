@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { AuthService } from '../../../core/auth/auth.service';
 import { toProblem } from '../../../core/http/api.models';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
@@ -228,13 +229,15 @@ import {
           <ul class="mt-1 flex flex-wrap gap-x-4 gap-y-1 pl-6">
             @for (s of r.skipped; track s.employee_id) {
               <li>
-                <a
-                  *hasPermission="salaryView; else plain"
-                  class="text-primary-600 hover:underline"
-                  [routerLink]="['/payroll/employees', s.employee_id]"
-                  >{{ s.employee_name }}</a
-                >
-                <ng-template #plain>{{ s.employee_name }}</ng-template>
+                @if (canSalary) {
+                  <a
+                    class="text-primary-600 hover:underline"
+                    [routerLink]="['/payroll/employees', s.employee_id]"
+                    >{{ s.employee_name }}</a
+                  >
+                } @else {
+                  {{ s.employee_name }}
+                }
               </li>
             }
           </ul>
@@ -293,7 +296,7 @@ export class RunDetailPage {
   private readonly router = inject(Router);
   protected readonly manage = RUN_MANAGE;
   protected readonly approve = RUN_APPROVE;
-  protected readonly salaryView = SALARY_VIEW;
+  protected readonly canSalary = inject(AuthService).canAny(SALARY_VIEW);
   protected readonly status: Record<string, (typeof RUN_STATUS)[RunStatus]> = RUN_STATUS;
   protected readonly mode: Record<string, string> = PAY_MODE_LABEL;
   protected readonly label = periodLabel;

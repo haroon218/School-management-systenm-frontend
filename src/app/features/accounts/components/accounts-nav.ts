@@ -53,6 +53,9 @@ export class AccountsNav {
     { label: 'Bank & cash', link: '/accounts/money', perms: EXPENSE_VIEW },
     { label: 'Ledger', link: '/accounts/ledger', perms: VIEW },
     { label: 'Trial balance', link: '/accounts/trial-balance', perms: VIEW },
+    { label: 'Reports', link: '/accounts/reports', perms: VIEW },
+    { label: 'Budgets', link: '/accounts/budgets', perms: VIEW },
+    { label: 'Reconcile', link: '/accounts/reconcile', perms: VIEW },
     { label: 'Fiscal years', link: '/accounts/fiscal-years', perms: VIEW },
   ];
 }

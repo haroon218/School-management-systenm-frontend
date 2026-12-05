@@ -12,6 +12,7 @@ import {
 import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import { AccountsDemoBackend } from './accounts.demo';
 import { ExpensesDemoBackend } from './expenses.demo';
+import { ReportsDemoBackend } from './reports.demo';
 import type {
   Account,
   AccountInput,
@@ -41,6 +42,19 @@ import type {
   Vendor,
   VendorInput,
 } from './expenses.models';
+import type {
+  BalanceSheet,
+  Budget,
+  BudgetDetail,
+  BudgetInput,
+  BudgetVariance,
+  CashFlow,
+  DayBook,
+  ProfitLoss,
+  Reconciliation,
+  ReconciliationDetail,
+  ReconciliationInput,
+} from './reports.models';
 
 const silent = () => new HttpContext().set(SILENT_ERRORS, true);
 
@@ -52,18 +66,38 @@ export class AccountsApi {
   private readonly api = environment.apiUrl;
   private demoBackend?: AccountsDemoBackend;
   private expensesDemo?: ExpensesDemoBackend;
+  private reportsDemo?: ReportsDemoBackend;
+
+  /** Demo mode: one in-memory ledger shared by the expenses and reports demos (they post into it). */
+  private backends() {
+    const gl = (this.demoBackend ??= new AccountsDemoBackend());
+    return {
+      gl,
+      x: (this.expensesDemo ??= new ExpensesDemoBackend(gl)),
+      r: (this.reportsDemo ??= new ReportsDemoBackend(gl)),
+    };
+  }
+
+  private run<T>(fn: () => T): Observable<T> {
+    return defer(() => of(structuredClone(fn()) as T)).pipe(delay(250));
+  }
 
   private demo<T>(fn: (d: AccountsDemoBackend) => T): Observable<T> | null {
     if (!this.auth.isDemo()) return null;
-    const d = (this.demoBackend ??= new AccountsDemoBackend());
-    return defer(() => of(structuredClone(fn(d)) as T)).pipe(delay(250));
+    const { gl } = this.backends();
+    return this.run(() => fn(gl));
   }
 
   private xdemo<T>(fn: (d: ExpensesDemoBackend) => T): Observable<T> | null {
     if (!this.auth.isDemo()) return null;
-    const gl = (this.demoBackend ??= new AccountsDemoBackend());
-    const d = (this.expensesDemo ??= new ExpensesDemoBackend(gl));
-    return defer(() => of(structuredClone(fn(d)) as T)).pipe(delay(250));
+    const { x } = this.backends();
+    return this.run(() => fn(x));
+  }
+
+  private rdemo<T>(fn: (d: ReportsDemoBackend) => T): Observable<T> | null {
+    if (!this.auth.isDemo()) return null;
+    const { r } = this.backends();
+    return this.run(() => fn(r));
   }
 
   private list<T>(path: string, f: object): Observable<ListResponse<T>> {
@@ -265,6 +299,113 @@ export class AccountsApi {
   voidIncome(id: string): Observable<Income> {
     return (
       this.xdemo((d) => d.voidIncome(id)) ?? this.req('POST', `/accounts/income/${id}/void`, {})
+    );
+  }
+
+  // ---- 3.9: statements, budgets, bank reconciliation (D055) ----
+
+  profitLoss(f: PeriodFilter): Observable<ProfitLoss> {
+    return (
+      this.rdemo((d) => d.profitLoss(f)) ??
+      this.req('GET', '/accounts/reports/profit-loss', undefined, { ...f })
+    );
+  }
+
+  balanceSheet(f: { as_of?: string; branch_id?: string }): Observable<BalanceSheet> {
+    return (
+      this.rdemo((d) => d.balanceSheet(f)) ??
+      this.req('GET', '/accounts/reports/balance-sheet', undefined, { ...f })
+    );
+  }
+
+  cashFlow(f: PeriodFilter): Observable<CashFlow> {
+    return (
+      this.rdemo((d) => d.cashFlow(f)) ??
+      this.req('GET', '/accounts/reports/cash-flow', undefined, { ...f })
+    );
+  }
+
+  dayBook(f: PeriodFilter): Observable<DayBook> {
+    return (
+      this.rdemo((d) => d.dayBook(f)) ??
+      this.req('GET', '/accounts/reports/day-book', undefined, { ...f })
+    );
+  }
+
+  budgets(f: { fiscal_year_id?: string } = {}): Observable<Budget[]> {
+    return (
+      this.rdemo((d) => d.listBudgets(f)) ?? this.req('GET', '/accounts/budgets', undefined, f)
+    );
+  }
+
+  budget(id: string): Observable<BudgetDetail> {
+    return this.rdemo((d) => d.budget(id)) ?? this.req('GET', `/accounts/budgets/${id}`);
+  }
+
+  saveBudget(id: string | null, input: BudgetInput): Observable<BudgetDetail> {
+    return (
+      this.rdemo((d) => d.saveBudget(id, input)) ??
+      (id
+        ? this.req('PUT', `/accounts/budgets/${id}`, input)
+        : this.req('POST', '/accounts/budgets', input))
+    );
+  }
+
+  deleteBudget(id: string): Observable<void> {
+    return this.rdemo((d) => d.deleteBudget(id)) ?? this.req('DELETE', `/accounts/budgets/${id}`);
+  }
+
+  budgetVariance(id: string, to?: string): Observable<BudgetVariance> {
+    return (
+      this.rdemo((d) => d.variance(id, to)) ??
+      this.req('GET', `/accounts/budgets/${id}/variance`, undefined, { to })
+    );
+  }
+
+  reconciliations(f: { account_id?: string } = {}): Observable<Reconciliation[]> {
+    return (
+      this.rdemo((d) => d.listRecons(f)) ??
+      this.req('GET', '/accounts/reconciliations', undefined, f)
+    );
+  }
+
+  reconciliation(id: string): Observable<ReconciliationDetail> {
+    return this.rdemo((d) => d.recon(id)) ?? this.req('GET', `/accounts/reconciliations/${id}`);
+  }
+
+  startReconciliation(input: ReconciliationInput): Observable<ReconciliationDetail> {
+    return (
+      this.rdemo((d) => d.startRecon(input)) ?? this.req('POST', '/accounts/reconciliations', input)
+    );
+  }
+
+  updateReconciliation(id: string, input: ReconciliationInput): Observable<ReconciliationDetail> {
+    return (
+      this.rdemo((d) => d.updateRecon(id, input)) ??
+      this.req('PUT', `/accounts/reconciliations/${id}`, input)
+    );
+  }
+
+  tickReconciliation(
+    id: string,
+    body: { clear?: string[]; unclear?: string[] },
+  ): Observable<ReconciliationDetail> {
+    return (
+      this.rdemo((d) => d.tick(id, body)) ??
+      this.req('POST', `/accounts/reconciliations/${id}/items`, body)
+    );
+  }
+
+  completeReconciliation(id: string): Observable<ReconciliationDetail> {
+    return (
+      this.rdemo((d) => d.completeRecon(id)) ??
+      this.req('POST', `/accounts/reconciliations/${id}/complete`, {})
+    );
+  }
+
+  deleteReconciliation(id: string): Observable<void> {
+    return (
+      this.rdemo((d) => d.deleteRecon(id)) ?? this.req('DELETE', `/accounts/reconciliations/${id}`)
     );
   }
 }

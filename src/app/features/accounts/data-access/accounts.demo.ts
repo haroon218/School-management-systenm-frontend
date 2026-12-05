@@ -90,7 +90,7 @@ interface StoredLine {
   credit_minor: number;
   memo: string | null;
 }
-type Stored = Omit<Journal, 'lines'> & { lines: StoredLine[] };
+export type Stored = Omit<Journal, 'lines'> & { lines: StoredLine[] };
 export type RawAccount = Omit<
   Account,
   'depth' | 'used' | 'debit_minor' | 'credit_minor' | 'balance_minor'
@@ -739,6 +739,11 @@ export class AccountsDemoBackend {
     this.postEntry(r);
     e.status = 'reversed';
     e.reversed_by = { id: r.id, number: r.number };
+  }
+
+  /** Posted (and reversed) entries, for the reports demo. */
+  posted(): Stored[] {
+    return this.postedEntries();
   }
 
   /** Debit balance of an account from posted entries (optionally one branch). */
