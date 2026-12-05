@@ -73,7 +73,11 @@ export interface GuardianLink {
   is_fee_payer: boolean;
   can_pickup: boolean;
   lives_with: boolean;
+  /** Parent-portal access: '' none, invited, active or suspended. */
+  portal_status?: PortalStatus;
 }
+
+export type PortalStatus = '' | 'invited' | 'active' | 'suspended';
 
 export interface Enrollment {
   id: string;
@@ -209,6 +213,9 @@ export type GuardianDraft = LinkFlags &
   ({ kind: 'existing'; guardian: GuardianSummary } | { kind: 'new'; fields: GuardianFields });
 
 export const STUDENT_ERRORS: Record<string, string> = {
+  guardian_email_required:
+    "Add the guardian's email address first; the portal invite is sent there.",
+  account_linked_elsewhere: 'That email already belongs to another guardian’s portal account.',
   admission_no_taken: 'Another student already has this admission number.',
   roll_no_taken: 'Another student in this section already has this roll number.',
   section_full: 'That section is full. Pick another section or raise its capacity.',

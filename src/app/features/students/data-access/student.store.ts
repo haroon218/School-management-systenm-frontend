@@ -9,6 +9,7 @@ import {
   type ClassOption,
   type GuardianFields,
   type LinkFlags,
+  type PortalStatus,
   type SectionOption,
   type Student,
   type StudentProfileInput,
@@ -113,6 +114,17 @@ export const StudentStore = signalStore(
         set(await firstValueFrom(api.linkGuardian(id(), gid, flags)));
       },
 
+      async invitePortal(guardianId: string): Promise<PortalStatus> {
+        const status = await firstValueFrom(api.invitePortal(guardianId));
+        const s = store.student()!;
+        set({
+          ...s,
+          guardians: s.guardians.map((g) =>
+            g.guardian_id === guardianId ? { ...g, portal_status: status } : g,
+          ),
+        });
+        return status;
+      },
       async unlinkGuardian(guardianId: string): Promise<void> {
         await firstValueFrom(api.unlinkGuardian(id(), guardianId));
         const s = store.student()!;

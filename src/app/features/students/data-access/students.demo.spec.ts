@@ -167,4 +167,20 @@ describe('StudentsDemoBackend CSV import', () => {
     const d = new StudentsDemoBackend();
     expect(code(() => d.promotionOverview('y-2627', 'y-2627'))).toBeTruthy();
   });
+
+  it('invites a guardian to the portal only with an email', () => {
+    const d = new StudentsDemoBackend();
+    const all = d.list({ status: 'active' }, 100).data;
+    const links = all.flatMap((x) => d.get(x.id).guardians);
+    const noEmail = links.find((g) => !g.email)!;
+    const withEmail = links.find((g) => g.email)!;
+    expect(code(() => d.invitePortal(noEmail.guardian_id))).toBe('guardian_email_required');
+    expect(d.invitePortal(withEmail.guardian_id)).toBe('invited');
+    const s = all.find((x) =>
+      d.get(x.id).guardians.some((g) => g.guardian_id === withEmail.guardian_id),
+    )!;
+    expect(
+      d.get(s.id).guardians.find((g) => g.guardian_id === withEmail.guardian_id)!.portal_status,
+    ).toBe('invited');
+  });
 });

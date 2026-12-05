@@ -6,6 +6,7 @@ import type {
   Enrollment,
   GuardianFields,
   GuardianLink,
+  PortalStatus,
   GuardianSummary,
   LinkFlags,
   SectionOption,
@@ -356,6 +357,7 @@ export class StudentsDemoBackend {
         phone: g.phone,
         email: g.email,
         user_id: g.user_id,
+        portal_status: this.portal.get(g.id) ?? '',
         relationship: l.relationship,
         is_primary_contact: l.is_primary_contact,
         is_fee_payer: l.is_fee_payer,
@@ -582,6 +584,24 @@ export class StudentsDemoBackend {
         'Mark another guardian as the primary contact first.',
       );
     this.links = this.links.filter((x) => x !== l);
+  }
+
+  private readonly portal = new Map<string, PortalStatus>();
+
+  /** Demo of `POST /guardians/{id}/portal-invite`: needs an email; the guardian "joins" on the second send. */
+  invitePortal(guardianId: string): PortalStatus {
+    const g = this.guardians.find((x) => x.id === guardianId);
+    if (!g) throw fail(404, 'not_found', 'Guardian not found.');
+    if (!g.email)
+      throw fail(
+        422,
+        'guardian_email_required',
+        "Add the guardian's email address first; the invite is sent there.",
+      );
+    const next: PortalStatus = this.portal.get(g.id) === 'invited' ? 'active' : 'invited';
+    this.portal.set(g.id, next);
+    g.user_id ??= `u-${g.id}`;
+    return next;
   }
 
   // ── CSV import (a dry run of the real admission, like the backend) ────────

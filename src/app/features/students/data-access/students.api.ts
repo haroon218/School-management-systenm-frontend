@@ -25,6 +25,7 @@ import type {
   GuardianFields,
   GuardianSummary,
   LinkFlags,
+  PortalStatus,
   SectionOption,
   Student,
   StudentCreateRequest,
@@ -147,6 +148,17 @@ export class StudentsApi {
     return (
       this.demo((d) => d.unlinkGuardian(studentId, guardianId)) ??
       this.send('DELETE', `/students/${studentId}/guardians/${guardianId}`)
+    );
+  }
+
+  /** Emails the guardian a parent-portal invite (or re-sends it) → their portal status. */
+  invitePortal(guardianId: string): Observable<PortalStatus> {
+    return (
+      this.demo((d) => d.invitePortal(guardianId)) ??
+      this.send<{ portal_status: PortalStatus }>(
+        'POST',
+        `/guardians/${guardianId}/portal-invite`,
+      ).pipe(map((g) => g.portal_status))
     );
   }
 

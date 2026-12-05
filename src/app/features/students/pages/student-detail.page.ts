@@ -282,8 +282,10 @@ import {
                     @if (g.can_pickup) {
                       <ui-badge>Pick-up</ui-badge>
                     }
-                    @if (g.user_id) {
-                      <ui-badge tone="info">App access</ui-badge>
+                    @if (g.portal_status === 'active') {
+                      <ui-badge tone="info">Portal access</ui-badge>
+                    } @else if (g.portal_status === 'invited') {
+                      <ui-badge tone="warning">Portal invite sent</ui-badge>
                     }
                   </div>
                   @if (canGuardians()) {
@@ -300,6 +302,15 @@ import {
                         <button uiMenuItem icon="pencil" (cdkMenuItemTriggered)="openGuardian(g)">
                           Edit relationship
                         </button>
+                        @if (g.portal_status !== 'active' && g.portal_status !== 'suspended') {
+                          <button uiMenuItem icon="send" (cdkMenuItemTriggered)="invitePortal(g)">
+                            {{
+                              g.portal_status === 'invited'
+                                ? 'Resend portal invite'
+                                : 'Invite to parent portal'
+                            }}
+                          </button>
+                        }
                         <button
                           uiMenuItem
                           icon="trash"
@@ -510,6 +521,19 @@ export class StudentDetailPage {
       .closed.subscribe(
         (d) => d && this.toast.success(link ? 'Guardian updated' : 'Guardian added'),
       );
+  }
+
+  protected async invitePortal(g: GuardianLink): Promise<void> {
+    try {
+      const status = await this.store.invitePortal(g.guardian_id);
+      this.toast.success(
+        status === 'active'
+          ? `${g.full_name} already has portal access`
+          : `Portal invite sent to ${g.email ?? g.full_name}`,
+      );
+    } catch (e) {
+      this.fail(e);
+    }
   }
 
   protected async unlink(g: GuardianLink): Promise<void> {

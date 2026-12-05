@@ -16,11 +16,16 @@ test('read and reply to a conversation, then start a new one', async ({ page }) 
 
   await page.getByRole('button', { name: 'New conversation' }).click();
   const drawer = page.getByRole('dialog');
-  await drawer.getByRole('combobox', { name: 'Student' }).fill('Zara');
-  await page.getByRole('option', { name: /Zara Siddiqui/ }).click();
+  const pickStudent = async (q: string, name: RegExp) => {
+    const box = drawer.getByRole('combobox', { name: 'Student' });
+    await box.fill(q);
+    await expect(page.getByRole('option', { name })).toBeAttached();
+    await box.press('ArrowDown');
+    await box.press('Enter');
+  };
+  await pickStudent('Zara', /Zara Siddiqui/);
   await expect(drawer.getByText(/has a portal account yet/)).toBeVisible();
-  await drawer.getByRole('combobox', { name: 'Student' }).fill('Bilal');
-  await page.getByRole('option', { name: /Bilal Ahmed/ }).click();
+  await pickStudent('Bilal', /Bilal Ahmed/);
   await expect(drawer.getByText('Tariq Ahmed')).toBeVisible();
   await drawer.getByRole('textbox', { name: 'Subject' }).fill('Field trip');
   await drawer.getByRole('textbox', { name: 'Message' }).fill('The bus leaves at 8 sharp.');

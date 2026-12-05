@@ -51,12 +51,14 @@ standalone `/guardians` list page, bulk challan printing, a real-API E2E spec
 | F2.5  | Communication: notices + receipts, templates, delivery log, bell, my notices             | M12    | 2.5           | ✅     |
 | F2.6  | Admissions: enquiry board, applications, test/decision/enrol, seats, online form         | M05    | 2.6           | ✅     |
 | F2.7  | Certificates: templates designer, bulk issue, register, print/PDF, revoke, public verify | M22    | 2.7           | ✅     |
+| F2.11 | Guardian parent-portal invite / resend from the student profile, portal status badges    | M04    | D043          | ✅     |
 | F2.10 | Messages: conversations with guardians (list, thread, reply, new from student profile)   | M12    | D042          | ✅     |
 | F2.9  | Fee reminders from defaulters (overdue / due soon, dry-run count, send)                  | M12    | fee-reminders | ✅     |
 | F2.8  | Year-end promotion wizard (promote/detain/graduate/leave, exam suggestions)              | M04    | D041          | ✅     |
 
 ## Session log (newest first)
 
+- 2026-12-05 — F2.11 Portal invites (D043): guardian row menu on the student profile gets "Invite to parent portal" / "Resend portal invite" (`students.guardian.manage`), badges "Portal invite sent" / "Portal access" from `portal_status`; email-required and linked-elsewhere errors mapped. Messages E2E picks students by keyboard (overlay could land off-screen mid drawer animation). 200 tests, 21 E2E green.
 - 2026-12-05 — F2.10 Messages (M12, D042): nav "Messages" (everyone), `/messages` + `/messages/:id` (conversation list with unread badges and load more; thread with day separators, own messages on the right, load earlier, refresh, Ctrl+Enter to send), "New conversation" drawer (student search, recipients preview with the no-portal-guardian error, subject, message) under `comms.message.send`, "Message guardians" on the student profile (`/messages?student=&name=`). Bell counts carry `messages`. Demo backend with seeded threads. 199 tests, 22 E2E green.
 - 2026-12-05 — F2.9 Fee reminders: "Send reminders" on `/fees/defaulters` (`fees.reminder.send`) opens a dialog: overdue (uses the list's class/section/overdue-days filters) or due within N days, live dry-run count (students, invoices, open balance), then send (`POST /fee-reminders`). Demo backend counts. 195 tests, 21 E2E green.
 - 2026-12-05 — F2.8 Year-end promotion (M04, D041): `/students/promotion` (button on the students list, `students.promotion.manage`): from/into year pickers (into = later planned/active years), class list with progress, per-class roster with decision + next-year section per student, "set everyone to" and bulk section, optional "Suggest from <exam aggregation>" (exam suggestions overlaid, `review` keeps the default), leave reason, overfull-section warning, confirm then all-or-nothing apply. Demo: planned year 2027–28 at Main Campus. 194 tests, 20 E2E green.
