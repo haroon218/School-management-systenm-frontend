@@ -13,6 +13,12 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TenantContext } from '../../../core/auth/tenant-context';
+import { DOCUMENT_TYPE_LABEL, fileSize } from '../../../core/files/document-types';
+import {
+  DocumentUploadDrawer,
+  type DocumentUploadData,
+} from '../../../core/files/document-upload.drawer';
+import { FileUploadService } from '../../../core/files/file-upload.service';
 import { toProblem } from '../../../core/http/api.models';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import {
@@ -47,6 +53,7 @@ import {
   ageOn,
   type GuardianDraft,
   type GuardianLink,
+  type StudentDocument,
 } from '../data-access/students.models';
 
 /** /students/:id — the student 360° view. */
@@ -381,6 +388,112 @@ import {
             </div>
           </ui-card>
         }
+        @case ('documents') {
+          <ui-card flush>
+            <ui-card-header
+              class="px-5 pt-5"
+              title="Documents"
+              subtitle="Birth certificate, B-form, previous school records and other papers."
+            >
+              <button
+                uiButton
+                variant="outline"
+                size="sm"
+                icon="upload"
+                *hasPermission="'students.student.update'"
+                (click)="uploadDocument()"
+              >
+                Upload document
+              </button>
+            </ui-card-header>
+            @if (store.docsLoading() && !store.documents().length) {
+              <div class="flex flex-col gap-3 px-5 py-4" aria-busy="true">
+                @for (i of [1, 2]; track i) {
+                  <ui-skeleton class="h-10 w-full" />
+                }
+              </div>
+            } @else if (store.docsError(); as err) {
+              <ui-empty-state
+                icon="circle-alert"
+                title="Couldn’t load documents"
+                [description]="err"
+              >
+                <button uiButton variant="outline" size="sm" (click)="store.loadDocuments()">
+                  Try again
+                </button>
+              </ui-empty-state>
+            } @else {
+              <ul class="divide-y divide-border">
+                @for (d of store.documents(); track d.id) {
+                  <li class="flex flex-wrap items-center gap-3 px-5 py-3">
+                    <span
+                      class="flex size-9 shrink-0 items-center justify-center rounded-md bg-surface-2 text-fg-muted"
+                    >
+                      <ui-icon
+                        [name]="d.mime.startsWith('image/') ? 'image' : 'file-text'"
+                        [size]="18"
+                      />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <p class="font-medium text-fg">{{ docLabel[d.type] }}</p>
+                      <p class="truncate text-xs text-fg-muted">
+                        {{ d.file_name }} · {{ size(d.size_bytes) }} ·
+                        {{ fmt(d.created_at.slice(0, 10)) }}
+                      </p>
+                    </div>
+                    @if (d.verified_at) {
+                      <ui-badge
+                        tone="success"
+                        dot
+                        [attr.title]="
+                          'Verified ' +
+                          fmt(d.verified_at.slice(0, 10)) +
+                          (d.verified_by_name ? ' by ' + d.verified_by_name : '')
+                        "
+                        >Verified</ui-badge
+                      >
+                    } @else {
+                      <ui-badge tone="neutral" dot>Not verified</ui-badge>
+                    }
+                    <div class="flex items-center gap-1">
+                      <button
+                        uiButton
+                        variant="ghost"
+                        size="icon"
+                        icon="download"
+                        [attr.aria-label]="'Download ' + d.file_name"
+                        (click)="download(d)"
+                      ></button>
+                      @if (canUpdate()) {
+                        @if (!d.verified_at) {
+                          <button uiButton variant="ghost" size="sm" (click)="verify(d)">
+                            Mark verified
+                          </button>
+                        }
+                        <button
+                          uiButton
+                          variant="ghost"
+                          size="icon"
+                          icon="trash"
+                          [attr.aria-label]="'Remove ' + docLabel[d.type]"
+                          (click)="removeDocument(d)"
+                        ></button>
+                      }
+                    </div>
+                  </li>
+                } @empty {
+                  <li>
+                    <ui-empty-state
+                      icon="file-text"
+                      title="No documents yet"
+                      description="Upload copies of the birth certificate, B-form or previous school records."
+                    />
+                  </li>
+                }
+              </ul>
+            }
+          </ui-card>
+        }
         @case ('siblings') {
           <ui-card flush>
             <ul class="divide-y divide-border">
@@ -426,6 +539,7 @@ export class StudentDetailPage {
   private readonly dialogs = inject(DialogService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly files = inject(FileUploadService);
 
   protected readonly statusLabel = STATUS_LABEL;
   protected readonly relLabel = RELATIONSHIP_LABEL;
@@ -452,8 +566,19 @@ export class StudentDetailPage {
       { id: 'guardians', label: 'Guardians', count: s?.guardians.length },
       { id: 'history', label: 'Enrollment history', count: s?.enrollments.length },
       { id: 'siblings', label: 'Siblings', count: s?.siblings.length },
+      {
+        id: 'documents',
+        label: 'Documents',
+        count: this.docsLoaded() ? this.store.documents().length : undefined,
+      },
     ];
   });
+
+  /** Student id whose documents are loaded (the tab loads them on first open). */
+  private readonly docsFor = signal<string | null>(null);
+  protected readonly docsLoaded = computed(() => this.docsFor() === this.store.student()?.id);
+  protected readonly docLabel = DOCUMENT_TYPE_LABEL;
+  protected readonly size = fileSize;
 
   constructor() {
     effect(() => {
@@ -463,6 +588,62 @@ export class StudentDetailPage {
         void this.store.load(id);
       });
     });
+    effect(() => {
+      const id = this.store.student()?.id;
+      if (this.tab() !== 'documents' || !id || this.docsFor() === id) return;
+      untracked(() => {
+        this.docsFor.set(id);
+        void this.store.loadDocuments();
+      });
+    });
+  }
+
+  protected uploadDocument(): void {
+    const data: DocumentUploadData = {
+      subject: this.store.student()!.full_name,
+      ownerType: 'student_document',
+      attach: (type, fileId, file) => this.store.addDocument(type, fileId, file),
+      errors: STUDENT_ERRORS,
+    };
+    this.drawers
+      .open<boolean, DocumentUploadData, DocumentUploadDrawer>(DocumentUploadDrawer, data)
+      .closed.subscribe((ok) => ok && this.toast.success('Document uploaded'));
+  }
+
+  protected download(d: StudentDocument): void {
+    if (this.auth.isDemo()) {
+      this.toast.info('Downloads open the stored file (not available in the demo).');
+      return;
+    }
+    this.files.downloadUrl(d.file_id).subscribe({
+      next: (url) => window.open(url, '_blank', 'noopener'),
+      error: (e) => this.fail(e),
+    });
+  }
+
+  protected async verify(d: StudentDocument): Promise<void> {
+    try {
+      await this.store.verifyDocument(d.id);
+      this.toast.success(`${this.docLabel[d.type]} marked verified`);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  protected async removeDocument(d: StudentDocument): Promise<void> {
+    const ok = await this.dialogs.confirm({
+      title: `Remove ${this.docLabel[d.type].toLowerCase()}?`,
+      message: `${d.file_name} is detached from this student.`,
+      confirmText: 'Remove',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await this.store.removeDocument(d.id);
+      this.toast.success('Document removed');
+    } catch (e) {
+      this.fail(e);
+    }
   }
 
   protected edit(): void {

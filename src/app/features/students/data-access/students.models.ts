@@ -1,3 +1,4 @@
+import type { DocumentType } from '../../../core/files/document-types';
 /** M04 Students & guardians. */
 
 export type StudentStatus = 'active' | 'alumni' | 'left' | 'transferred' | 'suspended';
@@ -212,7 +213,24 @@ export interface SectionOption {
 export type GuardianDraft = LinkFlags &
   ({ kind: 'existing'; guardian: GuardianSummary } | { kind: 'new'; fields: GuardianFields });
 
+/** One of a student's documents (`GET /students/{id}/documents`, backend D045). */
+export interface StudentDocument {
+  id: string;
+  type: DocumentType;
+  file_id: string;
+  file_name: string;
+  mime: string;
+  size_bytes: number;
+  verified_by: string | null;
+  verified_by_name?: string;
+  verified_at: string | null;
+  created_at: string;
+}
+
 export const STUDENT_ERRORS: Record<string, string> = {
+  not_ready: 'The file didn’t finish uploading. Try again.',
+  upload_missing: 'The file didn’t reach storage. Try again.',
+  storage_unavailable: 'File storage isn’t set up on this server.',
   guardian_email_required:
     "Add the guardian's email address first; the portal invite is sent there.",
   account_linked_elsewhere: 'That email already belongs to another guardian’s portal account.',

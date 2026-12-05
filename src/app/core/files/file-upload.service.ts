@@ -7,6 +7,7 @@ import type { ItemResponse } from '../http/api.models';
 /** What a file is for; decides permissions, allowed types and size on the server (backend D031). */
 export type FileOwnerType =
   | 'student_document'
+  | 'application_document'
   | 'student_photo'
   | 'employee_document'
   | 'employee_photo'

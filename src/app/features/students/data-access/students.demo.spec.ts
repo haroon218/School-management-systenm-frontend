@@ -184,3 +184,20 @@ describe('StudentsDemoBackend CSV import', () => {
     ).toBe('invited');
   });
 });
+
+describe('StudentsDemoBackend documents', () => {
+  it('attaches, verifies and removes documents', () => {
+    const d = new StudentsDemoBackend();
+    expect(d.documents('stu-1').length).toBe(2);
+    const doc = d.addDocument('stu-2', 'medical', 'f-1', {
+      name: 'x.pdf',
+      size: 10,
+      type: 'application/pdf',
+    });
+    expect(code(() => d.addDocument('stu-2', 'other', 'f-1'))).toBe('not_ready');
+    expect(d.verifyDocument('stu-2', doc.id).verified_at).toBeTruthy();
+    d.removeDocument('stu-2', doc.id);
+    expect(d.documents('stu-2')).toEqual([]);
+    expect(code(() => d.removeDocument('stu-2', doc.id))).toBe('not_found');
+  });
+});

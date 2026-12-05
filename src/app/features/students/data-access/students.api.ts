@@ -9,6 +9,7 @@ import {
   type ListParams,
   type ListResponse,
 } from '../../../core/http/api.models';
+import type { DocumentType } from '../../../core/files/document-types';
 import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import type { ImportRequest, StudentImport } from './import.models';
 import type {
@@ -31,6 +32,7 @@ import type {
   StudentCreateRequest,
   StudentFilters,
   StudentProfileInput,
+  StudentDocument,
   StudentSummary,
 } from './students.models';
 
@@ -109,6 +111,38 @@ export class StudentsApi {
   ): Observable<Student> {
     return (
       this.demo((d) => d.enroll(id, req)) ?? this.send('POST', `/students/${id}/enrollments`, req)
+    );
+  }
+
+  // ── Documents (D045) ────────────────────────────────────────────────────
+  documents(id: string): Observable<StudentDocument[]> {
+    return this.demo((d) => d.documents(id)) ?? this.fetch(`/students/${id}/documents`);
+  }
+
+  /** Attaches a completed `student_document` upload (in demo mode `file` stands in for the upload). */
+  addDocument(
+    id: string,
+    type: DocumentType,
+    fileId: string,
+    file?: { name: string; size: number; type: string },
+  ): Observable<StudentDocument> {
+    return (
+      this.demo((d) => d.addDocument(id, type, fileId, file)) ??
+      this.send('POST', `/students/${id}/documents`, { type, file_id: fileId })
+    );
+  }
+
+  verifyDocument(id: string, docId: string): Observable<StudentDocument> {
+    return (
+      this.demo((d) => d.verifyDocument(id, docId)) ??
+      this.send('POST', `/students/${id}/documents/${docId}/verify`)
+    );
+  }
+
+  removeDocument(id: string, docId: string): Observable<void> {
+    return (
+      this.demo((d) => d.removeDocument(id, docId)) ??
+      this.send('DELETE', `/students/${id}/documents/${docId}`)
     );
   }
 

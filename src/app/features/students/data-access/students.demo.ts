@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import type { DocumentType } from '../../../core/files/document-types';
 import type { ListResponse } from '../../../core/http/api.models';
 import { todayIso } from '../../../shared/ui/date-picker/date-utils';
 import type {
@@ -15,6 +16,7 @@ import type {
   StudentFilters,
   StudentProfileInput,
   StudentSummary,
+  StudentDocument,
 } from './students.models';
 import type {
   AggregationOption,
@@ -587,6 +589,88 @@ export class StudentsDemoBackend {
   }
 
   private readonly portal = new Map<string, PortalStatus>();
+
+  // ── Documents (D045) ───────────────────────────────────────────────────
+  private docs = new Map<string, StudentDocument[]>([
+    [
+      'stu-1',
+      [
+        {
+          id: 'doc-1',
+          type: 'birth_certificate',
+          file_id: 'f-doc-1',
+          file_name: 'birth-certificate.pdf',
+          mime: 'application/pdf',
+          size_bytes: 284_000,
+          verified_by: 'demo-user',
+          verified_by_name: 'Sana Malik',
+          verified_at: '2026-04-02T09:10:00Z',
+          created_at: '2026-04-01T08:00:00Z',
+        },
+        {
+          id: 'doc-2',
+          type: 'previous_school_record',
+          file_id: 'f-doc-2',
+          file_name: 'report-card-2025.jpg',
+          mime: 'image/jpeg',
+          size_bytes: 1_240_000,
+          verified_by: null,
+          verified_at: null,
+          created_at: '2026-04-01T08:05:00Z',
+        },
+      ],
+    ],
+  ]);
+  private docSeq = 10;
+
+  documents(studentId: string): StudentDocument[] {
+    this.find(studentId);
+    return this.docs.get(studentId) ?? [];
+  }
+
+  addDocument(
+    studentId: string,
+    type: DocumentType,
+    fileId: string,
+    file?: { name: string; size: number; type: string },
+  ): StudentDocument {
+    const list = this.documents(studentId);
+    if (list.some((d) => d.file_id === fileId))
+      throw fail(422, 'not_ready', 'That file is already attached.');
+    const doc: StudentDocument = {
+      id: `doc-${++this.docSeq}`,
+      type,
+      file_id: fileId,
+      file_name: file?.name ?? 'document.pdf',
+      mime: file?.type ?? 'application/pdf',
+      size_bytes: file?.size ?? 100_000,
+      verified_by: null,
+      verified_at: null,
+      created_at: new Date().toISOString(),
+    };
+    this.docs.set(studentId, [...list, doc]);
+    return doc;
+  }
+
+  verifyDocument(studentId: string, docId: string): StudentDocument {
+    const d = this.documents(studentId).find((x) => x.id === docId);
+    if (!d) throw fail(404, 'not_found', 'Document not found.');
+    if (!d.verified_at) {
+      d.verified_by = 'demo-user';
+      d.verified_by_name = 'Sana Malik';
+      d.verified_at = new Date().toISOString();
+    }
+    return d;
+  }
+
+  removeDocument(studentId: string, docId: string): void {
+    const list = this.documents(studentId);
+    if (!list.some((x) => x.id === docId)) throw fail(404, 'not_found', 'Document not found.');
+    this.docs.set(
+      studentId,
+      list.filter((x) => x.id !== docId),
+    );
+  }
 
   /** Demo of `POST /guardians/{id}/portal-invite`: needs an email; the guardian "joins" on the second send. */
   invitePortal(guardianId: string): PortalStatus {

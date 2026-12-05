@@ -12,8 +12,10 @@ import {
   type PortalStatus,
   type SectionOption,
   type Student,
+  type StudentDocument,
   type StudentProfileInput,
 } from './students.models';
+import type { DocumentType } from '../../../core/files/document-types';
 
 interface State {
   student: Student | null;
@@ -22,6 +24,9 @@ interface State {
   loading: boolean;
   error: string | null;
   notFound: boolean;
+  documents: StudentDocument[];
+  docsLoading: boolean;
+  docsError: string | null;
 }
 
 /** /students/:id — the 360° view and its edits. Mutations throw the HTTP error for the caller. */
@@ -33,6 +38,9 @@ export const StudentStore = signalStore(
     loading: false,
     error: null,
     notFound: false,
+    documents: [],
+    docsLoading: false,
+    docsError: null,
   }),
   withComputed((s, ctx = inject(TenantContext)) => ({
     enrollment: computed(() => {
@@ -125,6 +133,42 @@ export const StudentStore = signalStore(
         });
         return status;
       },
+      async loadDocuments(): Promise<void> {
+        patchState(store, { docsLoading: true, docsError: null });
+        try {
+          patchState(store, {
+            documents: await firstValueFrom(api.documents(id())),
+            docsLoading: false,
+          });
+        } catch (e) {
+          patchState(store, {
+            docsLoading: false,
+            docsError: toProblem(e).detail ?? 'Could not load documents',
+          });
+        }
+      },
+
+      async addDocument(
+        type: DocumentType,
+        fileId: string,
+        file?: { name: string; size: number; type: string },
+      ): Promise<void> {
+        const doc = await firstValueFrom(api.addDocument(id(), type, fileId, file));
+        patchState(store, { documents: [...store.documents(), doc] });
+      },
+
+      async verifyDocument(docId: string): Promise<void> {
+        const doc = await firstValueFrom(api.verifyDocument(id(), docId));
+        patchState(store, {
+          documents: store.documents().map((d) => (d.id === docId ? doc : d)),
+        });
+      },
+
+      async removeDocument(docId: string): Promise<void> {
+        await firstValueFrom(api.removeDocument(id(), docId));
+        patchState(store, { documents: store.documents().filter((d) => d.id !== docId) });
+      },
+
       async unlinkGuardian(guardianId: string): Promise<void> {
         await firstValueFrom(api.unlinkGuardian(id(), guardianId));
         const s = store.student()!;

@@ -4,7 +4,7 @@
 
 ## Next up
 
-**Phase 2 screens are done; M04 year-end promotion wizard shipped.** Next: student documents tab on the student profile (files owner type `student_document` exists). Admissions follow-ups: applicant notifications and document uploads (need a backend). Messaging shipped (F2.10). Not built yet: attendance leave requests and offline mark queue,
+**Phase 2 screens are done; M04 year-end promotion wizard shipped.** Student documents tab shipped (F: upload/verify/remove, backend D045). Next: admissions application documents (office drawer) + online-form uploads (backend D046); applicant notification templates show up automatically under Communication → Templates. Messaging shipped (F2.10). Not built yet: attendance leave requests and offline mark queue,
 standalone `/guardians` list page, bulk challan printing, a real-API E2E spec
 (gate on `E2E_API=1`).
 
