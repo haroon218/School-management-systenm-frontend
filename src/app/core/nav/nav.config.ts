@@ -144,7 +144,12 @@ export const ADMIN_NAV: NavSection[] = [
         label: 'Accounts',
         icon: 'landmark',
         link: '/accounts',
-        permissions: ['accounts.ledger.view'],
+        permissions: [
+          'accounts.ledger.view',
+          'accounts.setup.manage',
+          'accounts.journal.create',
+          'accounts.journal.approve',
+        ],
         module: 'M14',
       },
     ],
