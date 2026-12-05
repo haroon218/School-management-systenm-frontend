@@ -77,7 +77,19 @@ import {
     <ui-page-header
       [title]="s?.full_name ?? 'Student'"
       [breadcrumbs]="[{ label: 'Students', link: '/students' }, { label: s?.full_name ?? '…' }]"
-    />
+    >
+      @if (s) {
+        <a
+          uiButton
+          variant="outline"
+          icon="message-square"
+          routerLink="/messages"
+          [queryParams]="{ student: s.id, name: s.full_name }"
+          *hasPermission="'comms.message.send'"
+          >Message guardians</a
+        >
+      }
+    </ui-page-header>
 
     @if (store.error() && !s) {
       <ui-card>

@@ -18,6 +18,7 @@ const IMPLEMENTED = new Set([
   '/timetable',
   '/exams',
   '/communication',
+  '/messages',
   '/admissions',
   '/documents',
 ]);
@@ -154,6 +155,10 @@ export const routes: Routes = [
       {
         path: 'notices',
         loadChildren: () => import('./features/communication/my-notices.routes'),
+      },
+      {
+        path: 'messages',
+        loadChildren: () => import('./features/communication/messages.routes'),
       },
       ...(environment.production
         ? []

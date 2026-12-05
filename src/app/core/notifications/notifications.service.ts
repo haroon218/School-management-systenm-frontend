@@ -20,6 +20,8 @@ export interface AppNotification {
 export interface UnreadCounts {
   notifications: number;
   notices: number;
+  /** Conversations with unread messages. */
+  messages?: number;
 }
 
 const POLL_MS = 60_000;

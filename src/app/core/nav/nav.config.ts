@@ -150,6 +150,12 @@ export const ADMIN_NAV: NavSection[] = [
         module: 'M12',
       },
       {
+        label: 'Messages',
+        icon: 'message-square',
+        link: '/messages',
+        module: 'M12',
+      },
+      {
         label: 'Activities',
         icon: 'trophy',
         link: '/activities',

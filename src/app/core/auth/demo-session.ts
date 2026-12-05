@@ -77,6 +77,7 @@ export const DEMO_ME: Me = {
     'comms.announcement.manage',
     'comms.template.manage',
     'comms.delivery.view',
+    'comms.message.send',
     'admissions.enquiry.manage',
     'admissions.application.view',
     'admissions.application.manage',
