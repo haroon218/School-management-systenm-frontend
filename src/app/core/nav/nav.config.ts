@@ -278,6 +278,25 @@ export const ADMIN_NAV: NavSection[] = [
         module: 'M21',
       },
       {
+        label: 'Behaviour',
+        icon: 'scale',
+        link: '/behaviour',
+        permissions: [
+          'welfare.discipline.view',
+          'welfare.discipline.report',
+          'welfare.discipline.manage',
+          'welfare.behaviour.award',
+        ],
+        module: 'M21',
+      },
+      {
+        label: 'Behaviour',
+        icon: 'scale',
+        link: '/behaviour/my',
+        userTypes: ['guardian'],
+        module: 'M21',
+      },
+      {
         label: 'Certificates',
         icon: 'award',
         link: '/documents',
