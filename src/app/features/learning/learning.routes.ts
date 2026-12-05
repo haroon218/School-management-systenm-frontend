@@ -1,8 +1,8 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/auth/guards';
-import { CONTENT_VIEW, HW_VIEW } from './data-access/homework.perms';
+import { CONTENT_VIEW, HW_VIEW, PLAN_VIEW } from './data-access/homework.perms';
 
-/** `/learning` — homework (3.10), study materials and quizzes (3.11). */
+/** `/learning` — homework (3.10), study materials and quizzes (3.11), lesson plans and syllabus (3.12). */
 const routes: Routes = [
   {
     path: '',
@@ -32,6 +32,27 @@ const routes: Routes = [
     canMatch: [permissionGuard],
     data: { permissions: CONTENT_VIEW },
     loadComponent: () => import('./pages/quiz.page').then((m) => m.QuizPage),
+  },
+  {
+    path: 'plans',
+    title: 'Lesson plans',
+    canMatch: [permissionGuard],
+    data: { permissions: PLAN_VIEW },
+    loadComponent: () => import('./pages/plans.page').then((m) => m.PlansPage),
+  },
+  {
+    path: 'syllabus',
+    title: 'Syllabus coverage',
+    canMatch: [permissionGuard],
+    data: { permissions: PLAN_VIEW },
+    loadComponent: () => import('./pages/coverage.page').then((m) => m.CoveragePage),
+  },
+  {
+    path: 'syllabus/:classId/:subjectId',
+    title: 'Syllabus',
+    canMatch: [permissionGuard],
+    data: { permissions: PLAN_VIEW },
+    loadComponent: () => import('./pages/syllabus.page').then((m) => m.SyllabusPage),
   },
   // Families: the backend limits these to their own children; no permission needed.
   {

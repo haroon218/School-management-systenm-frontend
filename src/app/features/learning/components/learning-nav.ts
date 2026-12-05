@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, booleanAttribute, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
-import { CONTENT_VIEW, HW_VIEW } from '../data-access/homework.perms';
+import { CONTENT_VIEW, HW_VIEW, PLAN_VIEW } from '../data-access/homework.perms';
 
 /** Sub-navigation of the learning pages: staff, or the family portal. */
 @Component({
@@ -39,6 +39,8 @@ export class LearningNav {
       { label: 'Homework', link: '/learning', exact: true, perms: HW_VIEW },
       { label: 'Materials', link: '/learning/materials', exact: false, perms: CONTENT_VIEW },
       { label: 'Quizzes', link: '/learning/quizzes', exact: false, perms: CONTENT_VIEW },
+      { label: 'Lesson plans', link: '/learning/plans', exact: false, perms: PLAN_VIEW },
+      { label: 'Syllabus', link: '/learning/syllabus', exact: false, perms: PLAN_VIEW },
     ].filter((l) => this.auth.canAny(l.perms));
   }
 }
