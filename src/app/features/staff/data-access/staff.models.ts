@@ -204,3 +204,123 @@ export function employeePatch(before: Employee, after: EmployeeInput): EmployeeI
     out['qualifications'] = after.qualifications;
   return out as EmployeeInput;
 }
+
+// ── HR records (backend 3.2, D048) ──
+
+export interface Contract {
+  id: string;
+  type: EmploymentType;
+  start_date: string;
+  end_date: string | null;
+  /** Monthly gross reference in minor units; null when you can't see pay. */
+  salary_minor: number | null;
+  terms: string | null;
+  file_id: string | null;
+  file_name?: string;
+  is_current: boolean;
+  created_at: string;
+}
+
+export interface ContractInput {
+  type: EmploymentType;
+  start_date: string;
+  end_date?: string;
+  salary_minor?: number;
+  terms?: string;
+  file_id?: string;
+}
+
+export type EmployeeDocumentType =
+  | 'national_id'
+  | 'cv'
+  | 'degree'
+  | 'experience_letter'
+  | 'appointment_letter'
+  | 'contract'
+  | 'medical'
+  | 'police_verification'
+  | 'photo'
+  | 'other';
+
+export const EMPLOYEE_DOCUMENT_LABEL: Record<EmployeeDocumentType, string> = {
+  national_id: 'CNIC / national ID',
+  cv: 'CV / résumé',
+  degree: 'Degree or transcript',
+  experience_letter: 'Experience letter',
+  appointment_letter: 'Appointment letter',
+  contract: 'Signed contract',
+  medical: 'Medical certificate',
+  police_verification: 'Police verification',
+  photo: 'Photograph',
+  other: 'Other',
+};
+
+export const EMPLOYEE_DOCUMENT_TYPES = (
+  Object.keys(EMPLOYEE_DOCUMENT_LABEL) as EmployeeDocumentType[]
+).map((value) => ({ value, label: EMPLOYEE_DOCUMENT_LABEL[value] }));
+
+export interface EmployeeDocument {
+  id: string;
+  type: EmployeeDocumentType;
+  file_id: string;
+  file_name: string;
+  mime: string;
+  size_bytes: number;
+  verified_by: string | null;
+  verified_by_name?: string;
+  verified_at: string | null;
+  created_at: string;
+}
+
+export type ExitKind =
+  'resignation' | 'termination' | 'retirement' | 'contract_end' | 'death' | 'other';
+
+export const EXIT_KIND_LABEL: Record<ExitKind, string> = {
+  resignation: 'Resignation',
+  termination: 'Termination',
+  retirement: 'Retirement',
+  contract_end: 'Contract ended',
+  death: 'Death',
+  other: 'Other',
+};
+
+export type SettlementStatus = 'pending' | 'settled' | 'waived';
+
+export const SETTLEMENT_STATUS: Record<
+  SettlementStatus,
+  { label: string; tone: 'warning' | 'success' | 'neutral' }
+> = {
+  pending: { label: 'Settlement pending', tone: 'warning' },
+  settled: { label: 'Settled', tone: 'success' },
+  waived: { label: 'Waived', tone: 'neutral' },
+};
+
+export interface EmployeeExit {
+  kind: ExitKind;
+  notice_date: string | null;
+  last_working_day: string;
+  reason: string | null;
+  settlement_status: SettlementStatus;
+  settlement_note: string | null;
+  settled_by_name?: string;
+  settled_at: string | null;
+  recorded_by_name?: string;
+  created_at: string;
+  leave_cancelled?: number;
+}
+
+export interface ExitInput {
+  kind: ExitKind;
+  notice_date?: string;
+  last_working_day: string;
+  reason?: string;
+}
+
+/** Friendly messages for HR records problem codes. */
+export const HR_RECORD_ERRORS: Record<string, string> = {
+  contract_overlap: 'This contract overlaps another one. Adjust the dates.',
+  already_exited: 'An exit is already recorded for this person.',
+  exit_settled: 'The final settlement is done, so the exit can’t be undone.',
+  exit_recorded: 'This person has a recorded exit. Undo the exit on the Exit tab instead.',
+  not_ready: 'Upload the file first; a file can be attached once.',
+};

@@ -18,26 +18,30 @@ import {
   DOCUMENT_MAX_BYTES,
   DOCUMENT_TYPE_LABEL,
   DOCUMENT_TYPES,
-  type DocumentType,
 } from './document-types';
 import { FileUploadService, type FileOwnerType } from './file-upload.service';
 
 export interface DocumentUploadData {
   /** e.g. "Ali Raza" — shown under the title. */
   subject: string;
-  ownerType: Extract<FileOwnerType, 'student_document' | 'application_document'>;
+  ownerType: Extract<
+    FileOwnerType,
+    'student_document' | 'application_document' | 'employee_document'
+  >;
+  /** Document types to offer; defaults to the student/applicant list (D045). */
+  types?: readonly { value: string; label: string }[];
   /** Links the finished upload to the record; rejects with the HTTP error. */
-  attach: (
-    type: DocumentType,
+  attach(
+    type: string,
     fileId: string,
     file: { name: string; size: number; type: string },
-  ) => Promise<unknown>;
+  ): Promise<unknown>;
   /** Friendly messages by problem code. */
   errors?: Record<string, string>;
 }
 
 /**
- * Upload one typed document (birth certificate, previous school record, …) for a student or an applicant:
+ * Upload one typed document (birth certificate, CNIC, degree, …) for a student, an applicant or a staff member:
  * pick the type and file, upload straight to storage, then attach it. Closes with true once attached.
  */
 @Component({
@@ -57,8 +61,8 @@ export interface DocumentUploadData {
       <div class="flex flex-col gap-4">
         <ui-form-field label="Document type" for="doc-type" required>
           <select uiSelect id="doc-type" [(ngModel)]="type" [disabled]="saving()">
-            @for (t of types; track t) {
-              <option [value]="t">{{ labels[t] }}</option>
+            @for (t of types; track t.value) {
+              <option [value]="t.value">{{ t.label }}</option>
             }
           </select>
         </ui-form-field>
@@ -94,12 +98,12 @@ export class DocumentUploadDrawer {
   private readonly files = inject(FileUploadService);
   private readonly auth = inject(AuthService);
 
-  protected readonly types = DOCUMENT_TYPES;
-  protected readonly labels = DOCUMENT_TYPE_LABEL;
+  protected readonly types =
+    this.data.types ?? DOCUMENT_TYPES.map((t) => ({ value: t, label: DOCUMENT_TYPE_LABEL[t] }));
   protected readonly accept = DOCUMENT_ACCEPT;
   protected readonly maxBytes = DOCUMENT_MAX_BYTES;
 
-  protected type: DocumentType = 'birth_certificate';
+  protected type: string = this.types[0]?.value ?? 'other';
   protected readonly file = signal<File | null>(null);
   protected readonly items = signal<UploadItem[]>([]);
   protected readonly saving = signal(false);

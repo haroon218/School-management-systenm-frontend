@@ -29,16 +29,22 @@ import {
   type TabItem,
 } from '../../../shared/ui';
 import { EmployeeDrawer, type EmployeeDrawerData } from '../components/employee.drawer';
+import { StaffContracts } from '../components/staff-contracts';
+import { StaffDocuments } from '../components/staff-documents';
+import { StaffExit } from '../components/staff-exit';
 import { StatusDrawer, type StatusDrawerData } from '../components/status.drawer';
 import { EmployeeStore } from '../data-access/employee.store';
 import { EMPLOYEE_STATUS, TYPE_LABEL, tenure } from '../data-access/staff.models';
 
-/** /staff/:id — an employee's profile, what they teach, and status changes. */
+/** /staff/:id — an employee's profile, what they teach, contracts, documents and exit. */
 @Component({
   selector: 'app-staff-detail-page',
   imports: [
     DatePipe,
     RouterLink,
+    StaffContracts,
+    StaffDocuments,
+    StaffExit,
     UiAvatar,
     UiBadge,
     UiButton,
@@ -249,14 +255,14 @@ import { EMPLOYEE_STATUS, TYPE_LABEL, tenure } from '../data-access/staff.models
             </div>
           }
         }
-        @case ('more') {
-          <ui-card>
-            <ui-empty-state
-              icon="sparkles"
-              title="Contract, salary, attendance and leave"
-              description="These arrive with the HR & payroll phase. The profile above is already used by Academics for teacher assignments."
-            />
-          </ui-card>
+        @case ('contracts') {
+          <app-staff-contracts [employee]="e" (changed)="store.load(id())" />
+        }
+        @case ('documents') {
+          <app-staff-documents [employee]="e" />
+        }
+        @case ('exit') {
+          <app-staff-exit [employee]="e" (changed)="store.load(id())" />
         }
       }
     }
@@ -280,7 +286,11 @@ export class StaffDetailPage {
     const t: TabItem[] = [{ id: 'profile', label: 'Profile' }];
     if (e?.is_teaching || this.store.assignments().length)
       t.push({ id: 'teaching', label: 'Teaching', count: this.store.teaching().length });
-    t.push({ id: 'more', label: 'HR records' });
+    t.push(
+      { id: 'contracts', label: 'Contracts' },
+      { id: 'documents', label: 'Documents' },
+      { id: 'exit', label: 'Exit' },
+    );
     return t;
   });
 

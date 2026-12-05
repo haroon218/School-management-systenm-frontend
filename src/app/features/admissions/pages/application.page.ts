@@ -12,7 +12,11 @@ import {
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
-import { DOCUMENT_TYPE_LABEL, fileSize } from '../../../core/files/document-types';
+import {
+  DOCUMENT_TYPE_LABEL,
+  fileSize,
+  type DocumentType,
+} from '../../../core/files/document-types';
 import {
   DocumentUploadDrawer,
   type DocumentUploadData,
@@ -549,7 +553,7 @@ export class ApplicationPage {
       subject: `${this.name()} · ${this.app()!.application_no}`,
       ownerType: 'application_document',
       attach: async (type, fileId, file) => {
-        const doc = await firstValueFrom(this.api.addDocument(id, type, fileId, file));
+        const doc = await firstValueFrom(this.api.addDocument(id, type as DocumentType, fileId, file));
         this.docs.update((d) => [...(d ?? []), doc]);
       },
       errors: ADM_ERRORS,

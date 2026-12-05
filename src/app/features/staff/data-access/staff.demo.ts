@@ -1,10 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import type { ListResponse } from '../../../core/http/api.models';
+import { addDays, todayIso } from '../../../shared/ui/date-picker/date-utils';
 import type {
+  Contract,
+  ContractInput,
   Department,
   Designation,
   Employee,
+  EmployeeDocument,
+  EmployeeExit,
   EmployeeInput,
+  ExitInput,
+  SettlementStatus,
   EmployeeStatus,
   EmployeeSummary,
   SectionRef,
@@ -273,6 +280,9 @@ export class StaffDemoBackend {
   setStatus(id: string, status: EmployeeStatus, exitDate?: string): Employee {
     const e = this.get(id);
     const leaving = status === 'resigned' || status === 'terminated';
+    this.seedRecords(e);
+    if (!leaving && this.exits.has(id))
+      throw fail(409, 'exit_recorded', 'This person has a recorded exit; undo the exit instead.');
     if (leaving && !exitDate)
       throw fail(422, 'required', 'An exit date is required when someone leaves.', 'exit_date');
     if (leaving && exitDate! < e.joining_date)
@@ -353,5 +363,260 @@ export class StaffDemoBackend {
       ...s
     } = e;
     return s;
+  }
+
+  // ── HR records (D048) ──
+
+  private contractsBy = new Map<string, Contract[]>();
+  private docsBy = new Map<string, EmployeeDocument[]>();
+  private exits = new Map<string, EmployeeExit & { previous: EmployeeStatus }>();
+
+  private seedRecords(e: Employee): Contract[] {
+    let list = this.contractsBy.get(e.id);
+    if (list) return list;
+    const pay = 6500000 + (Number(e.id.replace(/\D/g, '')) || 0) * 350000;
+    const mk = (
+      type: Contract['type'],
+      start: string,
+      end: string | null,
+      salary: number,
+    ): Contract => ({
+      id: nid('ctr'),
+      type,
+      start_date: start,
+      end_date: end,
+      salary_minor: salary,
+      terms: null,
+      file_id: null,
+      is_current: false,
+      created_at: `${start}T09:00:00Z`,
+    });
+    list =
+      e.id === 'emp-1'
+        ? [
+            mk('probation', e.joining_date, addDays(e.joining_date, 180), 5500000),
+            mk('permanent', addDays(e.joining_date, 181), e.exit_date, pay),
+          ]
+        : [mk(e.employment_type, e.joining_date, e.exit_date, pay)];
+    if (e.id === 'emp-1') list[1].terms = 'Three months’ notice either side.';
+    this.contractsBy.set(e.id, list);
+    if (e.id === 'emp-1')
+      this.docsBy.set(e.id, [
+        this.doc('national_id', 'ayesha-cnic.pdf', true),
+        this.doc('degree', 'ma-english-degree.pdf', false),
+      ]);
+    if (e.id === 'emp-old' && !this.exits.has(e.id))
+      this.exits.set(e.id, {
+        kind: 'resignation',
+        notice_date: '2023-05-31',
+        last_working_day: '2023-06-30',
+        reason: 'Joined a school in Islamabad.',
+        settlement_status: 'settled',
+        settlement_note: 'Final salary and leave encashment paid.',
+        settled_by_name: 'Kashif Iqbal',
+        settled_at: '2023-07-05T10:00:00Z',
+        recorded_by_name: 'Sana Malik',
+        created_at: '2023-05-31T10:00:00Z',
+        previous: 'active',
+      });
+    return list;
+  }
+
+  private doc(type: EmployeeDocument['type'], name: string, verified: boolean): EmployeeDocument {
+    return {
+      id: nid('edoc'),
+      type,
+      file_id: nid('f'),
+      file_name: name,
+      mime: 'application/pdf',
+      size_bytes: 180_000,
+      verified_by: verified ? 'usr-owner' : null,
+      verified_by_name: verified ? 'Sana Malik' : undefined,
+      verified_at: verified ? '2024-01-10T09:00:00Z' : null,
+      created_at: '2024-01-09T09:00:00Z',
+    };
+  }
+
+  private withCurrent(list: Contract[]): Contract[] {
+    const today = todayIso();
+    return [...list]
+      .sort((a, b) => b.start_date.localeCompare(a.start_date))
+      .map((c) => ({
+        ...c,
+        is_current: c.start_date <= today && (!c.end_date || c.end_date >= today),
+      }));
+  }
+
+  private syncType(e: Employee): void {
+    const cur = this.withCurrent(this.seedRecords(e)).find((c) => c.is_current);
+    if (cur) e.employment_type = cur.type;
+  }
+
+  contracts(id: string): Contract[] {
+    return this.withCurrent(this.seedRecords(this.get(id)));
+  }
+
+  saveContract(id: string, contractId: string | null, input: ContractInput): Contract {
+    const e = this.get(id);
+    const list = this.seedRecords(e);
+    if (input.end_date && input.end_date < input.start_date)
+      throw fail(422, 'after', 'The contract ends before it starts.', 'end_date');
+    if (input.start_date < e.joining_date)
+      throw fail(422, 'after', 'A contract can’t start before the joining date.', 'start_date');
+    if (!contractId) {
+      const open = list.find((c) => !c.end_date && c.start_date < input.start_date);
+      if (open) open.end_date = addDays(input.start_date, -1);
+    }
+    const end = input.end_date ?? '9999-12-31';
+    if (
+      list.some(
+        (c) =>
+          c.id !== contractId &&
+          c.start_date <= end &&
+          (c.end_date ?? '9999-12-31') >= input.start_date,
+      )
+    )
+      throw fail(
+        409,
+        'contract_overlap',
+        'This contract overlaps another contract of the same person.',
+      );
+    const fields = {
+      type: input.type,
+      start_date: input.start_date,
+      end_date: input.end_date ?? null,
+      salary_minor: input.salary_minor ?? null,
+      terms: input.terms ?? null,
+      file_id: input.file_id ?? null,
+    };
+    let c = list.find((x) => x.id === contractId);
+    if (contractId && !c) throw fail(404, 'not_found', 'Contract not found.');
+    if (c) Object.assign(c, fields);
+    else {
+      c = { id: nid('ctr'), ...fields, is_current: false, created_at: new Date().toISOString() };
+      list.push(c);
+    }
+    this.syncType(e);
+    return this.contracts(id).find((x) => x.id === c!.id)!;
+  }
+
+  deleteContract(id: string, contractId: string): null {
+    const e = this.get(id);
+    this.contractsBy.set(
+      id,
+      this.seedRecords(e).filter((c) => c.id !== contractId),
+    );
+    this.syncType(e);
+    return null;
+  }
+
+  documents(id: string): EmployeeDocument[] {
+    this.seedRecords(this.get(id));
+    return this.docsBy.get(id) ?? [];
+  }
+
+  addDocument(
+    id: string,
+    type: string,
+    _fileId: string,
+    file: { name: string; size: number; type: string },
+  ): EmployeeDocument {
+    const d = {
+      ...this.doc(type as EmployeeDocument['type'], file.name, false),
+      mime: file.type || 'application/pdf',
+      size_bytes: file.size,
+      created_at: new Date().toISOString(),
+    };
+    this.docsBy.set(id, [...this.documents(id), d]);
+    return d;
+  }
+
+  verifyDocument(id: string, docId: string): EmployeeDocument {
+    const d = this.documents(id).find((x) => x.id === docId);
+    if (!d) throw fail(404, 'not_found', 'Document not found.');
+    if (!d.verified_at)
+      Object.assign(d, {
+        verified_by: 'usr-owner',
+        verified_by_name: 'Sana Malik',
+        verified_at: new Date().toISOString(),
+      });
+    return d;
+  }
+
+  removeDocument(id: string, docId: string): null {
+    this.docsBy.set(
+      id,
+      this.documents(id).filter((d) => d.id !== docId),
+    );
+    return null;
+  }
+
+  exit(id: string): EmployeeExit | null {
+    this.seedRecords(this.get(id));
+    const x = this.exits.get(id);
+    if (!x) return null;
+    const { previous: _p, ...out } = x;
+    return out;
+  }
+
+  recordExit(id: string, input: ExitInput): EmployeeExit {
+    const e = this.get(id);
+    if (this.exits.has(id) || e.status === 'resigned' || e.status === 'terminated')
+      throw fail(409, 'already_exited', 'An exit is already recorded for this person.');
+    if (input.last_working_day < e.joining_date)
+      throw fail(
+        422,
+        'after',
+        'The last working day can’t be before the joining date.',
+        'last_working_day',
+      );
+    if (input.notice_date && input.notice_date > input.last_working_day)
+      throw fail(422, 'before', 'Notice can’t be given after the last working day.', 'notice_date');
+    this.exits.set(id, {
+      kind: input.kind,
+      notice_date: input.notice_date ?? null,
+      last_working_day: input.last_working_day,
+      reason: input.reason ?? null,
+      settlement_status: 'pending',
+      settlement_note: null,
+      settled_at: null,
+      recorded_by_name: 'Sana Malik',
+      created_at: new Date().toISOString(),
+      previous: e.status,
+    });
+    for (const c of this.seedRecords(e))
+      if (
+        c.start_date <= input.last_working_day &&
+        (!c.end_date || c.end_date > input.last_working_day)
+      )
+        c.end_date = input.last_working_day;
+    Object.assign(e, {
+      status: input.kind === 'termination' ? 'terminated' : 'resigned',
+      exit_date: input.last_working_day,
+    });
+    return { ...this.exit(id)!, leave_cancelled: 0 };
+  }
+
+  settleExit(id: string, status: SettlementStatus, note?: string): EmployeeExit {
+    const x = this.exits.get(id);
+    if (!x) throw fail(404, 'not_found', 'Exit not found.');
+    Object.assign(x, {
+      settlement_status: status,
+      settlement_note: note || null,
+      settled_by_name: status === 'pending' ? undefined : 'Sana Malik',
+      settled_at: status === 'pending' ? null : new Date().toISOString(),
+    });
+    return this.exit(id)!;
+  }
+
+  undoExit(id: string): Employee {
+    const e = this.get(id);
+    const x = this.exits.get(id);
+    if (!x) throw fail(404, 'not_found', 'Exit not found.');
+    if (x.settlement_status !== 'pending')
+      throw fail(409, 'exit_settled', 'The final settlement is done; the exit can’t be undone.');
+    this.exits.delete(id);
+    Object.assign(e, { status: x.previous, exit_date: null });
+    return e;
   }
 }

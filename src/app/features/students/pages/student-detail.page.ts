@@ -13,7 +13,11 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TenantContext } from '../../../core/auth/tenant-context';
-import { DOCUMENT_TYPE_LABEL, fileSize } from '../../../core/files/document-types';
+import {
+  DOCUMENT_TYPE_LABEL,
+  fileSize,
+  type DocumentType,
+} from '../../../core/files/document-types';
 import {
   DocumentUploadDrawer,
   type DocumentUploadData,
@@ -602,7 +606,7 @@ export class StudentDetailPage {
     const data: DocumentUploadData = {
       subject: this.store.student()!.full_name,
       ownerType: 'student_document',
-      attach: (type, fileId, file) => this.store.addDocument(type, fileId, file),
+      attach: (type, fileId, file) => this.store.addDocument(type as DocumentType, fileId, file),
       errors: STUDENT_ERRORS,
     };
     this.drawers
