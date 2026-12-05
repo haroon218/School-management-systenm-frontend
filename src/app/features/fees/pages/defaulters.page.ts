@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { TenantContext } from '../../../core/auth/tenant-context';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import {
@@ -14,11 +15,20 @@ import {
   UiPageHeader,
   UiPagination,
   UiSelect,
+  DialogService,
+  ToastService,
   type TableColumn,
 } from '../../../shared/ui';
+import { RemindersDialog, type RemindersDialogData } from '../components/reminders.dialog';
+import { PaymentsApi } from '../data-access/payments.api';
 import { FeesNav } from '../components/fees-nav';
 import { DefaultersStore } from '../data-access/defaulters.store';
-import { type Defaulter, OVERDUE_BUCKETS, daysTone } from '../data-access/payments.models';
+import {
+  type Defaulter,
+  OVERDUE_BUCKETS,
+  type ReminderResult,
+  daysTone,
+} from '../data-access/payments.models';
 
 /** /fees/defaulters — students with overdue fees, longest overdue first, with the payer's phone. */
 @Component({
@@ -47,7 +57,17 @@ import { type Defaulter, OVERDUE_BUCKETS, daysTone } from '../data-access/paymen
       title="Defaulters"
       description="Students with unpaid invoices past their due date, longest overdue first."
       [breadcrumbs]="[{ label: 'Fees', link: '/fees' }, { label: 'Defaulters' }]"
-    />
+    >
+      <button
+        uiButton
+        variant="outline"
+        icon="send"
+        *hasPermission="'fees.reminder.send'"
+        (click)="remind()"
+      >
+        Send reminders
+      </button>
+    </ui-page-header>
     <app-fees-nav />
 
     <ui-filter-bar
@@ -213,6 +233,10 @@ import { type Defaulter, OVERDUE_BUCKETS, daysTone } from '../data-access/paymen
 export class DefaultersPage {
   protected readonly store = inject(DefaultersStore);
   private readonly router = inject(Router);
+  private readonly api = inject(PaymentsApi);
+  private readonly ctx = inject(TenantContext);
+  private readonly dialogs = inject(DialogService);
+  private readonly toast = inject(ToastService);
   protected readonly buckets = OVERDUE_BUCKETS;
   protected readonly tone = daysTone;
   protected readonly columns: TableColumn<Defaulter & { actions?: never }>[] = [
@@ -233,5 +257,29 @@ export class DefaultersPage {
 
   protected open(d: Defaulter): void {
     void this.router.navigate(['/fees/ledger', d.student_id]);
+  }
+
+  protected remind(): void {
+    const f = this.store.filters();
+    const cls = this.store.classes().find((c) => c.id === f.class_id);
+    const sec = this.store.classSections().find((x) => x.id === f.section_id);
+    const scopeLabel = cls ? `${cls.name}${sec ? ' · Section ' + sec.name : ''}` : 'all classes';
+    this.dialogs
+      .open<ReminderResult, RemindersDialogData, RemindersDialog>(RemindersDialog, {
+        scope: {
+          branch_id: this.ctx.branchId() ?? undefined,
+          class_id: f.class_id || undefined,
+          section_id: f.section_id || undefined,
+          min_days: f.min_days || undefined,
+        },
+        scopeLabel,
+        send: (r) => this.api.sendReminders(r),
+      })
+      .closed.subscribe((res) => {
+        if (res)
+          this.toast.success(
+            `Reminders sent for ${res.students} ${res.students === 1 ? 'student' : 'students'}`,
+          );
+      });
   }
 }

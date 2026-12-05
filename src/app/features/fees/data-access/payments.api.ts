@@ -16,6 +16,8 @@ import { PaymentsDemoBackend } from './payments.demo';
 import type {
   AccountantDashboard,
   Defaulter,
+  ReminderRequest,
+  ReminderResult,
   DefaulterFilters,
   Ledger,
   Payment,
@@ -193,6 +195,16 @@ export class PaymentsApi {
         params: cleanParams({ ...f }),
         context: silent(),
       })
+    );
+  }
+
+  /** Reminds guardians of fees due soon or overdue; `dry_run` only counts. */
+  sendReminders(r: ReminderRequest): Observable<ReminderResult> {
+    return (
+      this.demo((d) => d.sendReminders(r)) ??
+      this.http
+        .post<ItemResponse<ReminderResult>>(`${this.api}/fee-reminders`, r, { context: silent() })
+        .pipe(map((x) => x.data))
     );
   }
 

@@ -15,6 +15,8 @@ import type {
   PaymentRequest,
   PaymentSummary,
   PayerProfile,
+  ReminderRequest,
+  ReminderResult,
 } from './payments.models';
 
 let seq = 7000;
@@ -363,6 +365,43 @@ export class PaymentsDemoBackend {
   }
 
   // ── Defaulters ──────────────────────────────────────────────────────────
+  /** Counts the students a reminder run reaches (the demo sends nothing). */
+  sendReminders(r: ReminderRequest): ReminderResult {
+    const out: ReminderResult = {
+      kind: r.kind,
+      students: 0,
+      invoices: 0,
+      balance_minor: 0,
+      dry_run: !!r.dry_run,
+    };
+    const today = todayIso();
+    const to = new Date(Date.UTC(1970, 0, day(today) + (r.within_days ?? 3)))
+      .toISOString()
+      .slice(0, 10);
+    const minDays = Math.max(1, r.min_days ?? 1);
+    const seen = new Set<string>();
+    for (const i of this.inv.invoices) {
+      if (i.status === 'void' || i.balance_minor <= 0) continue;
+      const hit =
+        r.kind === 'due'
+          ? i.due_date >= today && i.due_date <= to
+          : day(today) - day(i.due_date) >= minDays;
+      if (!hit || (r.academic_year_id && i.academic_year_id !== r.academic_year_id)) continue;
+      const s = this.inv.student(i.student_id);
+      if (!s || (r.student_ids?.length && !r.student_ids.includes(s.id))) continue;
+      if (
+        (r.class_id && s.class_id !== r.class_id) ||
+        (r.section_id && s.section_id !== r.section_id)
+      )
+        continue;
+      seen.add(s.id);
+      out.invoices++;
+      out.balance_minor += i.balance_minor;
+    }
+    out.students = seen.size;
+    return out;
+  }
+
   defaulters(f: DefaulterFilters, limit = 25, cursor?: string): ListResponse<Defaulter> {
     const today = todayIso();
     const q = f.q?.trim().toLowerCase();

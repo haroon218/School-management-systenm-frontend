@@ -135,6 +135,18 @@ describe('PaymentsDemoBackend', () => {
     expect(long.every((d) => d.days_overdue >= 60)).toBe(true);
   });
 
+  it('counts overdue reminders like the defaulters list', () => {
+    const { pay } = make();
+    const defs = pay.defaulters({ min_days: 1 }, 1000).data;
+    const r = pay.sendReminders({ kind: 'overdue', dry_run: true });
+    expect(r.students).toBe(defs.length);
+    expect(r.balance_minor).toBe(defs.reduce((a, d) => a + d.overdue_minor, 0));
+    expect(r.dry_run).toBe(true);
+    const due = pay.sendReminders({ kind: 'due', within_days: 60 });
+    expect(due.kind).toBe('due');
+    expect(due.dry_run).toBe(false);
+  });
+
   it('summarises the desk: ageing buckets add up, today matches its modes', () => {
     const { pay } = make();
     const d = pay.accountantDashboard();

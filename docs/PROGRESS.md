@@ -5,7 +5,7 @@
 ## Next up
 
 **Phase 2 screens are done; M04 year-end promotion wizard shipped.** Next: student documents tab on the student profile (files owner type `student_document` exists). Admissions follow-ups: applicant notifications and document uploads (need a backend). Also open: messaging threads (`/communication/messages`, needs a backend). Not built yet: attendance leave requests and offline mark queue,
-standalone `/guardians` list page, bulk challan printing, bulk reminders from defaulters, a real-API E2E spec
+standalone `/guardians` list page, bulk challan printing, a real-API E2E spec
 (gate on `E2E_API=1`).
 
 ## Phase 0 — Foundation ✅
@@ -42,19 +42,21 @@ standalone `/guardians` list page, bulk challan printing, bulk reminders from de
 
 ## Phase 2
 
-| #    | Item                                                                                     | Module | Backend dep | Status |
-| ---- | ---------------------------------------------------------------------------------------- | ------ | ----------- | ------ |
-| F2.1 | Attendance: today, mark register, monthly register + CSV, student summary, staff         | M08    | 2.1         | ✅     |
-| F2.2 | Timetable: periods, week grids, substitutions; per-period attendance                     | M09    | 2.2         | ✅     |
-| F2.3 | Exams: grading setup, date sheets, marks entry grid, moderation                          | M10    | 2.3         | ✅     |
-| F2.4 | Results: compute/publish/lock, ranks, remarks, combined results, report cards            | M10    | 2.4         | ✅     |
-| F2.5 | Communication: notices + receipts, templates, delivery log, bell, my notices             | M12    | 2.5         | ✅     |
-| F2.6 | Admissions: enquiry board, applications, test/decision/enrol, seats, online form         | M05    | 2.6         | ✅     |
-| F2.7 | Certificates: templates designer, bulk issue, register, print/PDF, revoke, public verify | M22    | 2.7         | ✅     |
-| F2.8 | Year-end promotion wizard (promote/detain/graduate/leave, exam suggestions)              | M04    | D041        | ✅     |
+| #    | Item                                                                                     | Module | Backend dep   | Status |
+| ---- | ---------------------------------------------------------------------------------------- | ------ | ------------- | ------ |
+| F2.1 | Attendance: today, mark register, monthly register + CSV, student summary, staff         | M08    | 2.1           | ✅     |
+| F2.2 | Timetable: periods, week grids, substitutions; per-period attendance                     | M09    | 2.2           | ✅     |
+| F2.3 | Exams: grading setup, date sheets, marks entry grid, moderation                          | M10    | 2.3           | ✅     |
+| F2.4 | Results: compute/publish/lock, ranks, remarks, combined results, report cards            | M10    | 2.4           | ✅     |
+| F2.5 | Communication: notices + receipts, templates, delivery log, bell, my notices             | M12    | 2.5           | ✅     |
+| F2.6 | Admissions: enquiry board, applications, test/decision/enrol, seats, online form         | M05    | 2.6           | ✅     |
+| F2.7 | Certificates: templates designer, bulk issue, register, print/PDF, revoke, public verify | M22    | 2.7           | ✅     |
+| F2.9 | Fee reminders from defaulters (overdue / due soon, dry-run count, send)                  | M12    | fee-reminders | ✅     |
+| F2.8 | Year-end promotion wizard (promote/detain/graduate/leave, exam suggestions)              | M04    | D041          | ✅     |
 
 ## Session log (newest first)
 
+- 2026-12-05 — F2.9 Fee reminders: "Send reminders" on `/fees/defaulters` (`fees.reminder.send`) opens a dialog: overdue (uses the list's class/section/overdue-days filters) or due within N days, live dry-run count (students, invoices, open balance), then send (`POST /fee-reminders`). Demo backend counts. 195 tests, 21 E2E green.
 - 2026-12-05 — F2.8 Year-end promotion (M04, D041): `/students/promotion` (button on the students list, `students.promotion.manage`): from/into year pickers (into = later planned/active years), class list with progress, per-class roster with decision + next-year section per student, "set everyone to" and bulk section, optional "Suggest from <exam aggregation>" (exam suggestions overlaid, `review` keeps the default), leave reason, overfull-section warning, confirm then all-or-nothing apply. Demo: planned year 2027–28 at Main Campus. 194 tests, 20 E2E green.
 - 2026-12-05 — F2.7 Certificates (M22): nav “Certificates” (`/documents`), `/documents/issued` (register with valid/revoked tabs, type filter, search, load more; issue drawer with student search + add all, the template's custom fields, issue date and live preview; after issuing, print or download the batch), `/documents/issued/:id` (sandboxed page preview, verification link + copy, print, PDF, revoke with reason), `/documents/templates` (cards, starter templates, issue from a template), `/documents/templates/:id|new` (designer: placeholder picker inserting at the cursor, custom fields, paper/orientation, active switch, debounced live preview), public `/verify/:school/:code`. Demo backend renders certificates in memory (same escaping as the server). Icon `award`. 189 tests, 19 E2E green.
 

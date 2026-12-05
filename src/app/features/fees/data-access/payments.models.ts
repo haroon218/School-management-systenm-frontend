@@ -147,6 +147,31 @@ export interface DefaulterFilters {
   branch_id?: string;
 }
 
+export type ReminderKind = 'due' | 'overdue';
+
+/** `POST /fee-reminders`: remind guardians of fees due soon or overdue (one per student per kind per day). */
+export interface ReminderRequest {
+  kind: ReminderKind;
+  branch_id?: string;
+  academic_year_id?: string;
+  class_id?: string;
+  section_id?: string;
+  student_ids?: string[];
+  /** due: invoices due from today to today + within_days. */
+  within_days?: number;
+  /** overdue: due at least min_days ago (≥ 1). */
+  min_days?: number;
+  dry_run?: boolean;
+}
+
+export interface ReminderResult {
+  kind: ReminderKind;
+  students: number;
+  invoices: number;
+  balance_minor: number;
+  dry_run: boolean;
+}
+
 /** What the cashier needs about the student being paid for (from the student 360°). */
 export interface PayerProfile {
   id: string;
