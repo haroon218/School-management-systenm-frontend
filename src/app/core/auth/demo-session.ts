@@ -26,6 +26,7 @@ export const DEMO_ME: Me = {
     'students.student.delete',
     'students.student.export',
     'students.guardian.manage',
+    'students.promotion.manage',
     'academics.structure.view',
     'academics.structure.manage',
     'academics.assignment.manage',
@@ -90,6 +91,14 @@ export const DEMO_ME: Me = {
     { id: 'b-north', name: 'North Campus', code: 'NORTH', is_main: false },
   ],
   academic_years: [
+    {
+      id: 'y-2728',
+      branch_id: 'b-main',
+      name: '2027–28',
+      status: 'planned',
+      start_date: '2027-04-01',
+      end_date: '2028-03-31',
+    },
     {
       id: 'y-2627',
       branch_id: 'b-main',

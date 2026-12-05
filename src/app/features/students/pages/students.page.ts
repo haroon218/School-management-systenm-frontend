@@ -55,6 +55,15 @@ import {
       <a
         uiButton
         variant="outline"
+        icon="graduation-cap"
+        routerLink="/students/promotion"
+        *hasPermission="'students.promotion.manage'"
+      >
+        Year-end promotion
+      </a>
+      <a
+        uiButton
+        variant="outline"
         icon="upload"
         routerLink="/students/import"
         *hasPermission="'students.student.export'"

@@ -11,6 +11,14 @@ import {
 } from '../../../core/http/api.models';
 import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import type { ImportRequest, StudentImport } from './import.models';
+import type {
+  AggregationOption,
+  PromoOverview,
+  PromoRequest,
+  PromoResult,
+  PromoStudent,
+  PromoSuggestion,
+} from './promotion.models';
 import { StudentsDemoBackend } from './students.demo';
 import type {
   ClassOption,
@@ -166,6 +174,70 @@ export class StudentsApi {
     return (
       this.demo((d) => d.commitImport(id, skipInvalid)) ??
       this.send('POST', `/students/imports/${id}/commit`, { skip_invalid: skipInvalid })
+    );
+  }
+
+  // ── Year-end promotion (M04, D041) ──────────────────────────────────────
+  promotionOverview(fromYearId: string, toYearId: string): Observable<PromoOverview> {
+    return (
+      this.demo((d) => d.promotionOverview(fromYearId, toYearId)) ??
+      this.http
+        .get<ItemResponse<PromoOverview>>(`${this.api}/promotions`, {
+          params: cleanParams({ from_year_id: fromYearId, to_year_id: toYearId }),
+          context: silent(),
+        })
+        .pipe(map((r) => r.data))
+    );
+  }
+
+  promotionRoster(
+    fromYearId: string,
+    toYearId: string,
+    classId: string,
+  ): Observable<PromoStudent[]> {
+    return (
+      this.demo((d) => d.promotionRoster(fromYearId, toYearId, classId)) ??
+      this.http
+        .get<ItemResponse<{ items: PromoStudent[] }>>(`${this.api}/promotions/roster`, {
+          params: cleanParams({
+            from_year_id: fromYearId,
+            to_year_id: toYearId,
+            class_id: classId,
+          }),
+          context: silent(),
+        })
+        .pipe(map((r) => r.data.items))
+    );
+  }
+
+  applyPromotion(req: PromoRequest): Observable<PromoResult> {
+    return this.demo((d) => d.applyPromotion(req)) ?? this.send('POST', '/promotions', req);
+  }
+
+  /** Exam aggregations of the year (for result-based suggestions; needs exams results access). */
+  aggregations(branchId: string, yearId: string): Observable<AggregationOption[]> {
+    return (
+      this.demo((d) => d.aggregations(yearId)) ??
+      this.http
+        .get<ItemResponse<{ items: AggregationOption[] }>>(`${this.api}/exams/aggregations`, {
+          params: cleanParams({ branch_id: branchId, academic_year_id: yearId }),
+          context: silent(),
+        })
+        .pipe(map((r) => r.data.items.filter((a) => a.status !== 'draft')))
+    );
+  }
+
+  promotionSuggestions(aggregationId: string): Observable<PromoSuggestion[]> {
+    return (
+      this.demo((d) => d.promotionSuggestions(aggregationId)) ??
+      this.http
+        .get<ItemResponse<PromoSuggestion[]>>(
+          `${this.api}/exams/aggregations/${aggregationId}/promotion`,
+          {
+            context: silent(),
+          },
+        )
+        .pipe(map((r) => r.data))
     );
   }
 }

@@ -121,4 +121,50 @@ describe('StudentsDemoBackend CSV import', () => {
       vi.useRealTimers();
     }
   });
+
+  it('promotes a class into the planned year, all or nothing', () => {
+    const d = new StudentsDemoBackend();
+    const ov = d.promotionOverview('y-2627', 'y-2728');
+    const cls = ov.classes.find((c) => c.next_class_id && c.active > 1)!;
+    const roster = d.promotionRoster('y-2627', 'y-2728', cls.id);
+    expect(roster.length).toBe(cls.active);
+    const sec = ov.sections.find((s) => s.class_id === cls.next_class_id)!;
+    // A bad row refuses the whole batch.
+    const bad = roster.map((r, i) => ({
+      enrollment_id: r.enrollment_id,
+      action: 'promote' as const,
+      class_id: cls.next_class_id,
+      section_id: i === 0 ? 'nope' : sec.id,
+    }));
+    expect(
+      code(() => d.applyPromotion({ from_year_id: 'y-2627', to_year_id: 'y-2728', items: bad })),
+    ).toBeTruthy();
+    expect(d.promotionRoster('y-2627', 'y-2728', cls.id).every((r) => !r.already_placed)).toBe(
+      true,
+    );
+    const [first, ...others] = roster;
+    const res = d.applyPromotion({
+      from_year_id: 'y-2627',
+      to_year_id: 'y-2728',
+      leave_reason: 'Moved city',
+      items: [
+        { enrollment_id: first.enrollment_id, action: 'leave' },
+        ...others.map((r) => ({
+          enrollment_id: r.enrollment_id,
+          action: 'promote' as const,
+          class_id: cls.next_class_id,
+          section_id: null,
+        })),
+      ],
+    });
+    expect(res).toEqual({ promoted: others.length, detained: 0, graduated: 0, left: 1 });
+    expect(d.promotionOverview('y-2627', 'y-2728').classes.find((c) => c.id === cls.id)!.done).toBe(
+      cls.active,
+    );
+  });
+
+  it('refuses promoting into the same or an earlier year', () => {
+    const d = new StudentsDemoBackend();
+    expect(code(() => d.promotionOverview('y-2627', 'y-2627'))).toBeTruthy();
+  });
 });

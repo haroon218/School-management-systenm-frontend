@@ -25,6 +25,13 @@ const routes: Routes = [
     loadComponent: () => import('./pages/student-import.page').then((m) => m.StudentImportPage),
   },
   {
+    path: 'promotion',
+    title: 'Year-end promotion',
+    canMatch: [permissionGuard],
+    data: { permissions: ['students.promotion.manage'] },
+    loadComponent: () => import('./pages/promotion.page').then((m) => m.PromotionPage),
+  },
+  {
     path: ':id',
     title: 'Student',
     canMatch: [permissionGuard],

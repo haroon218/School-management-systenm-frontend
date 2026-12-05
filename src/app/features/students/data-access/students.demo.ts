@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import type { ListResponse } from '../../../core/http/api.models';
+import { todayIso } from '../../../shared/ui/date-picker/date-utils';
 import type {
   ClassOption,
   Enrollment,
@@ -14,6 +15,14 @@ import type {
   StudentProfileInput,
   StudentSummary,
 } from './students.models';
+import type {
+  AggregationOption,
+  PromoOverview,
+  PromoRequest,
+  PromoResult,
+  PromoStudent,
+  PromoSuggestion,
+} from './promotion.models';
 import {
   autoMap,
   type ImportRequest,
@@ -62,6 +71,7 @@ const SECTIONS: SectionOption[] = CLASSES.flatMap((c) =>
 );
 
 const YEARS: Record<string, string> = {
+  'y-2728': '2027–28',
   'y-2627': '2026–27',
   'y-2526': '2025–26',
   'y-2627n': '2026–27',
@@ -831,6 +841,185 @@ export class StudentsDemoBackend {
         });
     }
     return req;
+  }
+
+  // ── Year-end promotion (2026–27 → 2027–28 at Main Campus) ───────────────
+  private toSections(yearId: string) {
+    return yearId === 'y-2728'
+      ? SECTIONS.map((sc) => ({
+          id: `${sc.id}-28`,
+          class_id: sc.class_id,
+          name: sc.name,
+          capacity: sc.capacity,
+          enrolled: this.enrollments.filter(
+            (e) => e.section_id === `${sc.id}-28` && e.status === 'active',
+          ).length,
+        }))
+      : [];
+  }
+
+  private promoYears(fromId: string, toId: string) {
+    if (fromId !== 'y-2627' || toId !== 'y-2728') {
+      throw fail(
+        422,
+        'promotion_years',
+        'Promote from one academic year into a later, open year of the same branch.',
+      );
+    }
+  }
+
+  promotionOverview(fromId: string, toId: string): PromoOverview {
+    this.promoYears(fromId, toId);
+    const placed = (sid: string) =>
+      this.enrollments.some((e) => e.student_id === sid && e.academic_year_id === toId);
+    return {
+      from_year: {
+        id: fromId,
+        name: YEARS[fromId],
+        status: 'active',
+        start_date: '2026-04-01',
+        end_date: '2027-03-31',
+      },
+      to_year: {
+        id: toId,
+        name: YEARS[toId],
+        status: 'planned',
+        start_date: '2027-04-01',
+        end_date: '2028-03-31',
+      },
+      classes: CLASSES.map((c, i) => {
+        const rows = this.enrollments.filter(
+          (e) => e.class_id === c.id && e.academic_year_id === fromId,
+        );
+        const active = rows.filter((e) => e.status === 'active');
+        return {
+          id: c.id,
+          name: c.name,
+          next_class_id: CLASSES[i + 1]?.id ?? null,
+          active: active.length,
+          placed: active.filter((e) => placed(e.student_id)).length,
+          done: rows.filter((e) => ['promoted', 'detained', 'graduated', 'left'].includes(e.status))
+            .length,
+        };
+      }),
+      sections: this.toSections(toId),
+    };
+  }
+
+  promotionRoster(fromId: string, toId: string, classId: string): PromoStudent[] {
+    this.promoYears(fromId, toId);
+    return this.enrollments
+      .filter(
+        (e) => e.academic_year_id === fromId && e.class_id === classId && e.status === 'active',
+      )
+      .map((e) => {
+        const s = this.find(e.student_id);
+        const next = this.enrollments.find(
+          (n) => n.student_id === s.id && n.academic_year_id === toId,
+        );
+        return {
+          enrollment_id: e.id,
+          student_id: s.id,
+          full_name: `${s.first_name} ${s.last_name}`.trim(),
+          admission_no: s.admission_no,
+          section_id: e.section_id,
+          section_name: e.section_name ?? '',
+          roll_no: e.roll_no ?? '',
+          placed_in: next?.class_name ?? '',
+          already_placed: !!next,
+        };
+      });
+  }
+
+  applyPromotion(req: PromoRequest): PromoResult {
+    this.promoYears(req.from_year_id, req.to_year_id);
+    const res: PromoResult = { promoted: 0, detained: 0, graduated: 0, left: 0 };
+    const sections = this.toSections(req.to_year_id);
+    const adds = new Map<string, number>();
+    // Validate everything first: all or nothing.
+    for (const it of req.items) {
+      const e = this.enrollments.find(
+        (x) => x.id === it.enrollment_id && x.academic_year_id === req.from_year_id,
+      );
+      if (!e) throw fail(422, 'validation_failed', "A student isn't enrolled in the from-year.");
+      const name = this.summary(this.find(e.student_id)).full_name;
+      if (e.status !== 'active') throw fail(422, 'row', `${name}: already ${e.status} this year.`);
+      if (it.action === 'promote' && !it.class_id)
+        throw fail(422, 'row', `${name}: pick the class to promote into.`);
+      if (it.section_id) {
+        const sc = sections.find((x) => x.id === it.section_id);
+        const klass = it.class_id ?? e.class_id;
+        if (!sc || sc.class_id !== klass)
+          throw fail(422, 'row', `${name}: section not found in this class and year.`);
+        const n = (adds.get(sc.id) ?? 0) + 1;
+        adds.set(sc.id, n);
+        if (sc.capacity != null && sc.enrolled + n > sc.capacity) {
+          throw fail(422, 'row', `${name}: the section has reached its capacity.`);
+        }
+      }
+    }
+    for (const it of req.items) {
+      const e = this.enrollments.find((x) => x.id === it.enrollment_id)!;
+      const s = this.find(e.student_id);
+      if (it.action === 'promote' || it.action === 'detain') {
+        const klass = CLASSES.find((c) => c.id === (it.class_id ?? e.class_id))!;
+        const sc = sections.find((x) => x.id === it.section_id);
+        this.enrollments.push({
+          id: nid('enr'),
+          student_id: s.id,
+          academic_year_id: req.to_year_id,
+          academic_year_name: YEARS[req.to_year_id],
+          class_id: klass.id,
+          class_name: klass.name,
+          section_id: sc?.id ?? null,
+          section_name: sc?.name ?? undefined,
+          roll_no: null,
+          status: 'active',
+          enrolled_on: '2027-04-01',
+          left_on: null,
+          leave_reason: null,
+        });
+        e.status = it.action === 'promote' ? 'promoted' : 'detained';
+        e.left_on = '2027-03-31';
+        if (it.action === 'promote') res.promoted++;
+        else res.detained++;
+      } else {
+        e.status = it.action === 'graduate' ? 'graduated' : 'left';
+        e.left_on = todayIso();
+        e.leave_reason = it.action === 'leave' ? (req.leave_reason ?? null) : null;
+        s.status = it.action === 'graduate' ? 'alumni' : 'left';
+        if (it.action === 'graduate') res.graduated++;
+        else res.left++;
+      }
+    }
+    return res;
+  }
+
+  aggregations(yearId: string): AggregationOption[] {
+    return yearId === 'y-2627'
+      ? [{ id: 'agg-final', name: 'Final result 2026–27', status: 'published' }]
+      : [];
+  }
+
+  /** Demo exam suggestions: most pass; every 9th fails, every 13th needs review. */
+  promotionSuggestions(aggregationId: string): PromoSuggestion[] {
+    if (aggregationId !== 'agg-final') throw fail(404, 'not_found', 'Aggregation not found.');
+    return this.enrollments
+      .filter((e) => e.academic_year_id === 'y-2627')
+      .map((e, i) => {
+        const fail9 = i % 9 === 4;
+        const review = !fail9 && i % 13 === 6;
+        return {
+          enrollment_id: e.id,
+          result: fail9 ? 'fail' : review ? 'compartment' : 'pass',
+          suggestion: fail9 ? 'detain' : review ? 'review' : 'promote',
+          reason: fail9
+            ? 'Failed the final result.'
+            : review
+              ? 'Compartment: supplementary exam decides.'
+              : 'Passed.',
+        };
+      });
   }
 }
 
