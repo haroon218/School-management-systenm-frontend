@@ -1,3 +1,4 @@
+import type { UserType } from '../auth/auth.models';
 import type { IconName } from '../../shared/ui/icon/icons';
 
 export interface NavItem {
@@ -8,6 +9,17 @@ export interface NavItem {
   permissions?: string[];
   /** Product module code (docs/product/MODULES.md) — used for plan feature gating later. */
   module?: string;
+  /** Shown only to these account types (permissions are then ignored), e.g. the family portal. */
+  userTypes?: UserType[];
+}
+
+/** Whether a nav item shows for the signed-in user. */
+export function navVisible(
+  i: NavItem,
+  userType: UserType | undefined,
+  canAny: (p: string[]) => boolean,
+): boolean {
+  return i.userTypes ? !!userType && i.userTypes.includes(userType) : canAny(i.permissions ?? []);
 }
 
 export interface NavSection {
@@ -110,7 +122,18 @@ export const ADMIN_NAV: NavSection[] = [
         label: 'Homework',
         icon: 'book-open',
         link: '/learning',
-        permissions: ['learning.homework.view'],
+        permissions: [
+          'learning.homework.view',
+          'learning.homework.assign',
+          'learning.homework.manage',
+        ],
+        module: 'M11',
+      },
+      {
+        label: 'Homework',
+        icon: 'book-open',
+        link: '/learning/my',
+        userTypes: ['guardian'],
         module: 'M11',
       },
     ],

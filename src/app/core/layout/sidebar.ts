@@ -11,7 +11,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { UiIcon } from '../../shared/ui';
 import { AuthService } from '../auth/auth.service';
 import { TenantContext } from '../auth/tenant-context';
-import { ADMIN_NAV } from '../nav/nav.config';
+import { ADMIN_NAV, navVisible } from '../nav/nav.config';
 
 @Component({
   selector: 'app-sidebar',
@@ -77,10 +77,10 @@ export class Sidebar {
 
   /** Hide items the user can't access; drop empty sections. */
   protected readonly sections = computed(() => {
-    this.auth.me(); // recompute when permissions change
+    const type = this.auth.me()?.user_type; // recompute when permissions change
     return ADMIN_NAV.map((s) => ({
       ...s,
-      items: s.items.filter((i) => this.auth.canAny(i.permissions ?? [])),
+      items: s.items.filter((i) => navVisible(i, type, (p) => this.auth.canAny(p))),
     })).filter((s) => s.items.length > 0);
   });
 }

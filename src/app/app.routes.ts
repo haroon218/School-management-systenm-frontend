@@ -3,7 +3,7 @@ import { Routes } from '@angular/router';
 import { environment } from '../environments/environment';
 import { AuthService } from './core/auth/auth.service';
 import { authGuard, guestGuard, permissionGuard } from './core/auth/guards';
-import { ADMIN_NAV } from './core/nav/nav.config';
+import { ADMIN_NAV, navVisible } from './core/nav/nav.config';
 
 /** Every nav item without a real route yet gets a lazy "coming soon" page, so navigation always works. */
 const IMPLEMENTED = new Set([
@@ -24,6 +24,8 @@ const IMPLEMENTED = new Set([
   '/messages',
   '/admissions',
   '/documents',
+  '/learning',
+  '/learning/my',
 ]);
 const roadmapRoutes: Routes = ADMIN_NAV.flatMap((s) => s.items)
   .filter((i) => !IMPLEMENTED.has(i.link))
@@ -38,7 +40,10 @@ const roadmapRoutes: Routes = ADMIN_NAV.flatMap((s) => s.items)
 /** First nav link the signed-in user holds a permission for. */
 function homeRedirect(): string {
   const auth = inject(AuthService);
-  const first = ADMIN_NAV.flatMap((s) => s.items).find((i) => auth.canAny(i.permissions ?? []));
+  const type = auth.me()?.user_type;
+  const first = ADMIN_NAV.flatMap((s) => s.items).find((i) =>
+    navVisible(i, type, (p) => auth.canAny(p)),
+  );
   return first?.link ?? '/forbidden';
 }
 
@@ -130,6 +135,10 @@ export const routes: Routes = [
       {
         path: 'payroll',
         loadChildren: () => import('./features/payroll/payroll.routes'),
+      },
+      {
+        path: 'learning',
+        loadChildren: () => import('./features/learning/learning.routes'),
       },
       {
         path: 'accounts',
