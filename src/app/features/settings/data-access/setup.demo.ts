@@ -1,3 +1,4 @@
+import { todayIso } from '../../../shared/ui/date-picker/date-utils';
 import { HttpErrorResponse } from '@angular/common/http';
 import type {
   Building,
@@ -148,7 +149,25 @@ export class SetupDemoBackend {
   }
 
   listEvents(from: string, to: string, branchId?: string): CalendarEvent[] {
-    return this.events
+    // The events demo's museum trip (ev-1), shown read-only like the API does (D069).
+    // Dated today so it always falls in the month on screen.
+    const day = todayIso();
+    const school: CalendarEvent = {
+      id: 'ev-1',
+      branch_id: null,
+      academic_year_id: null,
+      type: 'event',
+      title: 'Science museum trip',
+      description: null,
+      start_date: day,
+      end_date: day,
+      all_day: true,
+      is_working_day: true,
+      created_at: new Date().toISOString(),
+      source: 'event',
+      link: '/events/ev-1',
+    };
+    return [...this.events, school]
       .filter((e) => e.end_date >= from && e.start_date <= to)
       .filter((e) => !branchId || !e.branch_id || e.branch_id === branchId)
       .sort((a, b) => a.start_date.localeCompare(b.start_date));

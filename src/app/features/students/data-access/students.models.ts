@@ -360,3 +360,25 @@ export interface HealthAlert {
   conditions: string[];
   medications: string;
 }
+
+/** An achievement on the profile (D069; recorded under Achievements). */
+export interface StudentAchievement {
+  id: string;
+  title: string;
+  category: string;
+  level: string;
+  position: string;
+  achieved_on: string;
+  year_name: string;
+  event_title: string;
+  show_on_report: boolean;
+}
+
+export const ACHIEVEMENT_LEVEL_LABEL: Record<string, string> = {
+  school: 'School',
+  inter_school: 'Inter-school',
+  district: 'District',
+  provincial: 'Provincial',
+  national: 'National',
+  international: 'International',
+};

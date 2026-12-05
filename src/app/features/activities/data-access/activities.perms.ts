@@ -6,3 +6,10 @@ export const MANAGE = ['activities.manage'];
 export const EVENTS = ['activities.events.manage'];
 /** Who sees events at all. */
 export const EVENTS_VIEW = [...VIEW, ...EVENTS];
+
+/** Record achievements (D069). */
+export const ACHIEVEMENTS = ['activities.achievements.manage'];
+/** Award house points. */
+export const HOUSES = ['activities.houses.award'];
+/** Who sees achievements and house standings. */
+export const HONOURS_VIEW = [...EVENTS_VIEW, ...ACHIEVEMENTS, ...HOUSES, 'students.student.view'];

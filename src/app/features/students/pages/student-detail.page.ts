@@ -52,6 +52,7 @@ import { StudentEditDrawer, type StudentEditData } from '../components/student-e
 import { StudentStore } from '../data-access/student.store';
 import { StudentsApi } from '../data-access/students.api';
 import {
+  ACHIEVEMENT_LEVEL_LABEL,
   RELATIONSHIP_LABEL,
   STATUS_LABEL,
   STUDENT_ERRORS,
@@ -59,6 +60,7 @@ import {
   type GuardianDraft,
   type GuardianLink,
   type HealthAlert,
+  type StudentAchievement,
   type StudentDocument,
 } from '../data-access/students.models';
 
@@ -526,6 +528,47 @@ import {
             }
           </ui-card>
         }
+        @case ('achievements') {
+          <ui-card flush>
+            @if (achievements() === null) {
+              <div class="p-5"><ui-skeleton class="h-20" /></div>
+            } @else {
+              <ul class="divide-y divide-border">
+                @for (a of achievements(); track a.id) {
+                  <li
+                    class="flex items-center gap-3 px-5 py-3"
+                    [attr.data-testid]="'profile-achievement-' + a.title"
+                  >
+                    <ui-icon name="trophy" [size]="18" class="shrink-0 text-warning" />
+                    <div class="min-w-0 flex-1">
+                      <p class="font-medium text-fg">
+                        {{ a.title }}
+                        @if (a.position) {
+                          <span class="text-fg-muted">· {{ a.position }}</span>
+                        }
+                      </p>
+                      <p class="text-xs text-fg-muted">
+                        {{ fmt(a.achieved_on) }} · {{ a.year_name }}
+                        @if (a.event_title) {
+                          · {{ a.event_title }}
+                        }
+                      </p>
+                    </div>
+                    <ui-badge>{{ levelLabel[a.level] ?? a.level }}</ui-badge>
+                  </li>
+                } @empty {
+                  <li>
+                    <ui-empty-state
+                      icon="award"
+                      title="No achievements yet"
+                      description="Prizes and results recorded under Achievements show up here."
+                    />
+                  </li>
+                }
+              </ul>
+            }
+          </ui-card>
+        }
         @case ('siblings') {
           <ui-card flush>
             <ul class="divide-y divide-border">
@@ -598,6 +641,7 @@ export class StudentDetailPage {
       { id: 'guardians', label: 'Guardians', count: s?.guardians.length },
       { id: 'history', label: 'Enrollment history', count: s?.enrollments.length },
       { id: 'siblings', label: 'Siblings', count: s?.siblings.length },
+      { id: 'achievements', label: 'Achievements', count: this.achievements()?.length },
       {
         id: 'documents',
         label: 'Documents',
@@ -611,6 +655,9 @@ export class StudentDetailPage {
   private readonly api = inject(StudentsApi);
   protected readonly healthPerms = ['welfare.health.view', 'welfare.health.manage'];
   protected readonly alert = signal<HealthAlert | null>(null);
+  /** Null while loading; empty when none (or the caller can't see them). */
+  protected readonly achievements = signal<StudentAchievement[] | null>(null);
+  protected readonly levelLabel = ACHIEVEMENT_LEVEL_LABEL;
   protected readonly docsLoaded = computed(() => this.docsFor() === this.store.student()?.id);
   protected readonly docLabel = DOCUMENT_TYPE_LABEL;
   protected readonly size = fileSize;
@@ -622,6 +669,11 @@ export class StudentDetailPage {
         this.tab.set('overview');
         void this.store.load(id);
         this.alert.set(null);
+        this.achievements.set(null);
+        this.api.achievements(id).subscribe({
+          next: (list) => this.id() === id && this.achievements.set(list),
+          error: () => this.id() === id && this.achievements.set([]),
+        });
         this.api.healthAlert(id).subscribe({
           next: (a) => this.alert.set(a.has_alert && this.id() === id ? a : null),
           error: () => this.alert.set(null),

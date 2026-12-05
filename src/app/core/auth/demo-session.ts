@@ -124,6 +124,8 @@ export const DEMO_ME: Me = {
     'activities.manage',
     'activities.members.manage',
     'activities.events.manage',
+    'activities.achievements.manage',
+    'activities.houses.award',
     'comms.announcement.view',
     'comms.announcement.manage',
     'comms.template.manage',

@@ -15,6 +15,9 @@ export interface CalendarEvent {
   all_day: boolean;
   is_working_day: boolean;
   created_at: string;
+  /** `event` = a school event (D068) shown read-only; clicking opens it (D069). */
+  source?: 'calendar' | 'event';
+  link?: string;
 }
 
 export interface EventInput {

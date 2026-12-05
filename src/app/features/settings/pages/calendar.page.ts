@@ -1,3 +1,4 @@
+import { Router } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TenantContext } from '../../../core/auth/tenant-context';
 import { toProblem } from '../../../core/http/api.models';
@@ -196,7 +197,8 @@ const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0];
                         <span class="block text-xs text-fg-muted">
                           {{ fmt(e.start_date)
                           }}{{ e.end_date !== e.start_date ? ' – ' + fmt(e.end_date) : '' }} ·
-                          {{ typeLabel(e.type) }}{{ e.is_working_day ? '' : ' · closed' }}
+                          {{ e.source === 'event' ? 'School event' : typeLabel(e.type)
+                          }}{{ e.is_working_day ? '' : ' · closed' }}
                         </span>
                       </span>
                     </button>
@@ -219,6 +221,7 @@ export class CalendarPage {
   protected readonly ctx = inject(TenantContext);
   private readonly drawers = inject(DrawerService);
   private readonly dialogs = inject(DialogService);
+  private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
   protected readonly today = todayIso();
@@ -290,6 +293,11 @@ export class CalendarPage {
   }
 
   protected open(event: CalendarEvent | null, date?: string): void {
+    // School events are planned under Events; the calendar only shows them.
+    if (event?.source === 'event') {
+      if (event.link) void this.router.navigateByUrl(event.link);
+      return;
+    }
     const data: EventDrawerData = {
       event,
       date,

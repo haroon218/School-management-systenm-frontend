@@ -26,6 +26,7 @@ import type {
   GuardianFields,
   GuardianSummary,
   HealthAlert,
+  StudentAchievement,
   LinkFlags,
   PortalStatus,
   SectionOption,
@@ -125,6 +126,18 @@ export class StudentsApi {
           context: silent(),
         })
         .pipe(map((r) => r.data))
+    );
+  }
+
+  achievements(id: string): Observable<StudentAchievement[]> {
+    return (
+      this.demo((d) => d.achievements(id)) ??
+      this.http
+        .get<ItemResponse<StudentAchievement[]>>(`${this.api}/achievements`, {
+          params: { student_id: id },
+          context: silent(),
+        })
+        .pipe(map((r) => r.data ?? []))
     );
   }
 

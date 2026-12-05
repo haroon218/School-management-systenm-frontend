@@ -10,6 +10,7 @@ import type {
   PortalStatus,
   GuardianSummary,
   HealthAlert,
+  StudentAchievement,
   LinkFlags,
   SectionOption,
   Student,
@@ -303,6 +304,26 @@ export class StudentsDemoBackend {
   }
 
   // ── Lookups ─────────────────────────────────────────────────────────────
+  /** Matches the achievements demo: Ahmed Khan (stu-1) was runner-up in a spelling bee. */
+  achievements(id: string): StudentAchievement[] {
+    if (id !== 'stu-1') return [];
+    const d = new Date();
+    d.setDate(d.getDate() - 20);
+    return [
+      {
+        id: 'ach-1',
+        title: 'Inter-school spelling bee',
+        category: 'academic',
+        level: 'inter_school',
+        position: 'Runner-up',
+        achieved_on: d.toISOString().slice(0, 10),
+        year_name: '2026-27',
+        event_title: '',
+        show_on_report: true,
+      },
+    ];
+  }
+
   /** Matches the health demo: Ahmed Khan (stu-1) has allergies and asthma. */
   healthAlert(id: string): HealthAlert {
     return id === 'stu-1'
