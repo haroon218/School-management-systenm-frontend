@@ -228,3 +228,132 @@ export function computeSalary(
 }
 
 export const isBreakdown = (b: Breakdown | { error: string }): b is Breakdown => !('error' in b);
+
+// ── Payroll runs (3.4, D050) ──
+
+export type RunStatus = 'draft' | 'computed' | 'approved' | 'paid' | 'locked';
+export type PayMode = 'bank' | 'cash' | 'cheque';
+
+export const RUN_STATUS: Record<
+  RunStatus,
+  { label: string; tone: 'neutral' | 'info' | 'primary' | 'success' | 'warning' }
+> = {
+  draft: { label: 'Draft', tone: 'neutral' },
+  computed: { label: 'Computed', tone: 'info' },
+  approved: { label: 'Approved', tone: 'primary' },
+  paid: { label: 'Paid', tone: 'success' },
+  locked: { label: 'Locked', tone: 'neutral' },
+};
+
+export const PAY_MODE_LABEL: Record<PayMode, string> = {
+  bank: 'Bank transfer',
+  cash: 'Cash',
+  cheque: 'Cheque',
+};
+
+export interface PayAccount {
+  pay_mode: PayMode;
+  bank_name: string | null;
+  account_title: string | null;
+  account_number: string | null;
+}
+
+export interface PayrollRunSummary {
+  id: string;
+  branch_id: string;
+  branch_name: string;
+  /** YYYY-MM */
+  period: string;
+  status: RunStatus;
+  employees: number;
+  gross_minor: number;
+  deductions_minor: number;
+  net_minor: number;
+  skipped_count: number;
+  paid_on: string | null;
+}
+
+export interface PayslipRow {
+  id: string;
+  employee_id: string;
+  employee_name: string;
+  employee_code: string;
+  designation_name: string;
+  /** Half-day steps. */
+  payable_days: number;
+  unpaid_leave_days: number;
+  absent_days: number;
+  gross_minor: number;
+  deductions_minor: number;
+  net_minor: number;
+  pay_mode: PayMode;
+}
+
+export interface PayrollRun extends PayrollRunSummary {
+  skipped: { employee_id: string; employee_name: string; employee_code: string; reason: string }[];
+  note: string | null;
+  computed_at: string | null;
+  computed_by_name: string;
+  approved_at: string | null;
+  approved_by_name: string;
+  payment_ref: string | null;
+  paid_by_name: string;
+  locked_at: string | null;
+  payslips: PayslipRow[];
+}
+
+export interface Payslip extends PayslipRow {
+  payroll_run_id: string;
+  period: string;
+  run_status: RunStatus;
+  branch_name: string;
+  days_in_month: number;
+  lines: SalaryLine[];
+  bank_name: string | null;
+  account_title: string | null;
+  account_number: string | null;
+  paid_on: string | null;
+}
+
+export interface MyPayslip {
+  id: string;
+  period: string;
+  run_status: RunStatus;
+  paid_on: string | null;
+  branch_name: string;
+  gross_minor: number;
+  deductions_minor: number;
+  net_minor: number;
+}
+
+export type RunAction = 'approve' | 'reopen' | 'lock';
+
+export const RUN_ERRORS: Record<string, string> = {
+  run_exists: 'There’s already a payroll run for this branch and month.',
+  future_period: 'Payroll can’t be run for a month that hasn’t started.',
+  empty_run: 'No payslips were computed; check that staff have salaries.',
+  invalid_status: 'The run has moved on; reload and try again.',
+  not_approved: 'Approve the run before downloading the bank file.',
+  pdf_unavailable: 'PDF downloads aren’t set up on this server.',
+};
+
+/** "2026-03" → "March 2026". */
+export function periodLabel(period: string): string {
+  const [y, m] = period.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+/** 1 → "1 day", 1.5 → "1.5 days". */
+export function daysText(n: number): string {
+  return n === 1 ? '1 day' : `${n} days`;
+}
+
+/** Pay for `days` (half-day steps) at gross ÷ days in month, rounded half-up — same as the API. */
+export function dayPay(gross: number, days: number, dim: number): number {
+  const halves = Math.round(days * 2);
+  return Math.floor((gross * halves + dim) / (2 * dim));
+}

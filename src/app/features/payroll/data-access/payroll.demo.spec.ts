@@ -47,3 +47,34 @@ describe('PayrollDemoBackend', () => {
     expect(() => d.saveComponent(med.id, { ...med, rate_bp: undefined, calc: 'fixed' })).toThrow();
   });
 });
+
+describe('PayrollDemoBackend runs', () => {
+  const thisMonth = new Date().toISOString().slice(0, 7);
+
+  it('seeds two paid months and the principal’s payslips', () => {
+    const d = new PayrollDemoBackend();
+    const runs = [
+      ...d.listRuns(new Date().getFullYear()),
+      ...d.listRuns(new Date().getFullYear() - 1),
+    ];
+    expect(runs.map((r) => r.status).sort()).toEqual(['locked', 'paid']);
+    expect(d.myPayslips()).toHaveLength(2);
+  });
+
+  it('computes, approves, pays and refuses a second run for the month', () => {
+    const d = new PayrollDemoBackend();
+    const run = d.createRun('b-main', thisMonth);
+    expect(run.employees).toBe(12);
+    expect(run.skipped.map((s) => s.employee_name)).toEqual(['Imtiaz Ali', 'Sadia Parveen']);
+    const usman = d.payslip(run.id, run.payslips.find((p) => p.employee_id === 'emp-6')!.id);
+    expect(usman.unpaid_leave_days).toBe(2);
+    expect(usman.lines.at(-1)!.code).toBe('UNPAID');
+    expect(() => d.createRun('b-main', thisMonth)).toThrow();
+    expect(() => d.bankCsv(run.id)).toThrow();
+    d.transition(run.id, 'approve');
+    expect(d.bankCsv(run.id).split('\n').filter(Boolean)).toHaveLength(10); // header + 9 bank accounts
+    d.pay(run.id, `${thisMonth}-28`, 'Batch 1');
+    expect(d.myPayslips()).toHaveLength(3);
+    expect(() => d.deleteRun(run.id)).toThrow();
+  });
+});

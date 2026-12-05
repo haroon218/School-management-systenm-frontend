@@ -2,8 +2,16 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { addDays, todayIso } from '../../../shared/ui/date-picker/date-utils';
 import {
   computeSalary,
+  dayPay,
   isBreakdown,
   type EmployeeSalary,
+  type MyPayslip,
+  type PayAccount,
+  type Payslip,
+  type PayrollRun,
+  type PayrollRunSummary,
+  type RunAction,
+  type SalaryLine,
   type RegisterFilter,
   type SalaryComponent,
   type SalaryComponentInput,
@@ -101,6 +109,9 @@ export class PayrollDemoBackend {
   ];
 
   private revisions: StoredRevision[] = [];
+  private runs: PayrollRun[] = [];
+  private slips = new Map<string, Payslip>();
+  private accounts = new Map<string, PayAccount>();
 
   constructor() {
     STAFF.forEach((_, i) => {
@@ -119,6 +130,35 @@ export class PayrollDemoBackend {
       );
       this.add(empId, st, '2025-07-01', { 'pc-basic': basic }, 'Annual increment');
     });
+    STAFF.forEach(([name], i) => {
+      if (i >= 9) return;
+      this.accounts.set(`emp-${i + 1}`, {
+        pay_mode: 'bank',
+        bank_name: i % 2 ? 'MCB Bank' : 'HBL',
+        account_title: name,
+        account_number: `PK${36 + i}HABB00000${String(1234567 + i * 7919).padStart(9, '0')}`,
+      });
+    });
+    // The two months before this one were paid.
+    const thisMonth = todayIso().slice(0, 7);
+    for (const [back, status] of [
+      [2, 'locked'],
+      [1, 'paid'],
+    ] as const) {
+      const period = shiftMonth(thisMonth, -back);
+      const run = this.createRun('b-main', period);
+      run.status = status;
+      run.approved_by_name = 'Sana Malik';
+      run.paid_by_name = 'Omar Farooq';
+      run.paid_on = `${shiftMonth(period, 1)}-01`;
+      run.payment_ref = `HBL batch ${period.replace('-', '')}`;
+      if (status === 'locked') run.locked_at = `${shiftMonth(period, 1)}-05T10:00:00Z`;
+      for (const p of run.payslips) {
+        const sl = this.slips.get(p.id)!;
+        sl.run_status = status;
+        sl.paid_on = run.paid_on;
+      }
+    }
   }
 
   private structure(id: string): SalaryStructure {
@@ -262,7 +302,7 @@ export class PayrollDemoBackend {
         employee_id: id,
         full_name,
         employee_code: code,
-        branch_id: 'branch-main',
+        branch_id: 'b-main',
         status: 'active',
         designation_name,
         has_salary: !!r,
@@ -330,6 +370,321 @@ export class PayrollDemoBackend {
     if (prev) prev.effective_to = null;
     return this.salary(employeeId);
   }
+
+  // ── Payroll runs ──
+
+  private revisionOn(employeeId: string, date: string): StoredRevision | undefined {
+    return this.revisions.find(
+      (r) =>
+        r.employee_id === employeeId &&
+        r.effective_from <= date &&
+        (!r.effective_to || r.effective_to >= date),
+    );
+  }
+
+  private compute(run: PayrollRun): void {
+    for (const p of run.payslips) this.slips.delete(p.id);
+    const end = `${shiftMonth(run.period, 1)}-01`;
+    const last = addDays(end, -1);
+    const dim = Number(last.slice(8));
+    run.payslips = [];
+    run.skipped = [];
+    if (run.branch_id !== 'b-main') return this.totals(run);
+    STAFF.forEach(([name, designation], i) => {
+      const id = `emp-${i + 1}`;
+      const code = `EMP-${String(i + 1).padStart(3, '0')}`;
+      const rev = this.revisionOn(id, last);
+      if (!rev) {
+        run.skipped.push({
+          employee_id: id,
+          employee_name: name,
+          employee_code: code,
+          reason: 'no_salary',
+        });
+        return;
+      }
+      const gross = rev.gross_minor;
+      const lines: SalaryLine[] = rev.lines.map((l) => ({ ...l }));
+      // The demo month: Bilal was absent a day, Usman took two days of unpaid leave.
+      const unpaid = id === 'emp-6' ? 2 : 0;
+      const absent = id === 'emp-2' ? 1 : 0;
+      if (unpaid)
+        lines.push(
+          this.synthetic('UNPAID', `Unpaid leave (${unpaid} days)`, dayPay(gross, unpaid, dim)),
+        );
+      if (absent)
+        lines.push(this.synthetic('ABSENT', 'Absence (1 day)', dayPay(gross, absent, dim)));
+      const deductions = lines
+        .filter((l) => l.kind === 'deduction')
+        .reduce((a, l) => a + l.amount_minor, 0);
+      const acct = this.account(id);
+      const slip: Payslip = {
+        id: nid('slip'),
+        employee_id: id,
+        employee_name: name,
+        employee_code: code,
+        designation_name: designation,
+        payable_days: dim - unpaid - absent,
+        unpaid_leave_days: unpaid,
+        absent_days: absent,
+        gross_minor: gross,
+        deductions_minor: deductions,
+        net_minor: gross - deductions,
+        pay_mode: acct.pay_mode,
+        payroll_run_id: run.id,
+        period: run.period,
+        run_status: run.status,
+        branch_name: run.branch_name,
+        days_in_month: dim,
+        lines,
+        bank_name: acct.pay_mode === 'bank' ? acct.bank_name : null,
+        account_title: acct.account_title,
+        account_number: acct.pay_mode === 'bank' ? acct.account_number : null,
+        paid_on: null,
+      };
+      this.slips.set(slip.id, slip);
+      const {
+        payroll_run_id: _r,
+        period: _p,
+        run_status: _s,
+        branch_name: _b,
+        days_in_month: _d,
+        lines: _l,
+        bank_name: _bn,
+        account_title: _at,
+        account_number: _an,
+        paid_on: _po,
+        ...row
+      } = slip;
+      run.payslips.push(row);
+    });
+    run.computed_at = new Date().toISOString();
+    run.computed_by_name = 'Omar Farooq';
+    this.totals(run);
+  }
+
+  private synthetic(code: string, name: string, amount: number): SalaryLine {
+    return {
+      component_id: '00000000-0000-0000-0000-000000000000',
+      code,
+      name,
+      kind: 'deduction',
+      is_taxable: false,
+      amount_minor: amount,
+    };
+  }
+
+  private totals(run: PayrollRun): void {
+    run.employees = run.payslips.length;
+    run.skipped_count = run.skipped.length;
+    run.gross_minor = run.payslips.reduce((a, p) => a + p.gross_minor, 0);
+    run.deductions_minor = run.payslips.reduce((a, p) => a + p.deductions_minor, 0);
+    run.net_minor = run.payslips.reduce((a, p) => a + p.net_minor, 0);
+  }
+
+  private findRun(id: string): PayrollRun {
+    const r = this.runs.find((x) => x.id === id);
+    if (!r) throw fail(404, 'not_found', 'Payroll run not found.');
+    return r;
+  }
+
+  listRuns(year: number): PayrollRunSummary[] {
+    return this.runs
+      .filter((r) => r.period.startsWith(String(year)))
+      .sort((a, b) => b.period.localeCompare(a.period))
+      .map(
+        ({
+          skipped: _s,
+          payslips: _p,
+          note: _n,
+          computed_at: _c,
+          computed_by_name: _cb,
+          approved_at: _a,
+          approved_by_name: _ab,
+          payment_ref: _pr,
+          paid_by_name: _pb,
+          locked_at: _l,
+          ...sum
+        }) => sum,
+      );
+  }
+
+  getRun(id: string): PayrollRun {
+    return this.findRun(id);
+  }
+
+  createRun(branchId: string, period: string, note?: string): PayrollRun {
+    if (period > todayIso().slice(0, 7))
+      throw fail(422, 'future_period', 'Payroll can’t be run for a month that hasn’t started.');
+    if (this.runs.some((r) => r.branch_id === branchId && r.period === period))
+      throw fail(409, 'run_exists', 'There’s already a payroll run for this branch and month.');
+    const run: PayrollRun = {
+      id: nid('run'),
+      branch_id: branchId,
+      branch_name: branchId === 'b-main' ? 'Main Campus' : 'North Campus',
+      period,
+      status: 'computed',
+      employees: 0,
+      gross_minor: 0,
+      deductions_minor: 0,
+      net_minor: 0,
+      skipped_count: 0,
+      paid_on: null,
+      skipped: [],
+      note: note || null,
+      computed_at: null,
+      computed_by_name: '',
+      approved_at: null,
+      approved_by_name: '',
+      payment_ref: null,
+      paid_by_name: '',
+      locked_at: null,
+      payslips: [],
+    };
+    this.compute(run);
+    this.runs.push(run);
+    return run;
+  }
+
+  recompute(id: string): PayrollRun {
+    const run = this.findRun(id);
+    if (run.status !== 'draft' && run.status !== 'computed')
+      throw fail(409, 'invalid_status', `A run that is ${run.status} can’t be recomputed.`);
+    this.compute(run);
+    return run;
+  }
+
+  transition(id: string, action: RunAction): PayrollRun {
+    const run = this.findRun(id);
+    const need = { approve: 'computed', reopen: 'approved', lock: 'paid' }[action];
+    if (run.status !== need)
+      throw fail(409, 'invalid_status', `A run that is ${run.status} can’t do that.`);
+    if (action === 'approve' && run.employees === 0)
+      throw fail(422, 'empty_run', 'No payslips were computed.');
+    run.status = action === 'approve' ? 'approved' : action === 'reopen' ? 'computed' : 'locked';
+    if (action === 'approve') {
+      run.approved_at = new Date().toISOString();
+      run.approved_by_name = 'Sana Malik';
+    }
+    if (action === 'reopen') {
+      run.approved_at = null;
+      run.approved_by_name = '';
+    }
+    if (action === 'lock') run.locked_at = new Date().toISOString();
+    for (const p of run.payslips) this.slips.get(p.id)!.run_status = run.status;
+    return run;
+  }
+
+  pay(id: string, paidOn: string, reference?: string): PayrollRun {
+    const run = this.findRun(id);
+    if (run.status !== 'approved') throw fail(409, 'invalid_status', 'Approve the run first.');
+    run.status = 'paid';
+    run.paid_on = paidOn;
+    run.payment_ref = reference || null;
+    run.paid_by_name = 'Sana Malik';
+    for (const p of run.payslips) {
+      const sl = this.slips.get(p.id)!;
+      sl.run_status = 'paid';
+      sl.paid_on = paidOn;
+    }
+    return run;
+  }
+
+  deleteRun(id: string): void {
+    const run = this.findRun(id);
+    if (run.status !== 'draft' && run.status !== 'computed')
+      throw fail(409, 'invalid_status', `A run that is ${run.status} can’t be deleted.`);
+    this.runs = this.runs.filter((r) => r.id !== id);
+  }
+
+  payslip(runId: string, id: string): Payslip {
+    const sl = this.slips.get(id);
+    if (!sl || sl.payroll_run_id !== runId) throw fail(404, 'not_found', 'Payslip not found.');
+    return sl;
+  }
+
+  bankCsv(id: string): string {
+    const run = this.findRun(id);
+    if (run.status === 'computed' || run.status === 'draft')
+      throw fail(409, 'not_approved', 'Approve the run before downloading the bank file.');
+    const rows = run.payslips
+      .map((p) => this.slips.get(p.id)!)
+      .filter((s) => s.pay_mode === 'bank' && s.net_minor > 0)
+      .map((s) =>
+        [
+          s.employee_code,
+          s.employee_name,
+          s.account_title ?? s.employee_name,
+          s.bank_name,
+          s.account_number,
+          (s.net_minor / 100).toFixed(2),
+          `Salary ${run.period}`,
+        ].join(','),
+      );
+    return (
+      [
+        'Employee code,Employee name,Account title,Bank,Account number,Amount,Reference',
+        ...rows,
+      ].join('\n') + '\n'
+    );
+  }
+
+  myPayslips(): MyPayslip[] {
+    return [...this.slips.values()]
+      .filter(
+        (s) => s.employee_id === 'emp-9' && ['approved', 'paid', 'locked'].includes(s.run_status),
+      )
+      .sort((a, b) => b.period.localeCompare(a.period))
+      .map((s) => ({
+        id: s.id,
+        period: s.period,
+        run_status: s.run_status,
+        paid_on: s.paid_on,
+        branch_name: s.branch_name,
+        gross_minor: s.gross_minor,
+        deductions_minor: s.deductions_minor,
+        net_minor: s.net_minor,
+      }));
+  }
+
+  myPayslip(id: string): Payslip {
+    const sl = this.slips.get(id);
+    if (
+      !sl ||
+      sl.employee_id !== 'emp-9' ||
+      !['approved', 'paid', 'locked'].includes(sl.run_status)
+    )
+      throw fail(404, 'not_found', 'Payslip not found.');
+    return sl;
+  }
+
+  account(employeeId: string): PayAccount {
+    return (
+      this.accounts.get(employeeId) ?? {
+        pay_mode: 'cash',
+        bank_name: null,
+        account_title: null,
+        account_number: null,
+      }
+    );
+  }
+
+  setAccount(employeeId: string, a: PayAccount): PayAccount {
+    if (a.pay_mode === 'bank' && (!a.bank_name || !a.account_number))
+      throw fail(422, 'validation_failed', 'Enter the bank and account number.');
+    const out: PayAccount =
+      a.pay_mode === 'bank'
+        ? { ...a, account_number: a.account_number!.replace(/\s+/g, '').toUpperCase() }
+        : { ...a, bank_name: null, account_number: null };
+    this.accounts.set(employeeId, out);
+    return out;
+  }
+}
+
+function shiftMonth(period: string, n: number): string {
+  const [y, m] = period.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
 function initials(name: string): string {

@@ -25,12 +25,15 @@ import {
   UiSkeleton,
 } from '../../../shared/ui';
 import { PayrollNav, SALARY_MANAGE } from '../components/payroll-nav';
+import { AccountDrawer, type AccountDrawerData } from '../components/account.drawer';
 import { SalaryDrawer, type SalaryDrawerData } from '../components/salary.drawer';
 import { PayrollApi } from '../data-access/payroll.api';
 import {
+  PAY_MODE_LABEL,
   PAYROLL_ERRORS,
   percentLabel,
   type EmployeeSalary,
+  type PayAccount,
   type SalaryRevision,
 } from '../data-access/payroll.models';
 
@@ -78,62 +81,104 @@ import {
       </div>
     } @else {
       <div class="grid items-start gap-5 lg:grid-cols-[2fr_3fr]">
-        <ui-card flush>
-          <ui-card-header
-            class="px-5 pt-5"
-            title="Current salary"
-            [subtitle]="
-              s.current
-                ? s.current.structure_name + ' · since ' + date(s.current.effective_from)
-                : 'Nothing in force today'
-            "
-          />
-          @if (s.current; as c) {
-            <ul class="mt-3 divide-y divide-border border-t border-border text-sm">
-              @for (l of c.lines; track l.component_id) {
-                <li class="flex justify-between gap-3 px-5 py-2">
-                  <span class="text-fg">
-                    {{ l.name }}
-                    @if (l.rate_bp != null) {
-                      <span class="text-xs text-fg-muted"
-                        >{{ percentLabel(l.rate_bp) }} of basic</span
-                      >
-                    }
-                  </span>
-                  <span class="tabular-nums" [class.text-danger]="l.kind === 'deduction'"
-                    >{{ l.kind === 'deduction' ? '−' : '' }}{{ l.amount_minor | money }}</span
-                  >
-                </li>
-              }
-            </ul>
-            <dl
-              class="grid grid-cols-3 gap-2 border-t border-border bg-surface-2 px-5 py-3 text-sm"
-            >
-              <div>
-                <dt class="text-xs text-fg-muted">Gross</dt>
-                <dd class="font-medium text-fg tabular-nums">{{ c.gross_minor | money }}</dd>
-              </div>
-              <div>
-                <dt class="text-xs text-fg-muted">Deductions</dt>
-                <dd class="font-medium text-fg tabular-nums">{{ c.deductions_minor | money }}</dd>
-              </div>
-              <div>
-                <dt class="text-xs text-fg-muted">Net pay</dt>
-                <dd class="font-semibold text-fg tabular-nums">{{ c.net_minor | money }}</dd>
-              </div>
-            </dl>
-          } @else {
-            <ui-empty-state
-              icon="wallet"
-              title="No salary in force"
-              [description]="
-                s.history.length
-                  ? 'The latest revision starts later.'
-                  : 'Set a salary to include this person in payroll.'
+        <div class="flex flex-col gap-5">
+          <ui-card flush>
+            <ui-card-header
+              class="px-5 pt-5"
+              title="Current salary"
+              [subtitle]="
+                s.current
+                  ? s.current.structure_name + ' · since ' + date(s.current.effective_from)
+                  : 'Nothing in force today'
               "
             />
-          }
-        </ui-card>
+            @if (s.current; as c) {
+              <ul class="mt-3 divide-y divide-border border-t border-border text-sm">
+                @for (l of c.lines; track l.component_id) {
+                  <li class="flex justify-between gap-3 px-5 py-2">
+                    <span class="text-fg">
+                      {{ l.name }}
+                      @if (l.rate_bp != null) {
+                        <span class="text-xs text-fg-muted"
+                          >{{ percentLabel(l.rate_bp) }} of basic</span
+                        >
+                      }
+                    </span>
+                    <span class="tabular-nums" [class.text-danger]="l.kind === 'deduction'"
+                      >{{ l.kind === 'deduction' ? '−' : '' }}{{ l.amount_minor | money }}</span
+                    >
+                  </li>
+                }
+              </ul>
+              <dl
+                class="grid grid-cols-3 gap-2 border-t border-border bg-surface-2 px-5 py-3 text-sm"
+              >
+                <div>
+                  <dt class="text-xs text-fg-muted">Gross</dt>
+                  <dd class="font-medium text-fg tabular-nums">{{ c.gross_minor | money }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-fg-muted">Deductions</dt>
+                  <dd class="font-medium text-fg tabular-nums">{{ c.deductions_minor | money }}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-fg-muted">Net pay</dt>
+                  <dd class="font-semibold text-fg tabular-nums">{{ c.net_minor | money }}</dd>
+                </div>
+              </dl>
+            } @else {
+              <ui-empty-state
+                icon="wallet"
+                title="No salary in force"
+                [description]="
+                  s.history.length
+                    ? 'The latest revision starts later.'
+                    : 'Set a salary to include this person in payroll.'
+                "
+              />
+            }
+          </ui-card>
+          <ui-card>
+            <ui-card-header title="Payment" subtitle="How salary is paid">
+              @if (account()) {
+                <button
+                  *hasPermission="manage"
+                  uiButton
+                  variant="ghost"
+                  size="sm"
+                  icon="pencil"
+                  aria-label="Edit payment details"
+                  (click)="editAccount()"
+                >
+                  Edit
+                </button>
+              }
+            </ui-card-header>
+            @if (account(); as a) {
+              <dl class="mt-3 grid grid-cols-2 gap-3 text-sm" data-testid="pay-account">
+                <div>
+                  <dt class="text-xs text-fg-muted">Paid by</dt>
+                  <dd class="font-medium text-fg">{{ payMode[a.pay_mode] }}</dd>
+                </div>
+                @if (a.bank_name) {
+                  <div>
+                    <dt class="text-xs text-fg-muted">Bank</dt>
+                    <dd class="font-medium text-fg">{{ a.bank_name }}</dd>
+                  </div>
+                  <div class="col-span-2">
+                    <dt class="text-xs text-fg-muted">Account</dt>
+                    <dd class="font-medium text-fg break-all">{{ a.account_number }}</dd>
+                    @if (a.account_title) {
+                      <dd class="text-xs text-fg-muted">{{ a.account_title }}</dd>
+                    }
+                  </div>
+                }
+              </dl>
+            } @else {
+              <ui-skeleton class="mt-3 h-12" />
+            }
+          </ui-card>
+        </div>
 
         <ui-card flush>
           <ui-card-header class="px-5 pt-5" title="Revision history" subtitle="Newest first" />
@@ -194,7 +239,9 @@ export class EmployeeSalaryPage {
   private readonly toast = inject(ToastService);
   protected readonly manage = SALARY_MANAGE;
   protected readonly percentLabel = percentLabel;
+  protected readonly payMode: Record<string, string> = PAY_MODE_LABEL;
   protected readonly salary = signal<EmployeeSalary | null>(null);
+  protected readonly account = signal<PayAccount | null>(null);
   protected readonly error = signal<string | null>(null);
 
   constructor() {
@@ -207,8 +254,14 @@ export class EmployeeSalaryPage {
   async load(): Promise<void> {
     this.error.set(null);
     this.salary.set(null);
+    this.account.set(null);
     try {
-      this.salary.set(await firstValueFrom(this.api.salary(this.id())));
+      const [s, a] = await Promise.all([
+        firstValueFrom(this.api.salary(this.id())),
+        firstValueFrom(this.api.account(this.id())),
+      ]);
+      this.salary.set(s);
+      this.account.set(a);
     } catch (e) {
       this.error.set(toProblem(e).detail ?? 'Something went wrong.');
     }
@@ -244,6 +297,20 @@ export class EmployeeSalaryPage {
     } catch (e) {
       this.toast.error('Couldn’t open the form', toProblem(e).detail);
     }
+  }
+
+  protected editAccount(): void {
+    const s = this.salary();
+    const a = this.account();
+    if (!s || !a) return;
+    this.drawer
+      .open<boolean, AccountDrawerData, AccountDrawer>(AccountDrawer, {
+        name: s.employee_name,
+        account: a,
+        save: async (v) =>
+          this.account.set(await firstValueFrom(this.api.setAccount(s.employee_id, v))),
+      })
+      .closed.subscribe((ok) => ok && this.toast.success('Payment details saved'));
   }
 
   protected async remove(r: SalaryRevision): Promise<void> {

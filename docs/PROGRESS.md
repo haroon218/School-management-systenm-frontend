@@ -4,7 +4,7 @@
 
 ## Next up
 
-**Phase 3: F3.1 leave, F3.2 staff records and F3.3 payroll setup shipped.** Next: follow the backend Phase 3 order (3.4 payroll runs and payslips). Phase 2 screens are done; M04 year-end promotion wizard shipped. Student documents tab and admissions documents (application page + online form) shipped (D045/D046); applicant notification templates show up automatically under Communication → Templates. Messaging shipped (F2.10). Not built yet: attendance leave requests and offline mark queue,
+**Phase 3: F3.1 leave, F3.2 staff records, F3.3 payroll setup and F3.4 payroll runs shipped.** Next: follow the backend Phase 3 order (3.5 loans, advances and tax). Phase 2 screens are done; M04 year-end promotion wizard shipped. Student documents tab and admissions documents (application page + online form) shipped (D045/D046); applicant notification templates show up automatically under Communication → Templates. Messaging shipped (F2.10). Not built yet: attendance leave requests and offline mark queue,
 standalone `/guardians` list page, bulk challan printing, a real-API E2E spec
 (gate on `E2E_API=1`).
 
@@ -58,16 +58,18 @@ standalone `/guardians` list page, bulk challan printing, a real-API E2E spec
 
 ## Phase 3
 
-| #    | Item                                                                                              | Module | Backend dep | Status |
-| ---- | ------------------------------------------------------------------------------------------------- | ------ | ----------- | ------ |
-| F3.1 | Leave: my leave (balances, apply, cancel), approval queue, balances, leave types                  | M06    | 3.1 (D047)  | ✅     |
-| F3.2 | Staff profile: contracts history, documents (upload/verify), exit + final settlement              | M06    | 3.2 (D048)  | ✅     |
-| F3.3 | Payroll setup: salary register, salary components, structures, employee salary + revision history | M13    | 3.3 (D049)  | ✅     |
+| #    | Item                                                                                                                                | Module | Backend dep | Status |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------- | ------ |
+| F3.1 | Leave: my leave (balances, apply, cancel), approval queue, balances, leave types                                                    | M06    | 3.1 (D047)  | ✅     |
+| F3.2 | Staff profile: contracts history, documents (upload/verify), exit + final settlement                                                | M06    | 3.2 (D048)  | ✅     |
+| F3.3 | Payroll setup: salary register, salary components, structures, employee salary + revision history                                   | M13    | 3.3 (D049)  | ✅     |
+| F3.4 | Payroll runs: list, create+compute, run detail (approve/reopen/pay/lock, payslip drawer, PDFs, bank CSV), my payslips, pay accounts | M13    | 3.4 (D050)  | ✅     |
 
 ## Session log (newest first)
 
 - 2026-12-05 — F3.2 Staff records: profile tabs Contracts (history; add/edit/delete drawer with salary and signed-copy upload), Documents (the shared upload drawer now takes employee document types; verify/remove), Exit (record exit, final settlement, undo); demo backend + spec; `e2e/staff-records.e2e.ts`.
 - 2026-12-05 — F3.3 Payroll setup: `/payroll` (salary register with totals, missing-only filter), `/payroll/employees/:id` (current breakdown, history, set/revise drawer with live breakdown mirroring the API calc, delete latest), `/payroll/structures`, `/payroll/components`; nav now opens for any payroll.* permission; demo backend + specs; `e2e/payroll.e2e.ts`.
+- 2026-12-05 — F3.4 Payroll runs: `/payroll/runs` (year filter, new-run drawer), `/payroll/runs/:id` (status actions by permission, skipped-staff warning, payslip drawer with PDF, payslips PDF, bank CSV download), `/payroll/my` (self-service payslips), payment details card + drawer on the salary page; `/payroll` lands on runs or my payslips when the user lacks salary access; shared `saveBlob` in `shared/utils/download.ts`; demo runs + specs; e2e extended.
 - 2026-12-05 — F3.1 Leave (`features/leave`): `/leave` my balances + requests (apply drawer with half day and remaining hint, cancel), `/leave/requests` approval queue (approve/reject with note, add on behalf, cancel approved), `/leave/balances` (adjust), `/leave/types`; nav entry; demo backend; unit spec + `e2e/leave.e2e.ts`.
 - 2026-12-05 — Templates demo mirrors all 26 backend templates (fees due/overdue, messages, admissions applicant events: email + SMS only); preview sample values for their variables.
 - 2026-12-05 — F2.13 Admissions documents (D045/D046): application page Documents card (upload via the shared drawer, download, remove while open), online form step 3 "Documents (optional)" (uploads on pick with progress, type per file, sent as `documents[]`; submit waits for uploads). Admissions api/demo `documents`/`addDocument`/`removeDocument`/`publicUpload`. E2E admissions extended. 202 tests, 22 E2E green.

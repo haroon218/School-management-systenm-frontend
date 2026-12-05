@@ -30,7 +30,7 @@ describe('AuthService', () => {
     expect(auth.isAuthenticated()).toBe(true);
     expect(auth.token).toBe('tok');
     expect(auth.can('fees.invoice.view')).toBe(true);
-    expect(auth.can('payroll.run.view')).toBe(false);
+    expect(auth.can('accounts.ledger.view')).toBe(false);
     expect(auth.canAny([])).toBe(true);
     expect(TestBed.inject(TenantContext).branch()?.is_main).toBe(true);
   });

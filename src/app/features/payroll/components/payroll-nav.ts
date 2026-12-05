@@ -6,6 +6,10 @@ export const SALARY_VIEW = ['payroll.salary.view', 'payroll.salary.manage'];
 export const SALARY_MANAGE = ['payroll.salary.manage'];
 export const SETUP = ['payroll.setup.manage'];
 export const ANY_PAYROLL = ['payroll.setup.manage', 'payroll.salary.view', 'payroll.salary.manage'];
+export const RUN_VIEW = ['payroll.run.view', 'payroll.run.manage', 'payroll.run.approve'];
+export const RUN_MANAGE = ['payroll.run.manage'];
+export const RUN_APPROVE = ['payroll.run.approve'];
+export const OWN = ['payroll.payslip.own'];
 
 /** Sub-navigation shared by the payroll pages. */
 @Component({
@@ -32,7 +36,9 @@ export const ANY_PAYROLL = ['payroll.setup.manage', 'payroll.salary.view', 'payr
 export class PayrollNav {
   protected readonly links = [
     { label: 'Salaries', link: '/payroll', perm: SALARY_VIEW, exact: true },
+    { label: 'Runs', link: '/payroll/runs', perm: RUN_VIEW, exact: false },
     { label: 'Structures', link: '/payroll/structures', perm: ANY_PAYROLL, exact: true },
     { label: 'Components', link: '/payroll/components', perm: ANY_PAYROLL, exact: true },
+    { label: 'My payslips', link: '/payroll/my', perm: OWN, exact: true },
   ];
 }

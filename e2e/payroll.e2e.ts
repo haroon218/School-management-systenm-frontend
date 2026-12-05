@@ -80,3 +80,68 @@ test('salary components and structures', async ({ page }) => {
   await expect(card).toContainText('5,000');
   await expect(card).toContainText('0 staff members today');
 });
+
+test('payroll run: compute, approve, pay, lock; my payslips', async ({ page }) => {
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  await loginDemo(page);
+  await openSection(page, 'Payroll');
+  await page.getByRole('link', { name: 'Runs' }).click();
+  await expect(page.getByRole('heading', { name: 'Payroll runs', level: 1 })).toBeVisible();
+
+  // Last month is already paid, so starting it again is refused.
+  await page.getByRole('button', { name: 'New run' }).click();
+  const drawer = page.getByRole('dialog');
+  await drawer.getByRole('button', { name: 'Create and compute' }).click();
+  await expect(drawer.getByRole('alert')).toContainText('already a payroll run');
+  await drawer.getByRole('combobox', { name: 'Month' }).selectOption(thisMonth);
+  await drawer.getByRole('button', { name: 'Create and compute' }).click();
+  await expect(page.getByText('Payroll computed')).toBeVisible();
+  await expect(page.getByTestId('run-status')).toHaveText('Computed');
+  await expect(page.getByText('2 staff members have no salary')).toBeVisible();
+
+  await page.getByRole('row', { name: /Usman Tariq/ }).click();
+  const slip = page.getByRole('dialog');
+  await expect(slip.getByText('Unpaid leave 2 days')).toBeVisible();
+  await expect(slip.getByRole('region', { name: 'Deductions' })).toContainText(
+    'Unpaid leave (2 days)',
+  );
+  await slip.getByRole('button', { name: 'Download PDF' }).click();
+  await expect(page.getByText('PDF downloads aren’t set up')).toBeVisible();
+  await slip.getByRole('button', { name: 'Close', exact: true }).last().click();
+
+  await page.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.getByTestId('run-status')).toHaveText('Approved');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Bank file' }).click();
+  expect((await download).suggestedFilename()).toBe(`salaries-main-campus-${thisMonth}.csv`);
+
+  await page.getByRole('button', { name: 'Mark paid' }).click();
+  const pay = page.getByRole('dialog');
+  await pay.getByRole('textbox', { name: 'Reference' }).fill('HBL batch 77');
+  await pay.getByRole('button', { name: 'Mark paid' }).click();
+  await expect(page.getByText('Run marked paid')).toBeVisible();
+  await expect(page.getByTestId('run-status')).toHaveText('Paid');
+  await expect(page.getByText(/HBL batch 77/)).toBeVisible();
+  await page.getByRole('button', { name: 'Lock' }).click();
+  await expect(page.getByTestId('run-status')).toHaveText('Locked');
+
+  await page.getByRole('link', { name: 'My payslips' }).click();
+  await expect(page.getByRole('row')).toHaveCount(4); // header + three months
+  await page.getByRole('row').nth(1).click();
+  await expect(page.getByRole('dialog').getByTestId('net-pay')).toBeVisible();
+});
+
+test('payment details on a salary page', async ({ page }) => {
+  await loginDemo(page);
+  await openSection(page, 'Payroll');
+  await page.getByRole('row', { name: /Sana Malik/ }).click();
+  await expect(page.getByTestId('pay-account')).toContainText('HBL');
+  await page.getByRole('button', { name: 'Edit payment details' }).click();
+  const drawer = page.getByRole('dialog');
+  await drawer.getByRole('combobox', { name: 'Paid by' }).selectOption('cheque');
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Payment details saved')).toBeVisible();
+  await expect(page.getByTestId('pay-account')).toContainText('Cheque');
+  await expect(page.getByTestId('pay-account')).not.toContainText('HBL');
+});

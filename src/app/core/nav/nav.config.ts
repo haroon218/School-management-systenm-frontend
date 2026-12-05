@@ -129,7 +129,15 @@ export const ADMIN_NAV: NavSection[] = [
         label: 'Payroll',
         icon: 'wallet',
         link: '/payroll',
-        permissions: ['payroll.setup.manage', 'payroll.salary.view', 'payroll.salary.manage'],
+        permissions: [
+          'payroll.setup.manage',
+          'payroll.salary.view',
+          'payroll.salary.manage',
+          'payroll.run.view',
+          'payroll.run.manage',
+          'payroll.run.approve',
+          'payroll.payslip.own',
+        ],
         module: 'M13',
       },
       {

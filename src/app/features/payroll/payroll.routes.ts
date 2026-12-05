@@ -2,9 +2,9 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { permissionGuard } from '../../core/auth/guards';
-import { ANY_PAYROLL, SALARY_VIEW } from './components/payroll-nav';
+import { ANY_PAYROLL, OWN, RUN_VIEW, SALARY_VIEW } from './components/payroll-nav';
 
-/** `/payroll` — salary register first; setup-only users (no salary access) land on structures. */
+/** `/payroll` — salary register first, else runs, else your own payslips, else structures. */
 const routes: Routes = [
   {
     path: '',
@@ -14,7 +14,36 @@ const routes: Routes = [
     canMatch: [() => inject(AuthService).canAny(SALARY_VIEW)],
     loadComponent: () => import('./pages/salaries.page').then((m) => m.SalariesPage),
   },
-  { path: '', pathMatch: 'full', redirectTo: 'structures' },
+  {
+    path: '',
+    pathMatch: 'full',
+    redirectTo: () => {
+      const auth = inject(AuthService);
+      if (auth.canAny(RUN_VIEW)) return '/payroll/runs';
+      return auth.canAny(OWN) ? '/payroll/my' : '/payroll/structures';
+    },
+  },
+  {
+    path: 'runs',
+    title: 'Payroll runs',
+    canMatch: [permissionGuard],
+    data: { permissions: RUN_VIEW },
+    loadComponent: () => import('./pages/runs.page').then((m) => m.RunsPage),
+  },
+  {
+    path: 'runs/:id',
+    title: 'Payroll run',
+    canMatch: [permissionGuard],
+    data: { permissions: RUN_VIEW },
+    loadComponent: () => import('./pages/run-detail.page').then((m) => m.RunDetailPage),
+  },
+  {
+    path: 'my',
+    title: 'My payslips',
+    canMatch: [permissionGuard],
+    data: { permissions: OWN },
+    loadComponent: () => import('./pages/my-payslips.page').then((m) => m.MyPayslipsPage),
+  },
   {
     path: 'employees/:id',
     title: 'Salary',

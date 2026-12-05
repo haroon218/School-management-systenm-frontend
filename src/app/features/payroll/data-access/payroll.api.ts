@@ -1,6 +1,6 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, defer, delay, map, of } from 'rxjs';
+import { Observable, defer, delay, map, of, throwError } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/auth/auth.service';
 import { cleanParams, type ItemResponse, type ListParams } from '../../../core/http/api.models';
@@ -8,6 +8,12 @@ import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import { PayrollDemoBackend } from './payroll.demo';
 import type {
   EmployeeSalary,
+  MyPayslip,
+  PayAccount,
+  Payslip,
+  PayrollRun,
+  PayrollRunSummary,
+  RunAction,
   RegisterFilter,
   SalaryComponent,
   SalaryComponentInput,
@@ -98,5 +104,113 @@ export class PayrollApi {
       this.demo((d) => d.deleteRevision(employeeId, revisionId)) ??
       this.req('DELETE', `/payroll/employees/${employeeId}/salary/${revisionId}`)
     );
+  }
+
+  account(employeeId: string): Observable<PayAccount> {
+    return (
+      this.demo((d) => d.account(employeeId)) ??
+      this.req('GET', `/payroll/employees/${employeeId}/account`)
+    );
+  }
+
+  setAccount(employeeId: string, a: PayAccount): Observable<PayAccount> {
+    return (
+      this.demo((d) => d.setAccount(employeeId, a)) ??
+      this.req('PUT', `/payroll/employees/${employeeId}/account`, a)
+    );
+  }
+
+  runs(year: number): Observable<PayrollRunSummary[]> {
+    return (
+      this.demo((d) => d.listRuns(year)) ??
+      this.req('GET', '/payroll/runs', undefined, { year } as ListParams)
+    );
+  }
+
+  createRun(branchId: string, period: string, note?: string): Observable<PayrollRun> {
+    return (
+      this.demo((d) => d.createRun(branchId, period, note)) ??
+      this.req('POST', '/payroll/runs', { branch_id: branchId, period, note: note || undefined })
+    );
+  }
+
+  run(id: string): Observable<PayrollRun> {
+    return this.demo((d) => d.getRun(id)) ?? this.req('GET', `/payroll/runs/${id}`);
+  }
+
+  recompute(id: string): Observable<PayrollRun> {
+    return this.demo((d) => d.recompute(id)) ?? this.req('POST', `/payroll/runs/${id}/compute`);
+  }
+
+  transition(id: string, action: RunAction): Observable<PayrollRun> {
+    return (
+      this.demo((d) => d.transition(id, action)) ??
+      this.req('POST', `/payroll/runs/${id}/${action}`)
+    );
+  }
+
+  pay(id: string, paidOn: string, reference?: string): Observable<PayrollRun> {
+    return (
+      this.demo((d) => d.pay(id, paidOn, reference)) ??
+      this.req('POST', `/payroll/runs/${id}/pay`, {
+        paid_on: paidOn,
+        reference: reference || undefined,
+      })
+    );
+  }
+
+  deleteRun(id: string): Observable<void> {
+    return (
+      this.demo((d) => d.deleteRun(id)) ??
+      this.http.delete<void>(`${this.api}/payroll/runs/${id}`, { context: silent() })
+    );
+  }
+
+  payslip(runId: string, id: string): Observable<Payslip> {
+    return (
+      this.demo((d) => d.payslip(runId, id)) ??
+      this.req('GET', `/payroll/runs/${runId}/payslips/${id}`)
+    );
+  }
+
+  myPayslips(): Observable<MyPayslip[]> {
+    return this.demo((d) => d.myPayslips()) ?? this.req('GET', '/my/payslips');
+  }
+
+  myPayslip(id: string): Observable<Payslip> {
+    return this.demo((d) => d.myPayslip(id)) ?? this.req('GET', `/my/payslips/${id}`);
+  }
+
+  /** Bank transfer CSV of an approved, paid or locked run. */
+  bankFile(id: string): Observable<Blob> {
+    if (this.auth.isDemo()) {
+      const d = (this.demoBackend ??= new PayrollDemoBackend());
+      return defer(() => of(new Blob([d.bankCsv(id)], { type: 'text/csv' }))).pipe(delay(300));
+    }
+    return this.http.get(`${this.api}/payroll/runs/${id}/bank-file.csv`, {
+      responseType: 'blob',
+      context: silent(),
+    });
+  }
+
+  /** Payslip PDF: one of a run's (`run`), all of a run's (`all`), or one of your own (`mine`). */
+  pdf(target: { run: string; payslip?: string } | { mine: string }): Observable<Blob> {
+    if (this.auth.isDemo()) {
+      const detail = 'PDF downloads aren’t set up on this server.';
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 503,
+            error: { type: '', title: detail, status: 503, code: 'pdf_unavailable', detail },
+          }),
+      ).pipe(delay(300));
+    }
+    const path =
+      'mine' in target
+        ? `/my/payslips/${target.mine}/pdf`
+        : target.payslip
+          ? `/payroll/runs/${target.run}/payslips/${target.payslip}/pdf`
+          : `/payroll/runs/${target.run}/payslips.pdf`;
+    return this.http.get(`${this.api}${path}`, { responseType: 'blob', context: silent() });
   }
 }
