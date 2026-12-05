@@ -39,6 +39,18 @@ test('enquiry → follow-up → application → accept → enrol', async ({ page
   await drawer.getByRole('button', { name: 'Submit application' }).click();
 
   await expect(page.getByRole('heading', { name: 'Zara Malik', level: 1 })).toBeVisible();
+  const docs = page.getByRole('list', { name: 'Documents' });
+  await expect(docs.getByText('No documents yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Upload', exact: true }).click();
+  let upload = page.getByRole('dialog');
+  await upload.locator('input[type=file]').setInputFiles({
+    name: 'b-form.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4 demo'),
+  });
+  await upload.getByRole('button', { name: 'Upload', exact: true }).click();
+  await expect(docs.getByText('Birth certificate')).toBeVisible();
+  await expect(docs.getByText(/b-form\.pdf/)).toBeVisible();
   await page.getByRole('button', { name: 'Record result' }).click();
   let dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Score' }).fill('81.5');
@@ -96,6 +108,16 @@ test('a family applies online; the form builder validates questions', async ({ p
   await page.getByRole('textbox', { name: 'Mobile number' }).fill('0312 4445556');
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('combobox', { name: 'Religion' }).selectOption('Islam');
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'birth.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') },
+    { name: 'report.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpeg') },
+  ]);
+  await page
+    .getByRole('combobox', { name: 'What is report.jpg?' })
+    .selectOption('previous_school_record');
+  await expect(page.getByRole('combobox', { name: 'What is birth.pdf?' })).toHaveValue(
+    'birth_certificate',
+  );
   await page.getByRole('button', { name: 'Submit application' }).click();
   await expect(
     page.getByRole('alert').getByText('I confirm the details are correct is required.'),

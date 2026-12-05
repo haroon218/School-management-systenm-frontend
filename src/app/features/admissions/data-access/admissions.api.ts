@@ -1,6 +1,6 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpEventType } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, defer, delay, map, of } from 'rxjs';
+import { Observable, defer, delay, filter, map, of, switchMap } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/auth/auth.service';
 import {
@@ -9,10 +9,12 @@ import {
   type ListParams,
   type ListResponse,
 } from '../../../core/http/api.models';
+import type { DocumentType } from '../../../core/files/document-types';
 import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import { AdmissionsDemoBackend, DEMO_SLUG } from './admissions.demo';
 import type {
   AdmissionForm,
+  AppDocument,
   Application,
   ApplicationFilter,
   ApplicationInput,
@@ -30,6 +32,7 @@ import type {
   Page,
   PublicForm,
   PublicReceipt,
+  PublicUpload,
   Seat,
   SectionSeat,
   Summary,
@@ -215,6 +218,35 @@ export class AdmissionsApi {
     );
   }
 
+  // ── Documents (D045) ──
+
+  documents(id: string): Observable<AppDocument[]> {
+    return (
+      this.demo((d) => d.documents(id)) ??
+      this.req('GET', `/admissions/applications/${id}/documents`)
+    );
+  }
+
+  /** Attaches a completed `application_document` upload (in demo mode `file` stands in for it). */
+  addDocument(
+    id: string,
+    type: DocumentType,
+    fileId: string,
+    file?: { name: string; size: number; type: string },
+  ): Observable<AppDocument> {
+    return (
+      this.demo((d) => d.addDocument(id, type, fileId, file?.name, file?.size, file?.type)) ??
+      this.req('POST', `/admissions/applications/${id}/documents`, { type, file_id: fileId })
+    );
+  }
+
+  removeDocument(id: string, docId: string): Observable<void> {
+    return (
+      this.demo((d) => d.removeDocument(id, docId)) ??
+      this.req('DELETE', `/admissions/applications/${id}/documents/${docId}`)
+    );
+  }
+
   // ── Form builder ──
 
   form(branchId: string): Observable<AdmissionForm> {
@@ -255,6 +287,44 @@ export class AdmissionsApi {
         `/public/admissions/${encodeURIComponent(slug)}/${encodeURIComponent(branch)}/applications`,
         input,
       )
+    );
+  }
+
+  /**
+   * Uploads a document from the online form (D046): register → PUT to storage (no auth header). Emits progress
+   * (0–100) and finally the file id to send in `documents[]` when applying.
+   */
+  publicUpload(
+    slug: string,
+    branch: string,
+    file: File,
+  ): Observable<{ progress: number } | { fileId: string }> {
+    const meta = {
+      file_name: file.name,
+      mime: file.type || 'application/octet-stream',
+      size_bytes: file.size,
+    };
+    const demo = this.demo((d) => d.publicUpload(slug, branch, meta), this.publicDemo(slug));
+    if (demo) return demo.pipe(map((u) => ({ fileId: u.file_id })));
+    return this.req<PublicUpload>(
+      'POST',
+      `/public/admissions/${encodeURIComponent(slug)}/${encodeURIComponent(branch)}/uploads`,
+      meta,
+    ).pipe(
+      switchMap((u) =>
+        this.http
+          .put(u.url, file, { headers: u.headers, reportProgress: true, observe: 'events' })
+          .pipe(
+            filter(
+              (e) => e.type === HttpEventType.UploadProgress || e.type === HttpEventType.Response,
+            ),
+            map((e) =>
+              e.type === HttpEventType.UploadProgress
+                ? { progress: e.total ? Math.min(99, Math.round((100 * e.loaded) / e.total)) : 0 }
+                : { fileId: u.file_id },
+            ),
+          ),
+      ),
     );
   }
 }

@@ -1,3 +1,4 @@
+import type { DocumentType } from '../../../core/files/document-types';
 import type { BadgeTone } from '../../../shared/ui';
 
 /** Admissions (M05): enquiry pipeline, applications, tests, decisions, enrolment and the online form. */
@@ -119,6 +120,29 @@ export interface ApplicationInput {
   guardian_email?: string | null;
   address?: string | null;
   answers?: Record<string, string | number | boolean>;
+  /** Uploaded files to attach on create (backend D045/D046). */
+  documents?: { type: DocumentType; file_id: string }[];
+}
+
+/** A document attached to an application (`GET /admissions/applications/{id}/documents`). */
+export interface AppDocument {
+  id: string;
+  type: DocumentType;
+  file_id: string;
+  file_name: string;
+  mime: string;
+  size_bytes: number;
+  created_at: string;
+}
+
+/** Where the online form PUTs a document before applying. */
+export interface PublicUpload {
+  file_id: string;
+  file_name: string;
+  method: 'PUT';
+  url: string;
+  headers?: Record<string, string>;
+  expires_at: string;
 }
 
 export interface ApplicationSummary {
@@ -335,6 +359,11 @@ export const ADM_ERRORS: Record<string, string> = {
   duplicate_application: 'This child already has an application for this year.',
   branch_scope: 'You can only work with admissions of your own branches.',
   section_full: 'That section is full.',
+  not_ready: 'A document didn’t finish uploading. Upload it again.',
+  upload_missing: 'The file didn’t reach storage. Upload it again.',
+  too_many_documents: 'An application can have at most 20 documents.',
+  storage_unavailable:
+    'Document uploads aren’t available right now; bring the papers to the school.',
   sequence_missing:
     'No application numbering is set up. Add an “application” sequence in Settings.',
 };

@@ -11,6 +11,13 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { AuthService } from '../../../core/auth/auth.service';
+import { DOCUMENT_TYPE_LABEL, fileSize } from '../../../core/files/document-types';
+import {
+  DocumentUploadDrawer,
+  type DocumentUploadData,
+} from '../../../core/files/document-upload.drawer';
+import { FileUploadService } from '../../../core/files/file-upload.service';
 import { toProblem } from '../../../core/http/api.models';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
@@ -23,6 +30,7 @@ import {
   UiButton,
   UiCard,
   UiEmptyState,
+  UiIcon,
   UiPageHeader,
   UiSkeleton,
   UiStepper,
@@ -36,6 +44,7 @@ import { AdmissionsApi } from '../data-access/admissions.api';
 import {
   ADM_ERRORS,
   ageOn,
+  type AppDocument,
   type Application,
   APPLICATION_STATUS,
   applicantName,
@@ -58,6 +67,7 @@ import {
     UiButton,
     UiCard,
     UiEmptyState,
+    UiIcon,
     UiPageHeader,
     UiSkeleton,
     UiStepper,
@@ -235,6 +245,78 @@ import {
               </dl>
             }
           </ui-card>
+          <ui-card>
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold text-fg">Documents</h2>
+              @if (isOpen()) {
+                <button
+                  uiButton
+                  size="sm"
+                  variant="outline"
+                  icon="upload"
+                  *hasPermission="manage"
+                  (click)="uploadDocument()"
+                >
+                  Upload
+                </button>
+              }
+            </div>
+            @if (docsError(); as err) {
+              <div class="flex items-center justify-between gap-3 text-sm">
+                <p class="text-danger" role="alert">{{ err }}</p>
+                <button uiButton size="sm" variant="ghost" (click)="loadDocuments()">Retry</button>
+              </div>
+            } @else if (docs() === null) {
+              <div class="flex flex-col gap-2" aria-busy="true">
+                <ui-skeleton class="h-9 w-full" />
+              </div>
+            } @else {
+              <ul class="flex flex-col divide-y divide-border" aria-label="Documents">
+                @for (d of docs(); track d.id) {
+                  <li class="flex items-center gap-3 py-2">
+                    <ui-icon
+                      [name]="d.mime.startsWith('image/') ? 'image' : 'file-text'"
+                      [size]="18"
+                      class="text-fg-muted"
+                    />
+                    <div class="min-w-0 flex-1">
+                      <p class="text-sm font-medium text-fg">{{ docLabel[d.type] }}</p>
+                      <p class="truncate text-xs text-fg-muted">
+                        {{ d.file_name }} · {{ size(d.size_bytes) }}
+                      </p>
+                    </div>
+                    <button
+                      uiButton
+                      variant="ghost"
+                      size="icon"
+                      icon="download"
+                      [attr.aria-label]="'Download ' + d.file_name"
+                      (click)="download(d)"
+                    ></button>
+                    @if (isOpen()) {
+                      <button
+                        uiButton
+                        variant="ghost"
+                        size="icon"
+                        icon="trash"
+                        *hasPermission="manage"
+                        [attr.aria-label]="'Remove ' + docLabel[d.type]"
+                        (click)="removeDocument(d)"
+                      ></button>
+                    }
+                  </li>
+                } @empty {
+                  <li class="py-1 text-sm text-fg-muted">
+                    No documents yet.{{
+                      a.status === 'enrolled'
+                        ? ''
+                        : ' Upload the birth certificate or B-form and previous school records; they move to the student on enrolment.'
+                    }}
+                  </li>
+                }
+              </ul>
+            }
+          </ui-card>
         </div>
 
         <div class="flex flex-col gap-5">
@@ -349,6 +431,13 @@ export class ApplicationPage {
     { status: 'rejected', label: 'Reject', icon: 'x', variant: 'outline' },
   ] as const;
   protected readonly app = signal<Application | null>(null);
+  /** null while loading. */
+  protected readonly docs = signal<AppDocument[] | null>(null);
+  protected readonly docsError = signal<string | null>(null);
+  protected readonly docLabel = DOCUMENT_TYPE_LABEL;
+  protected readonly size = fileSize;
+  private readonly files = inject(FileUploadService);
+  private readonly auth = inject(AuthService);
   protected readonly error = signal<string | null>(null);
   private readonly fields = signal<FormField[]>([]);
 
@@ -395,6 +484,8 @@ export class ApplicationPage {
     try {
       const a = await firstValueFrom(this.api.application(this.id()));
       this.app.set(a);
+      this.docs.set(null);
+      void this.loadDocuments();
       firstValueFrom(this.api.lookups(a.branch_id)).then(
         (l) => this.fields.set(l.fields),
         () => undefined,
@@ -440,5 +531,63 @@ export class ApplicationPage {
         withdraw: 'Application withdrawn',
       }[kind],
     );
+  }
+
+  protected async loadDocuments(): Promise<void> {
+    this.docsError.set(null);
+    try {
+      this.docs.set(await firstValueFrom(this.api.documents(this.id())));
+    } catch (e) {
+      this.docs.set([]);
+      this.docsError.set(toProblem(e).detail ?? "Couldn't load documents.");
+    }
+  }
+
+  protected uploadDocument(): void {
+    const id = this.id();
+    const data: DocumentUploadData = {
+      subject: `${this.name()} · ${this.app()!.application_no}`,
+      ownerType: 'application_document',
+      attach: async (type, fileId, file) => {
+        const doc = await firstValueFrom(this.api.addDocument(id, type, fileId, file));
+        this.docs.update((d) => [...(d ?? []), doc]);
+      },
+      errors: ADM_ERRORS,
+    };
+    this.drawer
+      .open<boolean, DocumentUploadData, DocumentUploadDrawer>(DocumentUploadDrawer, data)
+      .closed.subscribe((ok) => ok && this.toast.success('Document uploaded'));
+  }
+
+  protected download(d: AppDocument): void {
+    if (this.auth.isDemo()) {
+      this.toast.info('Downloads open the stored file (not available in the demo).');
+      return;
+    }
+    this.files.downloadUrl(d.file_id).subscribe({
+      next: (url) => window.open(url, '_blank', 'noopener'),
+      error: (e) => {
+        const p = toProblem(e);
+        this.toast.error("Couldn't download", ADM_ERRORS[p.code] ?? p.detail);
+      },
+    });
+  }
+
+  protected async removeDocument(d: AppDocument): Promise<void> {
+    const ok = await this.dialogs.confirm({
+      title: `Remove ${this.docLabel[d.type].toLowerCase()}?`,
+      message: `${d.file_name} is detached from this application.`,
+      confirmText: 'Remove',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await firstValueFrom(this.api.removeDocument(this.id(), d.id));
+      this.docs.update((list) => (list ?? []).filter((x) => x.id !== d.id));
+      this.toast.success('Document removed');
+    } catch (e) {
+      const p = toProblem(e);
+      this.toast.error("Couldn't remove the document", ADM_ERRORS[p.code] ?? p.detail);
+    }
   }
 }

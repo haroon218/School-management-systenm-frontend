@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 import { AdmissionsDemoBackend } from './admissions.demo';
-import type { ApplicationInput } from './admissions.models';
+import { OPEN, type ApplicationInput } from './admissions.models';
 
 const code = (fn: () => unknown) => {
   try {
@@ -101,5 +101,53 @@ describe('AdmissionsDemoBackend', () => {
     expect(code(() => d.publicApply('greenfield', 'main', app({ first_name: 'Other' })))).toBe(
       'admissions_closed',
     );
+  });
+
+  it('keeps documents on open applications and attaches online uploads on apply', () => {
+    const d = new AdmissionsDemoBackend();
+    const id = d.appList({}).items.find((a) => OPEN.includes(a.status))!.id;
+    const doc = d.addDocument(id, 'medical', 'f-1', 'x.pdf');
+    expect(d.documents(id)).toEqual([doc]);
+    expect(code(() => d.addDocument(id, 'other', 'f-1'))).toBe('not_ready');
+    d.removeDocument(id, doc.id);
+    expect(d.documents(id)).toEqual([]);
+
+    expect(
+      code(() =>
+        d.publicApply(
+          'greenfield',
+          'main',
+          app({
+            answers: { religion: 'Islam', consent: true },
+            documents: [{ type: 'photo', file_id: 'nope' }],
+          }),
+        ),
+      ),
+    ).toBe('not_ready');
+    const up = d.publicUpload('greenfield', 'main', {
+      file_name: 'b.pdf',
+      mime: 'application/pdf',
+      size_bytes: 10,
+    });
+    expect(
+      code(() =>
+        d.publicUpload('greenfield', 'main', {
+          file_name: 'x.svg',
+          mime: 'image/svg+xml',
+          size_bytes: 1,
+        }),
+      ),
+    ).toBe('validation_failed');
+    d.publicApply(
+      'greenfield',
+      'main',
+      app({
+        first_name: 'Docs',
+        answers: { religion: 'Islam', consent: true },
+        documents: [{ type: 'birth_certificate', file_id: up.file_id }],
+      }),
+    );
+    const online = d.appList({ source: 'online', q: 'docs' }).items[0];
+    expect(d.documents(online.id).map((x) => x.file_name)).toEqual(['b.pdf']);
   });
 });

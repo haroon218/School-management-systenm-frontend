@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import type { DocumentType } from '../../../core/files/document-types';
 import { addDays, todayIso } from '../../../shared/ui/date-picker/date-utils';
 import {
   type AdmissionForm,
@@ -28,6 +29,8 @@ import {
   type Seat,
   type SectionSeat,
   type Summary,
+  AppDocument,
+  PublicUpload,
 } from './admissions.models';
 
 export const fail = (status: number, code: string, detail: string) =>
@@ -800,10 +803,14 @@ export class AdmissionsDemoBackend {
       Object.entries(i.answers ?? {}).filter(([k, v]) => keys.has(k) && v !== '' && v !== false),
     );
     try {
+      for (const d of i.documents ?? [])
+        if (!this.uploads.has(d.file_id))
+          throw fail(422, 'not_ready', "A document didn't finish uploading; upload it again.");
       const a = this.createApp(
         { ...i, branch_id: branchId, enquiry_id: null, fee_minor: null, answers },
         'online',
       );
+      this.attachPublic(a.id, i.documents);
       return {
         application_no: a.application_no,
         application_fee_minor: a.fee_minor,
@@ -817,6 +824,97 @@ export class AdmissionsDemoBackend {
           'An application for this child is already on file. Please contact the school.',
         );
       throw e;
+    }
+  }
+
+  // ── Documents (D045/D046) ──
+  private docs = new Map<string, AppDocument[]>();
+  private uploads = new Map<string, { file_name: string; mime: string; size_bytes: number }>();
+  private docSeq = 0;
+
+  documents(id: string): AppDocument[] {
+    this.app(id);
+    return this.docs.get(id) ?? [];
+  }
+
+  addDocument(
+    id: string,
+    type: DocumentType,
+    fileId: string,
+    name = 'document.pdf',
+    size = 100_000,
+    mime = 'application/pdf',
+  ): AppDocument {
+    const a = this.app(id);
+    if (!OPEN.includes(a.status))
+      throw fail(
+        409,
+        'application_closed',
+        'This application is already decided, enrolled or withdrawn.',
+      );
+    const list = this.documents(id);
+    if (list.length >= 20)
+      throw fail(422, 'too_many_documents', 'An application can have at most 20 documents.');
+    if ([...this.docs.values()].flat().some((d) => d.file_id === fileId))
+      throw fail(422, 'not_ready', 'That file is already attached.');
+    const doc: AppDocument = {
+      id: `adoc-${++this.docSeq}`,
+      type,
+      file_id: fileId,
+      file_name: name,
+      mime,
+      size_bytes: size,
+      created_at: new Date().toISOString(),
+    };
+    this.docs.set(id, [...list, doc]);
+    return doc;
+  }
+
+  removeDocument(id: string, docId: string): void {
+    const a = this.app(id);
+    if (!OPEN.includes(a.status))
+      throw fail(
+        409,
+        'application_closed',
+        'This application is already decided, enrolled or withdrawn.',
+      );
+    const list = this.documents(id);
+    if (!list.some((d) => d.id === docId)) throw fail(404, 'not_found', 'Document not found.');
+    this.docs.set(
+      id,
+      list.filter((d) => d.id !== docId),
+    );
+  }
+
+  publicUpload(
+    slug: string,
+    code: string,
+    meta: { file_name: string; mime: string; size_bytes: number },
+  ): PublicUpload {
+    if (!this.publicForm(slug, code).open)
+      throw fail(409, 'admissions_closed', 'Online applications are closed.');
+    if (!['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(meta.mime))
+      throw fail(422, 'validation_failed', "This file type isn't allowed here.");
+    if (meta.size_bytes > 10 * 1024 * 1024)
+      throw fail(422, 'validation_failed', 'The file is too large (max 10 MB).');
+    const id = `f-pub-${++this.docSeq}`;
+    this.uploads.set(id, meta);
+    return {
+      file_id: id,
+      file_name: meta.file_name,
+      method: 'PUT',
+      url: `memory://put/${id}`,
+      expires_at: new Date(Date.now() + 15 * 60_000).toISOString(),
+    };
+  }
+
+  /** Attaches the online form's uploads to a new application (createApp runs first). */
+  private attachPublic(appId: string, docs: ApplicationInput['documents']): void {
+    for (const d of docs ?? []) {
+      const u = this.uploads.get(d.file_id);
+      if (!u) throw fail(422, 'not_ready', "A document didn't finish uploading; upload it again.");
+      this.addDocument(appId, d.type, d.file_id, u.file_name, u.size_bytes, u.mime);
+      this.uploads.delete(d.file_id);
     }
   }
 }

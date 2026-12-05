@@ -10,13 +10,23 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
+import {
+  DOCUMENT_ACCEPT,
+  DOCUMENT_MAX_BYTES,
+  DOCUMENT_TYPE_LABEL,
+  DOCUMENT_TYPES,
+  type DocumentType,
+} from '../../../core/files/document-types';
 import { toProblem } from '../../../core/http/api.models';
 import {
+  type RejectedFile,
   type Step,
+  type UploadItem,
   UiButton,
   UiCard,
   UiDatePicker,
   UiEmptyState,
+  UiFileUpload,
   UiFormField,
   UiIcon,
   UiInput,
@@ -53,6 +63,7 @@ import {
     UiCard,
     UiDatePicker,
     UiEmptyState,
+    UiFileUpload,
     UiFormField,
     UiIcon,
     UiInput,
@@ -274,6 +285,43 @@ import {
                       (answersChange)="answers.set($event)"
                     />
                   }
+                  <fieldset class="flex flex-col gap-3">
+                    <legend class="mb-1 text-sm font-medium text-fg">
+                      Documents <span class="font-normal text-fg-muted">(optional)</span>
+                    </legend>
+                    <p class="text-xs text-fg-muted">
+                      Birth certificate or B-form, last report card, photo. You can also bring them
+                      to the school.
+                    </p>
+                    <ui-file-upload
+                      [accept]="docAccept"
+                      [maxBytes]="docMax"
+                      multiple
+                      hint="PDF or photo (JPG, PNG, WebP), up to 10 MB each"
+                      [disabled]="sending() || docs().length >= 20"
+                      [items]="uploadItems()"
+                      (selected)="addFiles($event)"
+                      (rejected)="rejectFiles($event)"
+                      (remove)="removeDoc($event)"
+                    />
+                    @for (d of docs(); track d.key; let i = $index) {
+                      @if (d.status === 'done') {
+                        <ui-form-field [label]="'What is ' + d.name + '?'" [for]="'pa-doc-' + i">
+                          <select
+                            uiSelect
+                            [id]="'pa-doc-' + i"
+                            [name]="'doc-' + i"
+                            [ngModel]="d.type"
+                            (ngModelChange)="setDocType(d.key, $event)"
+                          >
+                            @for (t of docTypes; track t) {
+                              <option [value]="t">{{ docLabel[t] }}</option>
+                            }
+                          </select>
+                        </ui-form-field>
+                      }
+                    }
+                  </fieldset>
                   <div class="rounded-md bg-surface-2 p-3 text-sm">
                     <p class="font-medium text-fg">{{ childName() }} · {{ className() }}</p>
                     <p class="text-fg-muted">
@@ -308,7 +356,13 @@ import {
               @if (step() < 2) {
                 <button uiButton iconRight="arrow-right" (click)="next()">Continue</button>
               } @else {
-                <button uiButton icon="send" [loading]="sending()" (click)="submit()">
+                <button
+                  uiButton
+                  icon="send"
+                  [loading]="sending()"
+                  [disabled]="uploading()"
+                  (click)="submit()"
+                >
                   Submit application
                 </button>
               }
@@ -340,6 +394,23 @@ export class ApplyPage {
   private readonly serverError = signal<string | null>(null);
   protected readonly m = signal<ApplicationInput>(this.blank());
   protected readonly answers = signal<Answers>({});
+  /** Online-form documents (D046): uploaded as soon as they are picked, attached on submit. */
+  protected readonly docs = signal<PendingDoc[]>([]);
+  protected readonly docTypes = DOCUMENT_TYPES;
+  protected readonly docLabel = DOCUMENT_TYPE_LABEL;
+  protected readonly docAccept = DOCUMENT_ACCEPT;
+  protected readonly docMax = DOCUMENT_MAX_BYTES;
+  protected readonly uploading = computed(() => this.docs().some((d) => d.status === 'uploading'));
+  protected readonly uploadItems = computed<UploadItem[]>(() =>
+    this.docs().map((d) => ({
+      name: d.name,
+      size: d.size,
+      status: d.status,
+      progress: d.progress,
+      error: d.error,
+    })),
+  );
+  private docSeq = 0;
 
   protected readonly steps = computed<Step[]>(() => [
     { label: 'Child' },
@@ -442,6 +513,9 @@ export class ApplyPage {
             guardian_email: m.guardian_email?.trim() || null,
             address: m.address?.trim() || null,
             answers: compactAnswers(this.answers()),
+            documents: this.docs()
+              .filter((d) => d.status === 'done' && d.fileId)
+              .map((d) => ({ type: d.type, file_id: d.fileId! })),
           }),
         ),
       );
@@ -469,8 +543,59 @@ export class ApplyPage {
       address: g.address,
     });
     this.answers.set({});
+    this.docs.set([]);
     this.receipt.set(null);
     this.tried.set(false);
     this.step.set(0);
   }
+
+  protected addFiles(files: File[]): void {
+    for (const file of files.slice(0, 20 - this.docs().length)) {
+      const key = ++this.docSeq;
+      const type: DocumentType = this.docs().length === 0 ? 'birth_certificate' : 'other';
+      this.docs.update((d) => [
+        ...d,
+        { key, name: file.name, size: file.size, status: 'uploading', progress: 0, type },
+      ]);
+      const patch = (p: Partial<PendingDoc>) =>
+        this.docs.update((d) => d.map((x) => (x.key === key ? { ...x, ...p } : x)));
+      this.api.publicUpload(this.school(), this.branch(), file).subscribe({
+        next: (ev) =>
+          'progress' in ev
+            ? patch({ progress: ev.progress })
+            : patch({ status: 'done', fileId: ev.fileId, progress: 100 }),
+        error: (e) => {
+          const p = toProblem(e);
+          patch({
+            status: 'error',
+            error: ADM_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Upload failed',
+          });
+        },
+      });
+    }
+    this.serverError.set(null);
+  }
+
+  protected rejectFiles(r: RejectedFile[]): void {
+    this.serverError.set(r.map((x) => `${x.file.name}: ${x.reason}`).join(' '));
+  }
+
+  protected removeDoc(i: number): void {
+    this.docs.update((d) => d.filter((_, k) => k !== i));
+  }
+
+  protected setDocType(key: number, type: DocumentType): void {
+    this.docs.update((d) => d.map((x) => (x.key === key ? { ...x, type } : x)));
+  }
+}
+
+interface PendingDoc {
+  key: number;
+  name: string;
+  size: number;
+  status: 'uploading' | 'done' | 'error';
+  progress?: number;
+  error?: string;
+  type: DocumentType;
+  fileId?: string;
 }

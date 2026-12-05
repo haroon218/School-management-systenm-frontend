@@ -4,7 +4,7 @@
 
 ## Next up
 
-**Phase 2 screens are done; M04 year-end promotion wizard shipped.** Student documents tab shipped (F: upload/verify/remove, backend D045). Next: admissions application documents (office drawer) + online-form uploads (backend D046); applicant notification templates show up automatically under Communication → Templates. Messaging shipped (F2.10). Not built yet: attendance leave requests and offline mark queue,
+**Phase 2 screens are done; M04 year-end promotion wizard shipped.** Student documents tab and admissions documents (application page + online form) shipped (D045/D046); applicant notification templates show up automatically under Communication → Templates. Messaging shipped (F2.10). Not built yet: attendance leave requests and offline mark queue,
 standalone `/guardians` list page, bulk challan printing, a real-API E2E spec
 (gate on `E2E_API=1`).
 
@@ -58,6 +58,7 @@ standalone `/guardians` list page, bulk challan printing, a real-API E2E spec
 
 ## Session log (newest first)
 
+- 2026-12-05 — F2.13 Admissions documents (D045/D046): application page Documents card (upload via the shared drawer, download, remove while open), online form step 3 "Documents (optional)" (uploads on pick with progress, type per file, sent as `documents[]`; submit waits for uploads). Admissions api/demo `documents`/`addDocument`/`removeDocument`/`publicUpload`. E2E admissions extended. 202 tests, 22 E2E green.
 - 2026-12-05 — F2.12 Student documents (D045): `core/files/document-types.ts` + shared `DocumentUploadDrawer` (type + file → upload → attach), students api/demo/store documents, profile tab with skeleton/empty/error states, verify + remove, download link; `image` icon. E2E `student-documents.e2e.ts`. 201 tests, 22 E2E green.
 - 2026-12-05 — F2.11 Portal invites (D043): guardian row menu on the student profile gets "Invite to parent portal" / "Resend portal invite" (`students.guardian.manage`), badges "Portal invite sent" / "Portal access" from `portal_status`; email-required and linked-elsewhere errors mapped. Messages E2E picks students by keyboard (overlay could land off-screen mid drawer animation). 200 tests, 21 E2E green.
 - 2026-12-05 — F2.10 Messages (M12, D042): nav "Messages" (everyone), `/messages` + `/messages/:id` (conversation list with unread badges and load more; thread with day separators, own messages on the right, load earlier, refresh, Ctrl+Enter to send), "New conversation" drawer (student search, recipients preview with the no-portal-guardian error, subject, message) under `comms.message.send`, "Message guardians" on the student profile (`/messages?student=&name=`). Bell counts carry `messages`. Demo backend with seeded threads. 199 tests, 22 E2E green.
