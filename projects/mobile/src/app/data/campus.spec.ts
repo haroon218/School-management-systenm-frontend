@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { loanState } from '../pages/library.page';
 import { boardingDays } from '../pages/transport.page';
-import { demoLibrary, demoPurchases, demoTransport } from './demo-campus';
+import { titleCase } from '../pages/behaviour.page';
+import { CampusDemo, demoLibrary, demoPurchases, demoTransport } from './demo-campus';
+import { consentState, eventType } from './labels';
 import type { BookIssue } from './family.models';
 
 const loan = (due_on: string, extra: Partial<BookIssue> = {}): BookIssue => ({
@@ -55,5 +57,39 @@ describe('campus', () => {
     expect(demoTransport('stu-5').rides).toHaveLength(0);
     expect(demoLibrary('stu-1').issues.some((i) => i.overdue)).toBe(true);
     expect(demoPurchases().map((p) => p.student_id)).toContain('stu-5');
+  });
+});
+
+describe('events, health and behaviour', () => {
+  const ev = (over: Partial<Parameters<typeof consentState>[0]>) => ({
+    requires_consent: true,
+    consent_status: 'pending' as const,
+    can_answer: true,
+    ...over,
+  });
+
+  it('says what consent still needs', () => {
+    expect(consentState(ev({ requires_consent: false }))).toBeNull();
+    expect(consentState(ev({}))?.label).toBe('Consent needed');
+    expect(consentState(ev({ can_answer: false }))?.label).toBe('No answer given');
+    expect(consentState(ev({ consent_status: 'given' }))?.tone).toBe('tone-success');
+    expect(consentState(ev({ consent_status: 'declined' }))?.label).toBe('Not going');
+  });
+
+  it('falls back to a plain event look', () => {
+    expect(eventType('trip').icon).toBe('bus-outline');
+    expect(eventType('something_new').label).toBe('Event');
+    expect(titleCase('parent_meeting')).toBe('Parent meeting');
+  });
+
+  it('keeps the consent a parent gives in the demo', () => {
+    const demo = new CampusDemo();
+    expect(demo.events('stu-1').find((e) => e.id === 'ev-1')?.consent_status).toBe('pending');
+    demo.consent('ev-1', 'stu-1', 'given', 'Has a packed lunch');
+    const e = demo.events('stu-1').find((x) => x.id === 'ev-1');
+    expect(e?.consent_status).toBe('given');
+    expect(e?.my_note).toBe('Has a packed lunch');
+    expect(demo.photos('ev-3')).toHaveLength(4);
+    expect(demo.behaviour('stu-1').totals).toEqual({ merits: 12, demerits: 2, net: 10 });
   });
 });

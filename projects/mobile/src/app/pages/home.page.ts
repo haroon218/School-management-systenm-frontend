@@ -40,6 +40,14 @@ const SHORTCUTS = [
   { label: 'Materials', icon: 'reader-outline', tone: 'tone-teal', link: '/tabs/home/materials' },
   { label: 'Transport', icon: 'bus-outline', tone: 'tone-primary', link: '/tabs/home/transport' },
   { label: 'Library', icon: 'library-outline', tone: 'tone-pink', link: '/tabs/home/library' },
+  { label: 'Events', icon: 'sparkles-outline', tone: 'tone-warning', link: '/tabs/home/events' },
+  { label: 'Health', icon: 'medkit-outline', tone: 'tone-danger', link: '/tabs/home/health' },
+  {
+    label: 'Behaviour',
+    icon: 'trophy-outline',
+    tone: 'tone-success',
+    link: '/tabs/home/behaviour',
+  },
 ];
 
 /** The family's home: who the app is showing, how today looks and where to go next. */

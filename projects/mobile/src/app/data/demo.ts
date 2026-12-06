@@ -7,7 +7,11 @@ import type {
   AttendanceStatus,
   Invoice,
   InvoiceSummary,
+  Behaviour,
+  EventPhoto,
+  Health,
   MyAttendance,
+  MyEvent,
   MyLibrary,
   MyTransport,
   StorePurchase,
@@ -27,7 +31,7 @@ import type {
   Thread,
   ThreadSummary,
 } from './family.models';
-import { demoLibrary, demoPurchases, demoTransport } from './demo-campus';
+import { CampusDemo, demoLibrary, demoPurchases, demoTransport } from './demo-campus';
 import { ymd } from './labels';
 
 export { DEMO_ME };
@@ -917,5 +921,35 @@ export class FamilyDemo {
 
   purchases(): StorePurchase[] {
     return demoPurchases();
+  }
+
+  private readonly campus = new CampusDemo();
+
+  events(studentId: string): MyEvent[] {
+    this.kid(studentId);
+    return this.campus.events(studentId);
+  }
+
+  consent(eventId: string, studentId: string, decision: 'given' | 'declined', note: string): void {
+    this.kid(studentId);
+    try {
+      this.campus.consent(eventId, studentId, decision, note);
+    } catch {
+      throw fail(404, 'not_found', 'Event not found.');
+    }
+  }
+
+  eventPhotos(eventId: string): EventPhoto[] {
+    return this.campus.photos(eventId);
+  }
+
+  health(studentId: string): Health {
+    this.kid(studentId);
+    return this.campus.health(studentId);
+  }
+
+  behaviour(studentId: string): Behaviour {
+    this.kid(studentId);
+    return this.campus.behaviour(studentId);
   }
 }

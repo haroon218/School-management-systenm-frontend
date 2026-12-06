@@ -37,3 +37,46 @@ test('demo family: transport, library and store', async ({ page }) => {
   await expect(page.getByTestId('sale-SAL-00042')).toContainText('Added to INV-00161');
   await expect(page.getByTestId('sale-SAL-00031')).toContainText('Ayesha Khan');
 });
+
+/** Events with consent and photos, the health record and behaviour points. */
+test('demo family: events, health and behaviour', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Explore the demo' }).click();
+  await page.locator('m-child-switcher button:visible', { hasText: 'Ahmed' }).click();
+
+  // Give consent for the museum trip, with a note.
+  await page.locator('m-home-page a', { hasText: 'Events' }).click();
+  const trip = page.getByTestId('event-Trip to the Science Museum');
+  await expect(trip).toContainText('Consent needed');
+  await trip.click();
+  await page.getByRole('button', { name: /Yes, Ahmed can take part/ }).click();
+  await page.locator('ion-alert textarea').fill('Has a packed lunch');
+  await page.locator('ion-alert').getByRole('button', { name: 'Give consent' }).click();
+  await expect(page.getByTestId('consent')).toContainText('Consent given');
+  await expect(page.getByTestId('consent')).toContainText('Has a packed lunch');
+  await page.locator('m-event-page ion-back-button:not(.ion-cloned-element)').click();
+  await expect(page.locator('m-event-page')).toHaveCount(0);
+  await expect(trip).toContainText('Consent given');
+
+  // A past event's photos.
+  await page.getByTestId('event-Art Week Exhibition').click();
+  await expect(page.getByTestId('photo')).toHaveCount(4);
+  await page.locator('m-event-page ion-back-button:not(.ion-cloned-element)').click();
+  await expect(page.locator('m-event-page')).toHaveCount(0);
+  await page.locator('m-events-page ion-back-button:not(.ion-cloned-element)').click();
+  await expect(page.locator('m-events-page')).toHaveCount(0);
+
+  // Health: blood group, allergies and a visit to the infirmary.
+  await page.locator('m-home-page a', { hasText: 'Health' }).click();
+  await expect(page.getByTestId('blood-group')).toContainText('B+');
+  await expect(page.getByTestId('allergies')).toContainText('Peanuts');
+  await expect(page.getByTestId('visit-iv-2')).toContainText('Sent home');
+  await expect(page.getByTestId('visit-iv-2')).toContainText('38.1 °C');
+  await page.locator('m-health-page ion-back-button:not(.ion-cloned-element)').click();
+  await expect(page.locator('m-health-page')).toHaveCount(0);
+
+  // Behaviour: net points and a resolved incident.
+  await page.locator('m-home-page a', { hasText: 'Behaviour' }).click();
+  await expect(page.getByTestId('net-points')).toHaveText('+10');
+  await expect(page.getByTestId('incident-in-1')).toContainText('Resolved');
+});

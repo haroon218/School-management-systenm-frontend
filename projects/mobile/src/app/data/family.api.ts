@@ -9,7 +9,11 @@ import type {
   AppNotification,
   FileLink,
   Invoice,
+  Behaviour,
+  EventPhoto,
+  Health,
   MyAttendance,
+  MyEvent,
   MyLibrary,
   MyTransport,
   StorePurchase,
@@ -271,6 +275,55 @@ export class FamilyApi {
     return (
       this.demo((d) => d.purchases()) ??
       this.get<StorePurchase[]>('/my/store-purchases').pipe(map((p) => p ?? []))
+    );
+  }
+
+  events(studentId: string): Observable<MyEvent[]> {
+    return (
+      this.demo((d) => d.events(studentId)) ??
+      this.get<MyEvent[]>('/my/events', { student_id: studentId }).pipe(map((e) => e ?? []))
+    );
+  }
+
+  /** Give or decline consent for a child (until the event starts). */
+  consent(
+    eventId: string,
+    studentId: string,
+    decision: 'given' | 'declined',
+    note = '',
+  ): Observable<void> {
+    return (
+      this.demo((d) => d.consent(eventId, studentId, decision, note)) ??
+      this.post<void>(`/my/events/${eventId}/consent`, {
+        student_id: studentId,
+        decision,
+        note: note || undefined,
+      })
+    );
+  }
+
+  eventPhotos(eventId: string, studentId: string): Observable<EventPhoto[]> {
+    return (
+      this.demo((d) => d.eventPhotos(eventId)) ??
+      this.get<EventPhoto[]>(`/my/events/${eventId}/photos`, { student_id: studentId }).pipe(
+        map((p) => p ?? []),
+      )
+    );
+  }
+
+  health(studentId: string): Observable<Health> {
+    return (
+      this.demo((d) => d.health(studentId)) ??
+      this.get<Health>('/my/health', { student_id: studentId })
+    );
+  }
+
+  behaviour(studentId: string): Observable<Behaviour> {
+    return (
+      this.demo((d) => d.behaviour(studentId)) ??
+      this.get<Behaviour>('/my/behaviour', { student_id: studentId }).pipe(
+        map((b) => ({ ...b, points: b.points ?? [], incidents: b.incidents ?? [] })),
+      )
     );
   }
 }

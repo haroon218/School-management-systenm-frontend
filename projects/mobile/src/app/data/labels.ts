@@ -86,3 +86,32 @@ export const WORK_STATUS: Record<WorkStatus, { label: string; tone: Tone }> = {
   graded: { label: 'Marked', tone: 'success' },
   returned: { label: 'Returned', tone: 'warning' },
 };
+
+/** How each kind of school event looks. */
+export const EVENT_TYPE: Record<string, { label: string; icon: string; tone: string }> = {
+  trip: { label: 'Trip', icon: 'bus-outline', tone: 'tone-info' },
+  sports_day: { label: 'Sports', icon: 'trophy-outline', tone: 'tone-success' },
+  cultural: { label: 'Cultural', icon: 'sparkles-outline', tone: 'tone-pink' },
+  competition: { label: 'Competition', icon: 'ribbon-outline', tone: 'tone-warning' },
+  ceremony: { label: 'Ceremony', icon: 'school-outline', tone: 'tone-primary' },
+  meeting: { label: 'Meeting', icon: 'chatbubbles-outline', tone: 'tone-teal' },
+  other: { label: 'Event', icon: 'calendar-outline', tone: 'tone-medium' },
+};
+
+export function eventType(t: string) {
+  return EVENT_TYPE[t] ?? EVENT_TYPE['other'];
+}
+
+/** What a parent still has to do about an event's consent. */
+export function consentState(e: {
+  requires_consent: boolean;
+  consent_status: 'pending' | 'given' | 'declined' | null;
+  can_answer: boolean;
+}): { label: string; tone: string } | null {
+  if (!e.requires_consent) return null;
+  if (e.consent_status === 'given') return { label: 'Consent given', tone: 'tone-success' };
+  if (e.consent_status === 'declined') return { label: 'Not going', tone: 'tone-medium' };
+  return e.can_answer
+    ? { label: 'Consent needed', tone: 'tone-warning' }
+    : { label: 'No answer given', tone: 'tone-medium' };
+}

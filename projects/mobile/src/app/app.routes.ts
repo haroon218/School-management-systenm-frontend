@@ -55,6 +55,22 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/library.page').then((m) => m.LibraryPage),
       },
       {
+        path: 'home/events',
+        loadComponent: () => import('./pages/events.page').then((m) => m.EventsPage),
+      },
+      {
+        path: 'home/events/:id',
+        loadComponent: () => import('./pages/event.page').then((m) => m.EventPage),
+      },
+      {
+        path: 'home/health',
+        loadComponent: () => import('./pages/health.page').then((m) => m.HealthPage),
+      },
+      {
+        path: 'home/behaviour',
+        loadComponent: () => import('./pages/behaviour.page').then((m) => m.BehaviourPage),
+      },
+      {
         path: 'fees/purchases',
         loadComponent: () => import('./pages/purchases.page').then((m) => m.PurchasesPage),
       },

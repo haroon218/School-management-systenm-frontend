@@ -397,3 +397,94 @@ export interface StorePurchase {
   total_minor: number;
   invoice_no: string;
 }
+
+export type EventType =
+  'sports_day' | 'cultural' | 'trip' | 'competition' | 'ceremony' | 'meeting' | 'other';
+
+/** An event the child takes part in (`/my/events`). */
+export interface MyEvent {
+  id: string;
+  title: string;
+  type: EventType | string;
+  description: string;
+  venue: string;
+  starts_at: string;
+  ends_at: string;
+  status: string;
+  /** The child's part in it, as the school wrote it. */
+  role: string;
+  requires_consent: boolean;
+  consent_note: string;
+  consent_due: string | null;
+  consent_status: 'pending' | 'given' | 'declined' | null;
+  my_note: string;
+  can_answer: boolean;
+  photo_count: number;
+}
+
+export interface EventPhoto {
+  id: string;
+  caption: string;
+  url: string;
+  created_at: string;
+}
+
+/** A child's health record (`/my/health`). */
+export interface Health {
+  student: {
+    id: string;
+    name: string;
+    admission_no: string;
+    class_name: string;
+    blood_group: string;
+    medical_notes: string;
+  };
+  allergies: string[];
+  conditions: string[];
+  medications: string;
+  dietary_notes: string;
+  doctor_name: string;
+  doctor_phone: string;
+  emergency_notes: string;
+  updated_at: string | null;
+  vaccinations: { id: string; vaccine: string; dose: string; given_on: string; notes: string }[];
+  visits: InfirmaryVisit[];
+}
+
+export interface InfirmaryVisit {
+  id: string;
+  visited_at: string;
+  complaint: string;
+  temperature_dc: number | null;
+  treatment: string;
+  medication_given: string;
+  outcome: 'returned_to_class' | 'rested' | 'sent_home' | 'referred';
+  guardian_informed: boolean;
+  attended_by_name: string;
+}
+
+/** A child's points and shared incidents (`/my/behaviour`). */
+export interface Behaviour {
+  student: { id: string; name: string; admission_no: string; class_name: string };
+  totals: { merits: number; demerits: number; net: number };
+  points: {
+    id: string;
+    points: number;
+    reason: string;
+    awarded_on: string;
+    awarded_by_name: string;
+  }[];
+  incidents: Incident[];
+}
+
+export interface Incident {
+  id: string;
+  occurred_at: string;
+  category: string;
+  severity: 'minor' | 'moderate' | 'major';
+  location: string;
+  description: string;
+  status: 'open' | 'resolved';
+  resolution: string;
+  actions: { id: string; action: string; details: string; starts_on: string; ends_on: string }[];
+}

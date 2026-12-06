@@ -1,4 +1,13 @@
-import type { BookIssue, MyLibrary, MyTransport, StorePurchase } from './family.models';
+import type {
+  Behaviour,
+  BookIssue,
+  EventPhoto,
+  Health,
+  MyEvent,
+  MyLibrary,
+  MyTransport,
+  StorePurchase,
+} from './family.models';
 import { ymd } from './labels';
 
 /** Campus sample data for the demo (transport, library, store …). Part of the lazy demo chunk. */
@@ -157,4 +166,254 @@ export function demoPurchases(): StorePurchase[] {
       invoice_no: '',
     },
   ];
+}
+
+/** A soft gradient placeholder "photo" for the demo gallery. */
+function demoPhoto(hue: number, seed: number): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue} 70% 62%)"/><stop offset="1" stop-color="hsl(${hue + 40} 65% 42%)"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/><circle cx="${80 + seed * 40}" cy="90" r="38" fill="rgba(255,255,255,.35)"/><path d="M0 300 L120 170 L200 240 L290 150 L400 260 L400 300 Z" fill="rgba(255,255,255,.28)"/></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+/** Events, health and behaviour; events keep the consent a parent gives. */
+export class CampusDemo {
+  private readonly list: (MyEvent & { student_id: string })[] = [
+    {
+      id: 'ev-1',
+      student_id: 'stu-1',
+      title: 'Trip to the Science Museum',
+      type: 'trip',
+      description:
+        'Class 1 visits the Science Museum. Bring a packed lunch and water; the bus leaves at 8:30.',
+      venue: 'Science Museum, Lahore',
+      starts_at: at(9, 8),
+      ends_at: at(9, 14),
+      status: 'planned',
+      role: 'Participant',
+      requires_consent: true,
+      consent_note: 'Please confirm by the due date so we can book the bus.',
+      consent_due: day(6),
+      consent_status: 'pending',
+      my_note: '',
+      can_answer: true,
+      photo_count: 0,
+    },
+    {
+      id: 'ev-2',
+      student_id: 'stu-1',
+      title: 'Annual Sports Day',
+      type: 'sports_day',
+      description: 'Races, relays and the tug of war. Families are welcome from 9:00.',
+      venue: 'School grounds',
+      starts_at: at(16, 9),
+      ends_at: at(16, 13),
+      status: 'planned',
+      role: '50 m race — Blue house',
+      requires_consent: false,
+      consent_note: '',
+      consent_due: null,
+      consent_status: null,
+      my_note: '',
+      can_answer: false,
+      photo_count: 0,
+    },
+    {
+      id: 'ev-3',
+      student_id: 'stu-1',
+      title: 'Art Week Exhibition',
+      type: 'cultural',
+      description: 'The children’s paintings and clay models on show in the hall.',
+      venue: 'Main hall',
+      starts_at: at(-12, 10),
+      ends_at: at(-12, 13),
+      status: 'completed',
+      role: 'Exhibitor',
+      requires_consent: false,
+      consent_note: '',
+      consent_due: null,
+      consent_status: null,
+      my_note: '',
+      can_answer: false,
+      photo_count: 4,
+    },
+    {
+      id: 'ev-4',
+      student_id: 'stu-5',
+      title: 'Inter-school Spelling Bee',
+      type: 'competition',
+      description: 'Ayesha represents the school. Practice sessions on Tuesdays after school.',
+      venue: 'City Grammar School',
+      starts_at: at(12, 10),
+      ends_at: at(12, 12),
+      status: 'planned',
+      role: 'Speller',
+      requires_consent: true,
+      consent_note: 'Travel is by school van with two teachers.',
+      consent_due: day(8),
+      consent_status: 'given',
+      my_note: '',
+      can_answer: true,
+      photo_count: 0,
+    },
+  ];
+
+  events(studentId: string): MyEvent[] {
+    return this.list
+      .filter((e) => e.student_id === studentId)
+      .map(({ student_id: _s, ...e }) => e)
+      .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  }
+
+  consent(eventId: string, studentId: string, decision: 'given' | 'declined', note: string): void {
+    const e = this.list.find((x) => x.id === eventId && x.student_id === studentId);
+    if (!e) throw new Error('not found');
+    e.consent_status = decision;
+    e.my_note = note;
+  }
+
+  photos(eventId: string): EventPhoto[] {
+    const e = this.list.find((x) => x.id === eventId);
+    const captions = [
+      'Paintings on the wall',
+      'Clay animals',
+      'Class 1 with their work',
+      'Families visiting',
+    ];
+    return Array.from({ length: e?.photo_count ?? 0 }, (_, i) => ({
+      id: `ph-${i}`,
+      caption: captions[i % captions.length],
+      url: demoPhoto(200 + i * 35, i),
+      created_at: at(-12, 12),
+    }));
+  }
+
+  health(studentId: string): Health {
+    const ahmed = studentId === 'stu-1';
+    return {
+      student: {
+        id: studentId,
+        name: ahmed ? 'Ahmed Khan' : 'Ayesha Khan',
+        admission_no: ahmed ? 'ADM-0101' : 'ADM-0087',
+        class_name: ahmed ? 'Class 1' : 'Class 4',
+        blood_group: ahmed ? 'B+' : 'O+',
+        medical_notes: '',
+      },
+      allergies: ahmed ? ['Peanuts', 'Dust'] : [],
+      conditions: ahmed ? ['Mild asthma'] : [],
+      medications: ahmed ? 'Inhaler (Salbutamol) when wheezy — kept in the infirmary.' : '',
+      dietary_notes: ahmed ? 'No nuts.' : '',
+      doctor_name: 'Dr. Farah Siddiqui',
+      doctor_phone: '+92 42 3577 1100',
+      emergency_notes: '',
+      updated_at: at(-30),
+      vaccinations: [
+        { id: 'vc-1', vaccine: 'MMR', dose: 'Dose 2', given_on: day(-400), notes: '' },
+        { id: 'vc-2', vaccine: 'Typhoid', dose: 'Booster', given_on: day(-120), notes: '' },
+      ],
+      visits: ahmed
+        ? [
+            {
+              id: 'iv-1',
+              visited_at: at(-8, 11),
+              complaint: 'Grazed knee at break',
+              temperature_dc: null,
+              treatment: 'Cleaned and dressed',
+              medication_given: '',
+              outcome: 'returned_to_class',
+              guardian_informed: true,
+              attended_by_name: 'Nurse Amina',
+            },
+            {
+              id: 'iv-2',
+              visited_at: at(-37, 10),
+              complaint: 'Headache and a temperature',
+              temperature_dc: 381,
+              treatment: 'Rested in the infirmary',
+              medication_given: 'Paracetamol syrup',
+              outcome: 'sent_home',
+              guardian_informed: true,
+              attended_by_name: 'Nurse Amina',
+            },
+          ]
+        : [],
+    };
+  }
+
+  behaviour(studentId: string): Behaviour {
+    const ahmed = studentId === 'stu-1';
+    const points = ahmed
+      ? [
+          {
+            id: 'pt-1',
+            points: 5,
+            reason: 'Helped a classmate with reading',
+            awarded_on: day(-2),
+            awarded_by_name: 'Ms. Sana Iqbal',
+          },
+          {
+            id: 'pt-2',
+            points: 3,
+            reason: 'Excellent homework',
+            awarded_on: day(-6),
+            awarded_by_name: 'Ms. Sana Iqbal',
+          },
+          {
+            id: 'pt-3',
+            points: -2,
+            reason: 'Talking during assembly',
+            awarded_on: day(-15),
+            awarded_by_name: 'Mr. Kamran Ali',
+          },
+          {
+            id: 'pt-4',
+            points: 4,
+            reason: 'Tidied the reading corner',
+            awarded_on: day(-21),
+            awarded_by_name: 'Ms. Sana Iqbal',
+          },
+        ]
+      : [
+          {
+            id: 'pt-9',
+            points: 5,
+            reason: 'Won the class spelling test',
+            awarded_on: day(-3),
+            awarded_by_name: 'Mr. Bilal Ahmed',
+          },
+        ];
+    const merits = points.filter((p) => p.points > 0).reduce((t, p) => t + p.points, 0);
+    const demerits = -points.filter((p) => p.points < 0).reduce((t, p) => t + p.points, 0);
+    return {
+      student: {
+        id: studentId,
+        name: ahmed ? 'Ahmed Khan' : 'Ayesha Khan',
+        admission_no: '',
+        class_name: '',
+      },
+      totals: { merits, demerits, net: merits - demerits },
+      points,
+      incidents: ahmed
+        ? [
+            {
+              id: 'in-1',
+              occurred_at: at(-15, 8),
+              category: 'disruption',
+              severity: 'minor',
+              location: 'Assembly',
+              description: 'Kept talking after being asked to listen.',
+              status: 'resolved',
+              resolution: 'Talked it through; Ahmed apologised.',
+              actions: [
+                {
+                  id: 'ac-1',
+                  action: 'warning',
+                  details: 'Verbal warning',
+                  starts_on: day(-15),
+                  ends_on: '',
+                },
+              ],
+            },
+          ]
+        : [],
+    };
+  }
 }
