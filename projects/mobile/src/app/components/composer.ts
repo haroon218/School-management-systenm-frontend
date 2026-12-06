@@ -12,7 +12,7 @@ import { IonButton, IonIcon } from '@ionic/angular';
       <label class="sr-only" [for]="inputId()">{{ label() }}</label>
       <textarea
         [id]="inputId()"
-        rows="2"
+        rows="1"
         maxlength="4000"
         [placeholder]="label()"
         [ngModel]="text()"
@@ -31,22 +31,40 @@ import { IonButton, IonIcon } from '@ionic/angular';
     .composer {
       display: flex;
       align-items: flex-end;
-      gap: 8px;
+      gap: 10px;
       padding: 8px 12px;
     }
     textarea {
       flex: 1;
       font: inherit;
-      color: var(--ion-text-color);
-      background: var(--ion-item-background, var(--ion-background-color));
-      border: 1px solid var(--ion-color-medium);
-      border-radius: 12px;
-      padding: 8px 12px;
+      font-size: 15.5px;
+      line-height: 1.4;
+      min-height: 46px;
+      max-height: 140px;
+      field-sizing: content;
+      color: var(--fg);
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: 23px;
+      padding: 11px 16px;
       resize: none;
+      transition:
+        border-color 0.2s,
+        box-shadow 0.2s;
     }
     textarea:focus {
-      outline: 2px solid var(--ion-color-primary);
-      outline-offset: 1px;
+      outline: none;
+      border-color: var(--ion-color-primary);
+      box-shadow: 0 0 0 4px color-mix(in oklch, var(--ion-color-primary) 16%, transparent);
+    }
+    ion-button {
+      --border-radius: 50%;
+      --padding-start: 0;
+      --padding-end: 0;
+      width: 46px;
+      height: 46px;
+      margin: 0;
+      flex: none;
     }
     .sr-only {
       position: absolute;

@@ -2,16 +2,11 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  IonBadge,
   IonButton,
   IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonNote,
   IonRefresher,
   IonRefresherContent,
   IonTitle,
@@ -21,6 +16,7 @@ import {
 } from '@ionic/angular';
 import { firstValueFrom } from 'rxjs';
 import { EmptyState, ErrorState, LoadingState } from '../components/states';
+import { Avatar } from '../components/ui';
 import { problemText } from '../core/problem';
 import { FamilyApi } from '../data/family.api';
 import type { ThreadSummary } from '../data/family.models';
@@ -29,19 +25,15 @@ import type { ThreadSummary } from '../data/family.models';
 @Component({
   selector: 'm-messages-page',
   imports: [
+    Avatar,
     DatePipe,
     EmptyState,
     ErrorState,
-    IonBadge,
     IonButton,
     IonButtons,
     IonContent,
     IonHeader,
     IonIcon,
-    IonItem,
-    IonLabel,
-    IonList,
-    IonNote,
     IonRefresher,
     IonRefresherContent,
     IonTitle,
@@ -51,7 +43,7 @@ import type { ThreadSummary } from '../data/family.models';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border" [translucent]="true">
       <ion-toolbar>
         <ion-title>Messages</ion-title>
         <ion-buttons slot="end">
@@ -61,7 +53,12 @@ import type { ThreadSummary } from '../data/family.models';
         </ion-buttons>
       </ion-toolbar>
     </ion-header>
-    <ion-content>
+    <ion-content [fullscreen]="true">
+      <ion-header collapse="condense" class="ion-no-border">
+        <ion-toolbar>
+          <ion-title size="large">Messages</ion-title>
+        </ion-toolbar>
+      </ion-header>
       <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
         <ion-refresher-content />
       </ion-refresher>
@@ -76,32 +73,62 @@ import type { ThreadSummary } from '../data/family.models';
           message="Write to your child's class teacher with the button at the top."
         />
       } @else {
-        <ion-list>
-          @for (t of threads(); track t.id) {
-            <ion-item
-              button
-              detail
+        <div class="m-stack top">
+          @for (t of threads(); track t.id; let i = $index) {
+            <a
+              class="m-card m-row m-rise"
+              [class.unread]="t.unread"
+              [style.--i]="i"
               [routerLink]="['/tabs/messages', t.id]"
               [attr.data-testid]="'thread-' + title(t)"
             >
-              <ion-label>
-                <h2 [class.unread]="t.unread">{{ title(t) }}</h2>
-                <p>{{ t.with }}</p>
-                <p>{{ t.last_sender }}: {{ t.last_message }}</p>
-                <ion-note>{{ t.last_message_at | date: 'd MMM, h:mm a' }}</ion-note>
-              </ion-label>
+              <m-avatar [name]="t.with || title(t)" [size]="46" />
+              <span class="m-main">
+                <span class="head">
+                  <strong>{{ title(t) }}</strong>
+                  <span class="m-meta when">{{ t.last_message_at | date: 'd MMM' }}</span>
+                </span>
+                <span class="m-sub">{{ t.with }}</span>
+                <span class="m-sub m-clamp last">{{ t.last_sender }}: {{ t.last_message }}</span>
+              </span>
               @if (t.unread) {
-                <ion-badge slot="end">{{ t.unread }}</ion-badge>
+                <span class="m-count">{{ t.unread }}</span>
               }
-            </ion-item>
+            </a>
           }
-        </ion-list>
+        </div>
+        <div class="m-pad"></div>
       }
     </ion-content>
   `,
   styles: `
-    .unread {
+    .top {
+      padding-top: 4px;
+    }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .head strong {
+      font-size: 15.5px;
       font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .when {
+      margin: 0;
+      white-space: nowrap;
+    }
+    .last {
+      color: var(--fg-subtle);
+    }
+    .unread .head strong {
+      font-weight: 800;
+    }
+    .unread .last {
+      color: var(--fg);
     }
   `,
 })

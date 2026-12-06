@@ -13,10 +13,7 @@ import {
   IonButtons,
   IonContent,
   IonHeader,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonNote,
+  IonIcon,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
@@ -25,6 +22,21 @@ import { EmptyState, ErrorState, LoadingState } from '../components/states';
 import { problemText } from '../core/problem';
 import { FamilyApi } from '../data/family.api';
 import type { AppNotification } from '../data/family.models';
+
+/** An icon and tone for a notification's event. */
+export function notificationKind(key: string): { icon: string; tone: string } {
+  if (key.startsWith('fees') || key.includes('payment') || key.includes('invoice'))
+    return { icon: 'wallet-outline', tone: 'tone-success' };
+  if (key.includes('homework') || key.includes('submission'))
+    return { icon: 'book-outline', tone: 'tone-primary' };
+  if (key.includes('attendance') || key.includes('absent'))
+    return { icon: 'calendar-outline', tone: 'tone-danger' };
+  if (key.includes('result') || key.includes('exam'))
+    return { icon: 'ribbon-outline', tone: 'tone-warning' };
+  if (key.includes('message')) return { icon: 'chatbubbles-outline', tone: 'tone-pink' };
+  if (key.includes('notice')) return { icon: 'megaphone-outline', tone: 'tone-info' };
+  return { icon: 'notifications-outline', tone: 'tone-medium' };
+}
 
 /** Alerts the school sent the family (payments, marks, absences…); tapping one marks it read. */
 @Component({
@@ -38,20 +50,17 @@ import type { AppNotification } from '../data/family.models';
     IonButtons,
     IonContent,
     IonHeader,
-    IonItem,
-    IonLabel,
-    IonList,
-    IonNote,
+    IonIcon,
     IonTitle,
     IonToolbar,
     LoadingState,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-buttons slot="start">
-          <ion-back-button defaultHref="/tabs/more" />
+          <ion-back-button defaultHref="/tabs/more" text="" />
         </ion-buttons>
         <ion-title>Notifications</ion-title>
         @if (unread()) {
@@ -73,37 +82,49 @@ import type { AppNotification } from '../data/family.models';
           message="Payments, marks and attendance alerts show up here."
         />
       } @else {
-        <ion-list>
-          @for (n of list(); track n.id) {
-            <ion-item button (click)="read(n)" [attr.data-testid]="'alert-' + n.id">
-              <span slot="start" class="dot" [class.on]="!n.read_at" aria-hidden="true"></span>
-              <ion-label class="ion-text-wrap">
-                <h2 [class.unread]="!n.read_at">{{ n.title }}</h2>
-                <p>{{ n.body }}</p>
-                <ion-note>{{ n.created_at | date: 'd MMM, h:mm a' }}</ion-note>
-              </ion-label>
-            </ion-item>
+        <div class="m-stack top">
+          @for (n of list(); track n.id; let i = $index) {
+            @let k = kindOf(n.event_key);
+            <button
+              type="button"
+              class="m-card m-row m-rise"
+              [class.unread]="!n.read_at"
+              [class.read]="n.read_at"
+              [style.--i]="i"
+              (click)="read(n)"
+              [attr.data-testid]="'alert-' + n.id"
+            >
+              <span class="m-chip" [class]="k.tone"
+                ><ion-icon [name]="k.icon" aria-hidden="true"
+              /></span>
+              <span class="m-main">
+                <strong>{{ n.title }}</strong>
+                <span class="m-sub">{{ n.body }}</span>
+                <span class="m-meta">{{ n.created_at | date: 'd MMM, h:mm a' }}</span>
+              </span>
+            </button>
           }
-        </ion-list>
+        </div>
+        <div class="m-pad"></div>
       }
     </ion-content>
   `,
   styles: `
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      margin-right: 12px;
+    .top {
+      padding-top: 8px;
     }
-    .dot.on {
-      background: var(--ion-color-primary);
+    .m-row {
+      align-items: flex-start;
     }
-    .unread {
-      font-weight: 700;
+    .read {
+      box-shadow: none;
+      background: transparent;
+      border: 1px solid var(--border);
     }
   `,
 })
 export class NotificationsPage implements OnInit {
+  protected readonly kindOf = notificationKind;
   private readonly api = inject(FamilyApi);
   protected readonly list = signal<AppNotification[] | null>(null);
   protected readonly error = signal<string | null>(null);

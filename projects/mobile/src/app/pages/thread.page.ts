@@ -43,10 +43,10 @@ import type { Thread } from '../data/family.models';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-buttons slot="start">
-          <ion-back-button defaultHref="/tabs/messages" />
+          <ion-back-button defaultHref="/tabs/messages" text="" />
         </ion-buttons>
         <ion-title>{{ title() }}</ion-title>
       </ion-toolbar>
@@ -87,45 +87,58 @@ import type { Thread } from '../data/family.models';
   `,
   styles: `
     .with {
-      text-align: center;
-      color: var(--ion-color-medium);
-      font-size: 13px;
-      margin: 12px 16px 4px;
+      display: block;
+      width: fit-content;
+      margin: 14px auto 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface-3);
+      color: var(--fg-muted);
+      font-size: 12.5px;
+      font-weight: 650;
     }
     .messages {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding: 8px 12px 16px;
+      gap: 10px;
+      padding: 10px 14px 20px;
     }
     .bubble {
-      max-width: 80%;
+      max-width: 82%;
       align-self: flex-start;
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      padding: 8px 12px;
-      border-radius: 14px;
-      background: var(--ion-color-light);
-      color: var(--ion-color-light-contrast);
+      gap: 3px;
+      padding: 10px 14px 8px;
+      border-radius: 20px 20px 20px 6px;
+      background: var(--surface);
+      box-shadow: var(--m-shadow);
+      animation: m-rise 0.35s var(--m-ease) both;
     }
     .bubble.mine {
       align-self: flex-end;
-      background: var(--ion-color-primary);
-      color: var(--ion-color-primary-contrast);
+      border-radius: 20px 20px 6px 20px;
+      background: linear-gradient(140deg, var(--primary-500), var(--primary-700));
+      color: #fff;
     }
     .from {
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 750;
+      color: var(--ion-color-primary);
     }
     .text {
       white-space: pre-wrap;
-      line-height: 1.4;
+      line-height: 1.45;
+      font-size: 15px;
     }
     .time {
       font-size: 11px;
-      opacity: 0.75;
+      opacity: 0.65;
       align-self: flex-end;
+    }
+    ion-footer ion-toolbar {
+      --background: var(--surface);
+      --border-color: var(--border);
     }
   `,
 })

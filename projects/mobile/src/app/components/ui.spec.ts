@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calendarCells } from '../pages/attendance.page';
 import { greetingFor } from '../pages/home.page';
+import { notificationKind } from '../pages/notifications.page';
 import { initials, nameHue } from './ui';
 
 describe('design helpers', () => {
@@ -31,5 +32,12 @@ describe('design helpers', () => {
     expect(cells[2]?.status).toBe('absent');
     // February 2027 starts on a Monday: no blanks.
     expect(calendarCells('2027-02', [])[0]?.n).toBe(1);
+  });
+
+  it('picks an icon for each kind of notification', () => {
+    expect(notificationKind('fees.payment_received').icon).toBe('wallet-outline');
+    expect(notificationKind('homework.graded').icon).toBe('book-outline');
+    expect(notificationKind('attendance.absent').tone).toBe('tone-danger');
+    expect(notificationKind('something.else').icon).toBe('notifications-outline');
   });
 });

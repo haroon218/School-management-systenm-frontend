@@ -7,7 +7,6 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
-  IonNote,
   IonTitle,
   IonToolbar,
   ToastController,
@@ -30,17 +29,16 @@ import type { Notice } from '../data/family.models';
     IonContent,
     IonHeader,
     IonIcon,
-    IonNote,
     IonTitle,
     IonToolbar,
     LoadingState,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-buttons slot="start">
-          <ion-back-button defaultHref="/tabs/notices" />
+          <ion-back-button defaultHref="/tabs/notices" text="" />
         </ion-buttons>
         <ion-title>Notice</ion-title>
       </ion-toolbar>
@@ -49,21 +47,32 @@ import type { Notice } from '../data/family.models';
       @if (error(); as err) {
         <m-error title="Couldn't open the notice" [message]="err" (retry)="load()" />
       } @else if (notice(); as n) {
-        <h1 class="title">{{ n.title }}</h1>
-        <ion-note
-          >{{ n.published_at | date: 'd MMM y, h:mm a' }} · {{ n.created_by_name }}</ion-note
-        >
-        <p class="body">{{ n.body }}</p>
+        <article class="m-card m-rise">
+          <span class="m-kicker kick"
+            ><ion-icon name="megaphone-outline" aria-hidden="true" />{{ n.created_by_name }}</span
+          >
+          <h1 class="title">{{ n.title }}</h1>
+          <span class="m-meta">{{ n.published_at | date: 'EEEE d MMMM y, h:mm a' }}</span>
+          <p class="body">{{ n.body }}</p>
+        </article>
         @if (n.requires_ack) {
           @if (n.acknowledged_at) {
-            <p class="acked" data-testid="acknowledged">
-              <ion-icon name="checkmark-circle" color="success" aria-hidden="true" />
+            <p class="acked tone-success m-rise" data-testid="acknowledged">
+              <ion-icon name="checkmark-circle" aria-hidden="true" />
               You acknowledged this on {{ n.acknowledged_at | date: 'd MMM' }}.
             </p>
           } @else {
-            <ion-button expand="block" [disabled]="saving()" (click)="acknowledge(n)">
-              I have read this
-            </ion-button>
+            <div class="m-card ask m-rise" style="--i: 1">
+              <p>The school has asked you to confirm you’ve read this.</p>
+              <ion-button
+                expand="block"
+                class="m-cta"
+                [disabled]="saving()"
+                (click)="acknowledge(n)"
+              >
+                I have read this
+              </ion-button>
+            </div>
           }
         }
       } @else {
@@ -72,20 +81,46 @@ import type { Notice } from '../data/family.models';
     </ion-content>
   `,
   styles: `
+    .kick {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ion-color-primary);
+    }
     .title {
-      font-size: 22px;
-      font-weight: 700;
-      margin: 0 0 6px;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+      margin: 10px 0 4px;
     }
     .body {
       white-space: pre-wrap;
-      line-height: 1.55;
-      margin: 20px 0 28px;
+      line-height: 1.6;
+      font-size: 15.5px;
+      margin: 18px 0 4px;
+    }
+    .ask {
+      margin-top: 14px;
+    }
+    .ask p {
+      margin: 0 0 12px;
+      font-size: 14px;
+      color: var(--fg-muted);
     }
     .acked {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
+      margin: 14px 0 0;
+      padding: 14px 16px;
+      border-radius: 16px;
+      font-weight: 650;
+      background: var(--chip-bg);
+      color: var(--chip-fg);
+    }
+    .acked ion-icon {
+      font-size: 22px;
     }
   `,
 })

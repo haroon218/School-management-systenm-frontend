@@ -7,13 +7,13 @@ import {
   IonButtons,
   IonContent,
   IonHeader,
-  IonNote,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
 import { firstValueFrom } from 'rxjs';
 import { ChildSwitcher } from '../components/child-switcher';
 import { ErrorState, LoadingState } from '../components/states';
+import { Avatar } from '../components/ui';
 import { Children } from '../core/children';
 import { problemText } from '../core/problem';
 import { FamilyApi } from '../data/family.api';
@@ -28,6 +28,7 @@ const ERRORS: Record<string, string> = {
 @Component({
   selector: 'm-new-message-page',
   imports: [
+    Avatar,
     ChildSwitcher,
     ErrorState,
     FormsModule,
@@ -36,17 +37,16 @@ const ERRORS: Record<string, string> = {
     IonButtons,
     IonContent,
     IonHeader,
-    IonNote,
     IonTitle,
     IonToolbar,
     LoadingState,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-buttons slot="start">
-          <ion-back-button defaultHref="/tabs/messages" />
+          <ion-back-button defaultHref="/tabs/messages" text="" />
         </ion-buttons>
         <ion-title>New message</ion-title>
       </ion-toolbar>
@@ -58,22 +58,42 @@ const ERRORS: Record<string, string> = {
       @if (error(); as err) {
         <m-error title="Can't write a message" [message]="err" (retry)="loadRecipients()" />
       } @else if (to(); as r) {
-        <p class="to" data-testid="msg-to">
-          To {{ names(r) }}<br />
-          <ion-note>About {{ r.student_name }}</ion-note>
-        </p>
+        <div class="m-card m-row to" data-testid="msg-to">
+          <m-avatar [name]="names(r)" [size]="44" />
+          <span class="m-main">
+            <span class="m-kicker">To</span>
+            <strong>{{ names(r) }}</strong>
+            <span class="m-sub">About {{ r.student_name }}</span>
+          </span>
+        </div>
         <div class="field">
           <label for="subject">Subject (optional)</label>
-          <input id="subject" maxlength="120" [(ngModel)]="subject" />
+          <input
+            id="subject"
+            maxlength="120"
+            placeholder="e.g. Reading at home"
+            [(ngModel)]="subject"
+          />
         </div>
         <div class="field">
           <label for="body">Message</label>
-          <textarea id="body" rows="6" maxlength="4000" [(ngModel)]="body"></textarea>
+          <textarea
+            id="body"
+            rows="7"
+            placeholder="Write to the class teacher…"
+            maxlength="4000"
+            [(ngModel)]="body"
+          ></textarea>
         </div>
         @if (sendError(); as e) {
           <p class="err" role="alert">{{ e }}</p>
         }
-        <ion-button expand="block" [disabled]="sending() || !body.trim()" (click)="send()">
+        <ion-button
+          expand="block"
+          class="m-cta"
+          [disabled]="sending() || !body.trim()"
+          (click)="send()"
+        >
           Send
         </ion-button>
       } @else {
@@ -83,7 +103,7 @@ const ERRORS: Record<string, string> = {
   `,
   styles: `
     .to {
-      margin: 0 0 16px;
+      margin: 0 0 20px;
     }
     .field {
       display: flex;
@@ -93,24 +113,34 @@ const ERRORS: Record<string, string> = {
     }
     label {
       font-size: 13px;
-      color: var(--ion-color-medium);
+      font-weight: 700;
     }
     input,
     textarea {
       font: inherit;
-      color: var(--ion-text-color);
-      background: var(--ion-item-background, var(--ion-background-color));
-      border: 1px solid var(--ion-color-medium);
-      border-radius: 8px;
-      padding: 10px 12px;
+      font-size: 16px;
+      color: var(--fg);
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 15px;
+      resize: vertical;
+      transition:
+        border-color 0.2s,
+        box-shadow 0.2s;
     }
     input:focus,
     textarea:focus {
-      outline: 2px solid var(--ion-color-primary);
-      outline-offset: 1px;
+      outline: none;
+      border-color: var(--ion-color-primary);
+      box-shadow: 0 0 0 4px color-mix(in oklch, var(--ion-color-primary) 16%, transparent);
     }
     .err {
-      color: var(--ion-color-danger);
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 14px;
     }
   `,
 })

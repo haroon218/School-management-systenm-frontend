@@ -2,15 +2,10 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import {
   IonBackButton,
-  IonBadge,
   IonButtons,
   IonContent,
   IonHeader,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonListHeader,
-  IonNote,
+  IonIcon,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
@@ -29,15 +24,10 @@ import { INVOICE_STATUS, invoiceState, todayISO } from '../data/labels';
     DatePipe,
     ErrorState,
     IonBackButton,
-    IonBadge,
     IonButtons,
     IonContent,
     IonHeader,
-    IonItem,
-    IonLabel,
-    IonList,
-    IonListHeader,
-    IonNote,
+    IonIcon,
     IonTitle,
     IonToolbar,
     LoadingState,
@@ -45,10 +35,10 @@ import { INVOICE_STATUS, invoiceState, todayISO } from '../data/labels';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-buttons slot="start">
-          <ion-back-button defaultHref="/tabs/fees" />
+          <ion-back-button defaultHref="/tabs/fees" text="" />
         </ion-buttons>
         <ion-title>Invoice</ion-title>
       </ion-toolbar>
@@ -58,64 +48,105 @@ import { INVOICE_STATUS, invoiceState, todayISO } from '../data/labels';
         <m-error title="Couldn't open the invoice" [message]="err" (retry)="load()" />
       } @else if (invoice(); as i) {
         @let st = state(i);
-        <div class="ion-padding">
-          <h1 class="title">{{ i.period_label }}</h1>
-          <ion-note>{{ i.number }} · {{ i.student_name }}</ion-note>
-          <p>
-            <ion-badge [color]="status[st].tone" data-testid="invoice-status">{{
-              status[st].label
-            }}</ion-badge>
-            <span class="due">Due {{ i.due_date | date: 'd MMM y' }}</span>
-          </p>
-        </div>
-        <ion-list>
-          <ion-list-header><ion-label>Charges</ion-label></ion-list-header>
+        <section class="m-card head m-rise">
+          <span class="m-chip" [class]="'tone-' + status[st].tone">
+            <ion-icon name="document-text-outline" aria-hidden="true" />
+          </span>
+          <div class="m-main">
+            <strong class="title">{{ i.period_label }}</strong>
+            <span class="m-sub">{{ i.number }} · {{ i.student_name }}</span>
+          </div>
+          <span class="m-pill" [class]="'tone-' + status[st].tone" data-testid="invoice-status">{{
+            status[st].label
+          }}</span>
+          <div class="due">
+            <span>Due date</span><strong>{{ i.due_date | date: 'd MMMM y' }}</strong>
+          </div>
+        </section>
+
+        <div class="m-section"><h3>Charges</h3></div>
+        <div class="m-card m-lines m-rise" style="--i: 1">
           @for (l of i.lines; track l.id) {
-            <ion-item>
-              <ion-label>
-                <h2>{{ l.description }}</h2>
+            <div class="m-line">
+              <span>
+                {{ l.description }}
                 @if (l.discount_minor) {
-                  <p>{{ l.gross_minor | money }} less {{ l.discount_minor | money }} discount</p>
+                  <small
+                    >{{ l.gross_minor | money }} less {{ l.discount_minor | money }} discount</small
+                  >
                 }
-              </ion-label>
-              <ion-note slot="end">{{ l.net_minor | money }}</ion-note>
-            </ion-item>
+              </span>
+              <span>{{ l.net_minor | money }}</span>
+            </div>
           }
           @for (fn of i.fines; track fn.id) {
-            <ion-item>
-              <ion-label>{{ fn.kind === 'waiver' ? 'Late fee waived' : 'Late fee' }}</ion-label>
-              <ion-note slot="end">{{ fn.amount_minor | money }}</ion-note>
-            </ion-item>
+            <div class="m-line">
+              <span>{{ fn.kind === 'waiver' ? 'Late fee waived' : 'Late fee' }}</span>
+              <span>{{ fn.amount_minor | money }}</span>
+            </div>
           }
-        </ion-list>
-        <ion-list>
-          <ion-item>
-            <ion-label>Total</ion-label>
-            <ion-note slot="end">{{ i.net_minor | money }}</ion-note>
-          </ion-item>
-          <ion-item>
-            <ion-label>Paid</ion-label>
-            <ion-note slot="end">{{ i.paid_minor | money }}</ion-note>
-          </ion-item>
-          <ion-item>
-            <ion-label><strong>Left to pay</strong></ion-label>
-            <strong slot="end" data-testid="invoice-balance">{{ i.balance_minor | money }}</strong>
-          </ion-item>
-        </ion-list>
+          <div class="m-line sum">
+            <span>Total</span><span>{{ i.net_minor | money }}</span>
+          </div>
+          <div class="m-line">
+            <span>Paid</span><span class="paid">− {{ i.paid_minor | money }}</span>
+          </div>
+          <div class="m-line total">
+            <span>Left to pay</span
+            ><span data-testid="invoice-balance">{{ i.balance_minor | money }}</span>
+          </div>
+        </div>
+        @if (i.balance_minor > 0) {
+          <p class="how">
+            Pay at the school office or by bank transfer, quoting <b class="nw">{{ i.number }}</b>.
+          </p>
+        }
+        <div class="m-pad"></div>
       } @else {
         <m-loading />
       }
     </ion-content>
   `,
   styles: `
+    .head {
+      margin: 4px 16px 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
     .title {
-      font-size: 22px;
-      font-weight: 700;
-      margin: 0 0 4px;
+      font-size: 19px !important;
+      font-weight: 800 !important;
+      letter-spacing: -0.02em;
     }
     .due {
-      margin-left: 8px;
-      color: var(--ion-color-medium);
+      flex-basis: 100%;
+      display: flex;
+      justify-content: space-between;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 14px;
+      color: var(--fg-muted);
+    }
+    .due strong {
+      color: var(--fg);
+    }
+    .sum {
+      border-top: 1.5px solid var(--border-strong) !important;
+    }
+    .paid {
+      color: oklch(0.55 0.14 155);
+    }
+    .nw {
+      white-space: nowrap;
+    }
+    .how {
+      margin: 14px 24px 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--fg-muted);
+      text-align: center;
     }
   `,
 })

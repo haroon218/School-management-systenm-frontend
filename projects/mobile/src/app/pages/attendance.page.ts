@@ -87,16 +87,17 @@ import { ATTENDANCE, monthLabel, shiftMonth, todayISO } from '../data/labels';
           </m-ring>
           <div class="facts">
             <div>
-              <strong class="tabular">{{ a.counts.present }}</strong
-              ><span>Present</span>
+              <strong class="tabular">{{ a.counts.present }}</strong><span>Present</span>
             </div>
             <div>
-              <strong class="tabular" data-testid="att-absent">{{ a.counts.absent }}</strong
-              ><span>Absent</span>
+              <strong class="tabular" data-testid="att-absent">{{ a.counts.absent }}</strong><span
+                >Absent</span
+              >
             </div>
             <div>
-              <strong class="tabular">{{ a.counts.late + a.counts.half_day }}</strong
-              ><span>Late</span>
+              <strong class="tabular">{{ a.counts.late + a.counts.half_day }}</strong><span
+                >Late</span
+              >
             </div>
             <div>
               <strong class="tabular">{{

@@ -1,25 +1,18 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } from '@angular/core';
 import {
   IonBackButton,
-  IonBadge,
   IonButton,
   IonButtons,
-  IonCard,
-  IonCardContent,
   IonContent,
   IonHeader,
   IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonListHeader,
-  IonNote,
   IonTitle,
   IonToolbar,
   ToastController,
 } from '@ionic/angular';
 import { firstValueFrom } from 'rxjs';
 import { ErrorState, LoadingState } from '../components/states';
+import { Ring } from '../components/ui';
 import { problemText } from '../core/problem';
 import { Session } from '../core/session';
 import { FamilyApi } from '../data/family.api';
@@ -32,29 +25,22 @@ import { OUTCOME } from '../data/labels';
   imports: [
     ErrorState,
     IonBackButton,
-    IonBadge,
     IonButton,
     IonButtons,
-    IonCard,
-    IonCardContent,
     IonContent,
     IonHeader,
     IonIcon,
-    IonItem,
-    IonLabel,
-    IonList,
-    IonListHeader,
-    IonNote,
     IonTitle,
     IonToolbar,
     LoadingState,
+    Ring,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-buttons slot="start">
-          <ion-back-button defaultHref="/tabs/home/results" />
+          <ion-back-button defaultHref="/tabs/home/results" text="" />
         </ion-buttons>
         <ion-title>Result</ion-title>
       </ion-toolbar>
@@ -63,108 +49,93 @@ import { OUTCOME } from '../data/labels';
       @if (error(); as err) {
         <m-error title="Couldn't open the result" [message]="err" (retry)="load()" />
       } @else if (result(); as r) {
-        <ion-card>
-          <ion-card-content class="summary">
-            <div>
-              <p class="big" data-testid="result-pct">{{ r.percentage }}%</p>
-              <p class="caption">{{ r.total_obtained }} / {{ r.total_max }}</p>
-            </div>
-            <div>
-              <p class="big">{{ r.grade || '—' }}</p>
-              <p class="caption">grade</p>
-            </div>
-            <div>
-              <p class="big">{{ r.section_rank ?? '—' }}</p>
-              <p class="caption">in section</p>
-            </div>
-          </ion-card-content>
-        </ion-card>
-        <p class="ion-padding-horizontal">
-          <ion-badge [color]="outcome[r.result].tone">{{ outcome[r.result].label }}</ion-badge>
-          <span class="who">{{ r.full_name }} · {{ r.class_name }} {{ r.section_name }}</span>
-        </p>
-        <ion-list>
-          <ion-list-header><ion-label>Subjects</ion-label></ion-list-header>
+        <section class="m-hero m-card hero m-rise">
+          <m-ring [value]="r.percentage" [size]="112" [stroke]="11" class="on-hero">
+            <span class="pct" data-testid="result-pct">{{ r.percentage }}%</span>
+          </m-ring>
+          <div class="who">
+            <span class="m-kicker">{{ r.class_name }} {{ r.section_name }}</span>
+            <strong>{{ r.full_name }}</strong>
+            <span class="out">{{ outcome[r.result].label }}</span>
+          </div>
+        </section>
+        <div class="stats m-rise" style="--i: 1">
+          <div class="m-card">
+            <strong>{{ r.grade || '—' }}</strong
+            ><span>Grade</span>
+          </div>
+          <div class="m-card">
+            <strong class="tabular">{{ r.total_obtained }}</strong><span>of {{ r.total_max }}</span>
+          </div>
+          <div class="m-card">
+            <strong>{{ r.section_rank ?? '—' }}</strong><span>In section</span>
+          </div>
+        </div>
+
+        <div class="m-section"><h3>Subjects</h3></div>
+        <div class="m-card subjects m-rise" style="--i: 2">
           @for (s of r.subjects; track s.subject_id) {
-            <ion-item [attr.data-testid]="'subject-' + s.subject_name">
-              <ion-label>
-                <h2>{{ s.subject_name }}</h2>
-                @if (s.status !== 'sat') {
-                  <p>{{ s.status === 'absent' ? 'Absent' : 'Exempt' }}</p>
-                }
-              </ion-label>
-              <div slot="end" class="end">
-                @if (s.mode === 'marks' && s.obtained !== null) {
-                  <span>{{ s.obtained }} / {{ s.max }}</span>
-                }
-                @if (s.grade) {
-                  <ion-badge [color]="s.is_pass ? 'medium' : 'danger'">{{ s.grade }}</ion-badge>
-                }
+            @let pct =
+              s.mode === 'marks' && s.obtained !== null && s.max
+                ? (s.obtained / s.max) * 100
+                : null;
+            <div class="sub" [attr.data-testid]="'subject-' + s.subject_name">
+              <div class="row">
+                <strong>{{ s.subject_name }}</strong>
+                <span class="score">
+                  @if (s.status !== 'sat') {
+                    <span class="muted">{{ s.status === 'absent' ? 'Absent' : 'Exempt' }}</span>
+                  } @else if (s.mode === 'marks' && s.obtained !== null) {
+                    <span class="tabular">{{ s.obtained }} / {{ s.max }}</span>
+                  }
+                  @if (s.grade) {
+                    <span
+                      class="m-pill plain"
+                      [class]="s.is_pass ? 'tone-primary' : 'tone-danger'"
+                      >{{ s.grade }}</span
+                    >
+                  }
+                </span>
               </div>
-            </ion-item>
+              @if (pct !== null) {
+                <div class="m-bar" [class]="barTone(pct, s.is_pass)">
+                  <span [style.width.%]="pct"></span>
+                </div>
+              }
+            </div>
           }
-        </ion-list>
+        </div>
+
         @if (r.teacher_remarks || r.principal_remarks) {
-          <ion-list>
-            <ion-list-header><ion-label>Remarks</ion-label></ion-list-header>
-            @if (r.teacher_remarks) {
-              <ion-item>
-                <ion-label class="ion-text-wrap">
-                  <ion-note>Class teacher</ion-note>
-                  <p>{{ r.teacher_remarks }}</p>
-                </ion-label>
-              </ion-item>
-            }
-            @if (r.principal_remarks) {
-              <ion-item>
-                <ion-label class="ion-text-wrap">
-                  <ion-note>Principal</ion-note>
-                  <p>{{ r.principal_remarks }}</p>
-                </ion-label>
-              </ion-item>
-            }
-          </ion-list>
+          <div class="m-section"><h3>Remarks</h3></div>
+          @if (r.teacher_remarks) {
+            <blockquote class="m-card quote">
+              <p>{{ r.teacher_remarks }}</p>
+              <cite>Class teacher</cite>
+            </blockquote>
+          }
+          @if (r.principal_remarks) {
+            <blockquote class="m-card quote">
+              <p>{{ r.principal_remarks }}</p>
+              <cite>Principal</cite>
+            </blockquote>
+          }
         }
         @if (!demo()) {
           <div class="ion-padding">
-            <ion-button expand="block" fill="outline" [disabled]="opening()" (click)="openCard()">
+            <ion-button expand="block" class="m-cta" [disabled]="opening()" (click)="openCard()">
               <ion-icon slot="start" name="document-text-outline" aria-hidden="true" />
               Report card (PDF)
             </ion-button>
           </div>
         }
+        <div class="pad"></div>
       } @else {
         <m-loading />
       }
     </ion-content>
   `,
-  styles: `
-    .summary {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      text-align: center;
-    }
-    .big {
-      font-size: 22px;
-      font-weight: 700;
-      color: var(--ion-text-color);
-      margin: 0;
-    }
-    .caption {
-      color: var(--ion-color-medium);
-      margin: 0;
-      font-size: 13px;
-    }
-    .who {
-      margin-left: 8px;
-      color: var(--ion-color-medium);
-    }
-    .end {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-  `,
+  styleUrl: './result.page.css',
 })
 export class ResultPage implements OnInit {
   readonly id = input.required<string>();
@@ -187,6 +158,11 @@ export class ResultPage implements OnInit {
     } catch (e) {
       this.error.set(problemText(e));
     }
+  }
+
+  protected barTone(pct: number, pass: boolean | null): string {
+    if (pass === false) return 'tone-danger';
+    return pct >= 80 ? 'tone-success' : pct >= 60 ? 'tone-primary' : 'tone-warning';
   }
 
   protected async openCard(): Promise<void> {

@@ -14,11 +14,6 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonListHeader,
-  IonNote,
   IonTitle,
   IonToolbar,
   ToastController,
@@ -50,29 +45,22 @@ const ICON: Record<MyMaterial['kind'], string> = {
     IonContent,
     IonHeader,
     IonIcon,
-    IonItem,
-    IonLabel,
-    IonList,
-    IonListHeader,
-    IonNote,
     IonTitle,
     IonToolbar,
     LoadingState,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-buttons slot="start">
-          <ion-back-button defaultHref="/tabs/home" />
+          <ion-back-button defaultHref="/tabs/home" text="" />
         </ion-buttons>
         <ion-title>Study materials</ion-title>
       </ion-toolbar>
-      <ion-toolbar>
-        <m-child-switcher />
-      </ion-toolbar>
     </ion-header>
     <ion-content>
+      <m-child-switcher />
       @if (error(); as err) {
         <m-error title="Couldn't load materials" [message]="err" (retry)="load()" />
       } @else if (list() === null) {
@@ -85,24 +73,33 @@ const ICON: Record<MyMaterial['kind'], string> = {
         />
       } @else {
         @for (g of bySubject(); track g.subject) {
-          <ion-list>
-            <ion-list-header
-              ><ion-label>{{ g.subject }}</ion-label></ion-list-header
-            >
+          <div class="m-section">
+            <h3>{{ g.subject }}</h3>
+          </div>
+          <div class="m-stack">
             @for (m of g.items; track m.id) {
-              <ion-item button (click)="open(m)" [attr.data-testid]="'material-' + m.title">
-                <ion-icon slot="start" [name]="icon[m.kind]" aria-hidden="true" />
-                <ion-label>
-                  <h2>{{ m.title }}</h2>
+              <button
+                type="button"
+                class="m-card m-row"
+                (click)="open(m)"
+                [attr.data-testid]="'material-' + m.title"
+              >
+                <span class="m-chip" [class]="tone[m.kind]"
+                  ><ion-icon [name]="icon[m.kind]" aria-hidden="true"
+                /></span>
+                <span class="m-main">
+                  <strong>{{ m.title }}</strong>
                   @if (m.description) {
-                    <p>{{ m.description }}</p>
+                    <span class="m-sub m-clamp">{{ m.description }}</span>
                   }
-                  <ion-note>{{ m.created_at | date: 'd MMM' }}</ion-note>
-                </ion-label>
-              </ion-item>
+                  <span class="m-meta">{{ m.created_at | date: 'd MMM' }}</span>
+                </span>
+                <ion-icon class="m-go" name="chevron-forward" aria-hidden="true" />
+              </button>
             }
-          </ion-list>
+          </div>
         }
+        <div class="m-pad"></div>
       }
     </ion-content>
   `,
@@ -115,6 +112,11 @@ export class MaterialsPage {
   protected readonly list = signal<MyMaterial[] | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly icon = ICON;
+  protected readonly tone: Record<MyMaterial['kind'], string> = {
+    note: 'tone-warning',
+    file: 'tone-info',
+    link: 'tone-teal',
+  };
   protected readonly bySubject = computed(() => {
     const out = new Map<string, MyMaterial[]>();
     for (const m of this.list() ?? [])

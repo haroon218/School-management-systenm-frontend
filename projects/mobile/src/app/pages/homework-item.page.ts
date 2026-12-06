@@ -3,17 +3,11 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } fro
 import { FormsModule } from '@angular/forms';
 import {
   IonBackButton,
-  IonBadge,
   IonButton,
   IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonListHeader,
-  IonNote,
   IonTextarea,
   IonTitle,
   IonToolbar,
@@ -35,27 +29,21 @@ import { WORK_STATUS } from '../data/labels';
     ErrorState,
     FormsModule,
     IonBackButton,
-    IonBadge,
     IonButton,
     IonButtons,
     IonContent,
     IonHeader,
     IonIcon,
-    IonItem,
-    IonLabel,
-    IonList,
-    IonListHeader,
-    IonNote,
     IonTitle,
     IonToolbar,
     LoadingState,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-buttons slot="start">
-          <ion-back-button defaultHref="/tabs/home/homework" />
+          <ion-back-button defaultHref="/tabs/home/homework" text="" />
         </ion-buttons>
         <ion-title>Homework</ion-title>
       </ion-toolbar>
@@ -64,50 +52,65 @@ import { WORK_STATUS } from '../data/labels';
       @if (error(); as err) {
         <m-error title="Couldn't open the homework" [message]="err" (retry)="load()" />
       } @else if (hw(); as h) {
-        <div class="ion-padding">
+        @let st = status[h.submission.status];
+        <section class="m-card head m-rise">
+          <div class="top">
+            <span class="m-chip" [class]="'tone-' + st.tone"
+              ><ion-icon name="book-outline" aria-hidden="true"
+            /></span>
+            <span class="m-pill" [class]="'tone-' + st.tone" data-testid="hw-status">{{
+              st.label
+            }}</span>
+          </div>
+          <span class="m-kicker"
+            >{{ h.subject_name }} · {{ h.class_name }} {{ h.section_name }}</span
+          >
           <h1 class="title">{{ h.title }}</h1>
-          <ion-note>{{ h.subject_name }} · {{ h.class_name }} {{ h.section_name }}</ion-note>
-          <p class="meta">
-            <ion-badge [color]="status[h.submission.status].tone" data-testid="hw-status">{{
-              status[h.submission.status].label
-            }}</ion-badge>
-            Due {{ h.due_at | date: 'EEE d MMM, h:mm a' }}
-          </p>
+          <span class="due"
+            ><ion-icon name="time-outline" aria-hidden="true" />Due
+            {{ h.due_at | date: 'EEEE d MMM, h:mm a' }}</span
+          >
           @if (h.description) {
             <p class="body">{{ h.description }}</p>
           }
-        </div>
+        </section>
+
         @if (h.attachments.length) {
-          <ion-list>
-            <ion-list-header><ion-label>From the teacher</ion-label></ion-list-header>
+          <div class="m-section"><h3>From the teacher</h3></div>
+          <div class="m-stack">
             @for (f of h.attachments; track f.id) {
-              <ion-item button (click)="open(h, f)">
-                <ion-icon slot="start" name="document-text-outline" aria-hidden="true" />
-                <ion-label>{{ f.file_name }}</ion-label>
-              </ion-item>
+              <button type="button" class="m-card m-row" (click)="open(h, f)">
+                <span class="m-chip sm tone-info"
+                  ><ion-icon name="document-text-outline" aria-hidden="true"
+                /></span>
+                <span class="m-main"
+                  ><strong>{{ f.file_name }}</strong></span
+                >
+                <ion-icon class="m-go" name="chevron-forward" aria-hidden="true" />
+              </button>
             }
-          </ion-list>
+          </div>
         }
+
         @if (h.submission.marks !== null || h.submission.feedback) {
-          <ion-list>
-            <ion-list-header><ion-label>Teacher's marking</ion-label></ion-list-header>
+          <div class="m-section"><h3>Teacher's marking</h3></div>
+          <div class="m-card mark m-rise" style="--i: 1">
             @if (h.submission.marks !== null) {
-              <ion-item>
-                <ion-label>Marks</ion-label>
-                <strong slot="end" data-testid="hw-marks"
+              <div class="score tone-success">
+                <strong data-testid="hw-marks"
                   >{{ h.submission.marks }}{{ h.max_marks ? ' / ' + h.max_marks : '' }}</strong
                 >
-              </ion-item>
+                <span>marks</span>
+              </div>
             }
             @if (h.submission.feedback) {
-              <ion-item>
-                <ion-label class="ion-text-wrap">{{ h.submission.feedback }}</ion-label>
-              </ion-item>
+              <p class="feedback">“{{ h.submission.feedback }}”</p>
             }
-          </ion-list>
+          </div>
         }
-        <ion-list>
-          <ion-list-header><ion-label>Your child's answer</ion-label></ion-list-header>
+
+        <div class="m-section"><h3>Your child's answer</h3></div>
+        <div class="m-card answer-card">
           @if (h.can_submit) {
             <div class="answer-box">
               <label for="answer">Answer</label>
@@ -122,92 +125,139 @@ import { WORK_STATUS } from '../data/labels';
               <span class="count">{{ answer.length }} / 5000</span>
             </div>
             @for (f of h.submission.attachments; track f.id) {
-              <ion-item>
-                <ion-icon slot="start" name="document-text-outline" aria-hidden="true" />
-                <ion-label>{{ f.file_name }}</ion-label>
-              </ion-item>
+              <p class="file">
+                <ion-icon name="document-text-outline" aria-hidden="true" />{{ f.file_name }}
+              </p>
             }
-            <div class="ion-padding">
-              <ion-button
-                expand="block"
-                [disabled]="saving() || !answer.trim()"
-                (click)="submit(h)"
-              >
-                {{ h.submission.submitted_at ? 'Hand in again' : 'Hand in' }}
-              </ion-button>
-              <ion-note class="hint"
-                >To attach photos or files, use the parent portal on the web.</ion-note
-              >
-            </div>
+            <ion-button
+              expand="block"
+              class="m-cta"
+              [disabled]="saving() || !answer.trim()"
+              (click)="submit(h)"
+            >
+              {{ h.submission.submitted_at ? 'Hand in again' : 'Hand in' }}
+            </ion-button>
+            <p class="hint">To attach photos or files, use the parent portal on the web.</p>
           } @else if (h.submission.submitted_at) {
-            <ion-item>
-              <ion-label class="ion-text-wrap">
-                <p>Handed in {{ h.submission.submitted_at | date: 'd MMM, h:mm a' }}</p>
-                @if (h.submission.content) {
-                  <p class="answer">{{ h.submission.content }}</p>
-                }
-              </ion-label>
-            </ion-item>
+            <span class="m-meta"
+              >Handed in {{ h.submission.submitted_at | date: 'd MMM, h:mm a' }}</span
+            >
+            @if (h.submission.content) {
+              <p class="answer">{{ h.submission.content }}</p>
+            }
           } @else {
-            <ion-item lines="none">
-              <ion-note>The due time has passed; this homework can't be handed in now.</ion-note>
-            </ion-item>
+            <p class="hint">The due time has passed; this homework can't be handed in now.</p>
           }
-        </ion-list>
+        </div>
+        <div class="m-pad"></div>
       } @else {
         <m-loading />
       }
     </ion-content>
   `,
   styles: `
-    .title {
-      font-size: 22px;
-      font-weight: 700;
-      margin: 0 0 4px;
+    .head {
+      margin: 4px 16px 0;
     }
-    .meta {
+    .top {
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      color: var(--ion-color-medium);
+      margin-bottom: 14px;
     }
-    .body,
-    .answer {
+    .title {
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+      margin: 4px 0 8px;
+    }
+    .due {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13.5px;
+      font-weight: 650;
+      color: var(--fg-muted);
+    }
+    .body {
+      margin: 14px 0 0;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      line-height: 1.55;
       white-space: pre-wrap;
+    }
+    .mark,
+    .answer-card {
+      margin: 0 16px;
+    }
+    .score {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      color: var(--chip-fg);
+    }
+    .score strong {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .score span {
+      font-weight: 650;
+    }
+    .feedback {
+      margin: 8px 0 0;
+      font-size: 15px;
       line-height: 1.5;
+      font-style: italic;
     }
     .answer-box {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      padding: 8px 16px;
+      margin-bottom: 12px;
     }
     .answer-box label {
       font-size: 13px;
-      color: var(--ion-color-medium);
+      font-weight: 700;
     }
-    .answer-box textarea {
+    textarea {
       font: inherit;
-      color: var(--ion-text-color);
-      background: var(--ion-item-background, var(--ion-background-color));
-      border: 1px solid var(--ion-color-medium);
-      border-radius: 8px;
-      padding: 10px 12px;
+      font-size: 15.5px;
+      color: var(--fg);
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
       resize: vertical;
     }
-    .answer-box textarea:focus {
-      outline: 2px solid var(--ion-color-primary);
-      outline-offset: 1px;
+    textarea:focus {
+      outline: none;
+      border-color: var(--ion-color-primary);
+      box-shadow: 0 0 0 4px color-mix(in oklch, var(--ion-color-primary) 16%, transparent);
     }
     .count {
       align-self: flex-end;
       font-size: 12px;
-      color: var(--ion-color-medium);
+      color: var(--fg-subtle);
+    }
+    .file {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 10px;
+      font-size: 14px;
     }
     .hint {
-      display: block;
-      margin-top: 8px;
-      font-size: 13px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--fg-muted);
+      margin: 10px 0 0;
+    }
+    .answer {
+      margin: 8px 0 0;
+      line-height: 1.5;
+      white-space: pre-wrap;
     }
   `,
 })

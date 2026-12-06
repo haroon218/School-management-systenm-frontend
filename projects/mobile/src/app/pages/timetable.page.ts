@@ -8,14 +8,10 @@ import {
 } from '@angular/core';
 import {
   IonBackButton,
-  IonBadge,
   IonButtons,
   IonContent,
   IonHeader,
-  IonItem,
   IonLabel,
-  IonList,
-  IonNote,
   IonSegment,
   IonSegmentButton,
   IonTitle,
@@ -40,14 +36,10 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     EmptyState,
     ErrorState,
     IonBackButton,
-    IonBadge,
     IonButtons,
     IonContent,
     IonHeader,
-    IonItem,
     IonLabel,
-    IonList,
-    IonNote,
     IonSegment,
     IonSegmentButton,
     IonTitle,
@@ -56,18 +48,16 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-buttons slot="start">
-          <ion-back-button defaultHref="/tabs/home" />
+          <ion-back-button defaultHref="/tabs/home" text="" />
         </ion-buttons>
         <ion-title>Timetable</ion-title>
       </ion-toolbar>
-      <ion-toolbar>
-        <m-child-switcher />
-      </ion-toolbar>
     </ion-header>
     <ion-content>
+      <m-child-switcher />
       @if (error(); as err) {
         <m-error title="Couldn't load the timetable" [message]="err" (retry)="load()" />
       } @else if (data(); as t) {
@@ -91,65 +81,53 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
             aria-label="Day"
           >
             @for (d of days(); track d) {
-              <ion-segment-button [value]="d">
-                <ion-label>{{ dayName(d) }}{{ d === todayWd ? ' · today' : '' }}</ion-label>
+              <ion-segment-button [value]="d" [class.is-today]="d === todayWd">
+                <ion-label>{{ dayName(d) }}</ion-label>
               </ion-segment-button>
             }
           </ion-segment>
-          <ion-list>
-            @for (s of lessons(); track s.id) {
+          <ol class="line">
+            @for (s of lessons(); track s.id; let i = $index) {
               @let cover = coverOf(s);
-              <ion-item [attr.data-testid]="'lesson-' + s.period_name">
-                <span
-                  slot="start"
-                  class="swatch"
-                  [style.background]="s.subject_color ?? 'var(--ion-color-medium)'"
-                ></span>
-                <ion-label>
-                  <h2>{{ s.subject_name || 'Free period' }}</h2>
-                  <p>
+              @let now = isNow(s);
+              <li class="m-rise" [style.--i]="i" [class.now]="now">
+                <div class="time tabular">
+                  <strong>{{ s.start_time }}</strong>
+                  <span>{{ s.end_time }}</span>
+                </div>
+                <div class="rail"><span class="dot"></span></div>
+                <div
+                  class="m-card lesson"
+                  [attr.data-testid]="'lesson-' + s.period_name"
+                  [style.--c]="s.subject_color ?? 'var(--fg-subtle)'"
+                >
+                  <div class="top">
+                    <strong>{{ s.subject_name || 'Free period' }}</strong>
+                    @if (now) {
+                      <span class="m-pill tone-primary">Now</span>
+                    } @else if (cover) {
+                      <span class="m-pill tone-warning">Cover</span>
+                    }
+                  </div>
+                  <span class="muted">
                     {{ cover ? cover.substitute_employee_name : s.employee_name
                     }}{{ s.room_name ? ' · ' + s.room_name : '' }}
-                  </p>
+                  </span>
+                  <span class="sr">{{ s.start_time }}–{{ s.end_time }}</span>
                   @if (cover) {
-                    <p class="cover">Covering for {{ cover.original_employee_name }}</p>
-                  }
-                </ion-label>
-                <div slot="end" class="end">
-                  <ion-note>{{ s.start_time }}–{{ s.end_time }}</ion-note>
-                  @if (cover) {
-                    <ion-badge color="warning">Cover</ion-badge>
+                    <span class="cover">Covering for {{ cover.original_employee_name }}</span>
                   }
                 </div>
-              </ion-item>
+              </li>
             }
-          </ion-list>
+          </ol>
         }
       } @else {
         <m-loading />
       }
     </ion-content>
   `,
-  styles: `
-    ion-segment {
-      margin: 8px 0;
-    }
-    .swatch {
-      width: 6px;
-      align-self: stretch;
-      border-radius: 3px;
-      margin: 10px 12px 10px 0;
-    }
-    .end {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 4px;
-    }
-    .cover {
-      color: var(--ion-color-warning-shade);
-    }
-  `,
+  styleUrl: './timetable.page.css',
 })
 export class TimetablePage {
   private readonly children = inject(Children);
@@ -179,6 +157,14 @@ export class TimetablePage {
   }
 
   /** The cover on that lesson this week, shown only for today's lessons. */
+  /** The lesson running right now (only on today's tab). */
+  protected isNow(s: Slot): boolean {
+    if (this.day() !== this.todayWd) return false;
+    const d = new Date();
+    const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    return s.start_time <= hm && hm < s.end_time;
+  }
+
   protected coverOf(s: Slot): SubLesson | undefined {
     return this.data()?.substitutions.find((x) => x.slot.id === s.id && x.date === this.today);
   }

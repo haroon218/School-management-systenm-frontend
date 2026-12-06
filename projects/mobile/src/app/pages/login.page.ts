@@ -1,17 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import {
-  IonButton,
-  IonContent,
-  IonIcon,
-  IonInput,
-  IonItem,
-  IonList,
-  IonNote,
-  IonSpinner,
-  IonText,
-} from '@ionic/angular';
+import { IonButton, IonContent, IonIcon, IonSpinner } from '@ionic/angular';
 import { environment } from '../../environments/environment';
 import { toProblem } from '../core/problem';
 import { NotAParentError, Session } from '../core/session';
@@ -27,130 +17,88 @@ const ERRORS: Record<string, string> = {
 /** Sign in with the email or phone the school registered for you. */
 @Component({
   selector: 'm-login-page',
-  imports: [
-    FormsModule,
-    IonButton,
-    IonContent,
-    IonIcon,
-    IonInput,
-    IonItem,
-    IonList,
-    IonNote,
-    IonSpinner,
-    IonText,
-  ],
+  imports: [FormsModule, IonButton, IonContent, IonIcon, IonSpinner],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-content class="ion-padding">
-      <div class="wrap">
-        <div class="brand">
-          <ion-icon name="school-outline" aria-hidden="true" />
+    <ion-content [fullscreen]="true">
+      <div class="page">
+        <header class="m-hero brand">
+          <span class="logo"><ion-icon name="school-outline" aria-hidden="true" /></span>
           <h1>Campus OS</h1>
-          <p class="muted">Fees, attendance, homework and notices from your child’s school.</p>
-        </div>
+          <p>Fees, attendance, homework and notices from your child’s school, in one place.</p>
+          <ul class="perks" aria-hidden="true">
+            <li><ion-icon name="wallet-outline" />Fees</li>
+            <li><ion-icon name="calendar-outline" />Attendance</li>
+            <li><ion-icon name="book-outline" />Homework</li>
+          </ul>
+        </header>
 
-        <form (submit)="$event.preventDefault(); submit()" novalidate>
-          <ion-list lines="full" class="fields">
-            <ion-item>
-              <ion-input
-                label="Email or phone"
-                labelPlacement="stacked"
+        <div class="m-card sheet m-rise">
+          <h2>Sign in</h2>
+          <p class="muted lead">Use the email or phone number the school has for you.</p>
+          <form (submit)="$event.preventDefault(); submit()" novalidate>
+            <label class="field">
+              <span>Email or phone</span>
+              <input
                 name="login"
                 autocomplete="username"
                 inputmode="email"
+                placeholder="you@example.com"
                 [(ngModel)]="login"
               />
-            </ion-item>
-            <ion-item>
-              <ion-input
-                label="Password"
-                labelPlacement="stacked"
+            </label>
+            <label class="field">
+              <span>Password</span>
+              <input
                 type="password"
                 name="password"
                 autocomplete="current-password"
+                placeholder="••••••••"
                 [(ngModel)]="password"
               />
-            </ion-item>
+            </label>
             @if (askSchool()) {
-              <ion-item>
-                <ion-input
-                  label="School code"
-                  labelPlacement="stacked"
-                  name="school"
-                  helperText="Only if you have children at more than one school."
-                  [(ngModel)]="school"
-                />
-              </ion-item>
+              <label class="field">
+                <span>School code</span>
+                <input name="school" placeholder="e.g. greenfield" [(ngModel)]="school" />
+                <small class="muted">Only if you have children at more than one school.</small>
+              </label>
             }
-          </ion-list>
 
-          @if (error(); as err) {
-            <ion-text color="danger" role="alert">
-              <p class="error">{{ err }}</p>
-            </ion-text>
+            @if (error(); as err) {
+              <p class="error" role="alert">
+                <ion-icon name="alert-circle-outline" aria-hidden="true" />{{ err }}
+              </p>
+            }
+
+            <ion-button expand="block" type="submit" class="m-cta" [disabled]="busy()">
+              @if (busy()) {
+                <ion-spinner name="crescent" />
+              } @else {
+                Sign in
+              }
+            </ion-button>
+          </form>
+
+          @if (!askSchool()) {
+            <button type="button" class="link" (click)="askSchool.set(true)">
+              More than one school?
+            </button>
           }
-
-          <ion-button expand="block" type="submit" [disabled]="busy()">
-            @if (busy()) {
-              <ion-spinner name="crescent" />
-            } @else {
-              Sign in
-            }
-          </ion-button>
-        </form>
-
-        @if (!askSchool()) {
-          <ion-button fill="clear" size="small" expand="block" (click)="askSchool.set(true)">
-            More than one school?
-          </ion-button>
-        }
-        <ion-note class="hint">
-          Forgot your password? Use “Forgot password” on the school’s website, or ask the office.
-        </ion-note>
-        @if (demoMode) {
-          <ion-button fill="outline" expand="block" class="demo" (click)="demo()">
-            Explore the demo
-          </ion-button>
-        }
+          <p class="hint">
+            Forgot your password? Use “Forgot password” on the school’s website, or ask the office.
+          </p>
+          @if (demoMode) {
+            <div class="or"><span>or</span></div>
+            <ion-button fill="outline" expand="block" class="m-cta" (click)="demo()">
+              Explore the demo
+            </ion-button>
+          }
+        </div>
       </div>
     </ion-content>
   `,
-  styles: `
-    .wrap {
-      max-width: 420px;
-      margin: 0 auto;
-      padding-top: 12vh;
-    }
-    .brand {
-      text-align: center;
-      margin-bottom: 24px;
-    }
-    .brand ion-icon {
-      font-size: 56px;
-      color: var(--ion-color-primary);
-    }
-    .brand h1 {
-      margin: 8px 0 4px;
-      font-weight: 700;
-    }
-    .fields {
-      margin-bottom: 16px;
-      border-radius: 12px;
-    }
-    .error {
-      margin: 0 0 12px;
-      font-size: 14px;
-    }
-    .hint {
-      display: block;
-      text-align: center;
-      margin-top: 16px;
-      font-size: 13px;
-    }
-    .demo {
-      margin-top: 24px;
-    }
-  `,
+  styleUrl: './login.page.css',
 })
 export class LoginPage {
   private readonly session = inject(Session);

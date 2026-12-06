@@ -10,15 +10,10 @@ import {
 import { RouterLink } from '@angular/router';
 import {
   IonBackButton,
-  IonBadge,
   IonButtons,
   IonContent,
   IonHeader,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonListHeader,
-  IonNote,
+  IonIcon,
   IonRefresher,
   IonRefresherContent,
   IonTitle,
@@ -44,15 +39,10 @@ import { WORK_STATUS } from '../data/labels';
     EmptyState,
     ErrorState,
     IonBackButton,
-    IonBadge,
     IonButtons,
     IonContent,
     IonHeader,
-    IonItem,
-    IonLabel,
-    IonList,
-    IonListHeader,
-    IonNote,
+    IonIcon,
     IonRefresher,
     IonRefresherContent,
     IonTitle,
@@ -62,18 +52,16 @@ import { WORK_STATUS } from '../data/labels';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-buttons slot="start">
-          <ion-back-button defaultHref="/tabs/home" />
+          <ion-back-button defaultHref="/tabs/home" text="" />
         </ion-buttons>
         <ion-title>Homework</ion-title>
       </ion-toolbar>
-      <ion-toolbar>
-        <m-child-switcher />
-      </ion-toolbar>
     </ion-header>
     <ion-content>
+      <m-child-switcher />
       <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
         <ion-refresher-content />
       </ion-refresher>
@@ -90,34 +78,41 @@ import { WORK_STATUS } from '../data/labels';
       } @else {
         @for (group of groups(); track group.title) {
           @if (group.items.length) {
-            <ion-list>
-              <ion-list-header
-                ><ion-label>{{ group.title }}</ion-label></ion-list-header
-              >
-              @for (h of group.items; track h.id) {
-                <ion-item
-                  button
-                  detail
+            <div class="m-section">
+              <h3>{{ group.title }}</h3>
+            </div>
+            <div class="m-stack">
+              @for (h of group.items; track h.id; let i = $index) {
+                <a
+                  class="m-card m-row m-rise"
+                  [style.--i]="i"
                   [routerLink]="['/tabs/home/homework', h.id]"
                   [attr.data-testid]="'hw-' + h.title"
                 >
-                  <ion-label>
-                    <h2>{{ h.title }}</h2>
-                    <p>{{ h.subject_name }} · due {{ h.due_at | date: 'EEE d MMM, h:mm a' }}</p>
-                    @if (h.marks !== null) {
-                      <ion-note
-                        >{{ h.marks }}{{ h.max_marks ? ' / ' + h.max_marks : '' }} marks</ion-note
-                      >
-                    }
-                  </ion-label>
-                  <ion-badge slot="end" [color]="status[h.status].tone">{{
+                  <span class="m-chip" [class]="'tone-' + status[h.status].tone">
+                    <ion-icon name="book-outline" aria-hidden="true" />
+                  </span>
+                  <span class="m-main">
+                    <strong>{{ h.title }}</strong>
+                    <span class="m-sub">{{ h.subject_name }}</span>
+                    <span class="m-meta">
+                      Due {{ h.due_at | date: 'EEE d MMM, h:mm a'
+                      }}{{
+                        h.marks !== null
+                          ? ' · ' + h.marks + (h.max_marks ? ' / ' + h.max_marks : '') + ' marks'
+                          : ''
+                      }}
+                    </span>
+                  </span>
+                  <span class="m-pill" [class]="'tone-' + status[h.status].tone">{{
                     status[h.status].label
-                  }}</ion-badge>
-                </ion-item>
+                  }}</span>
+                </a>
               }
-            </ion-list>
+            </div>
           }
         }
+        <div class="m-pad"></div>
       }
     </ion-content>
   `,

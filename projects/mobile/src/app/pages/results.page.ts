@@ -1,22 +1,18 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   IonBackButton,
-  IonBadge,
   IonButtons,
   IonContent,
   IonHeader,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonNote,
+  IonIcon,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular';
 import { firstValueFrom } from 'rxjs';
 import { ChildSwitcher } from '../components/child-switcher';
 import { EmptyState, ErrorState, LoadingState } from '../components/states';
+import { Ring } from '../components/ui';
 import { Children } from '../core/children';
 import { problemText } from '../core/problem';
 import { FamilyApi } from '../data/family.api';
@@ -28,79 +24,120 @@ import { OUTCOME } from '../data/labels';
   selector: 'm-results-page',
   imports: [
     ChildSwitcher,
-    DatePipe,
     EmptyState,
     ErrorState,
     IonBackButton,
-    IonBadge,
     IonButtons,
     IonContent,
     IonHeader,
-    IonItem,
-    IonLabel,
-    IonList,
-    IonNote,
+    IonIcon,
     IonTitle,
     IonToolbar,
     LoadingState,
+    Ring,
     RouterLink,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border">
       <ion-toolbar>
         <ion-buttons slot="start">
-          <ion-back-button defaultHref="/tabs/home" />
+          <ion-back-button defaultHref="/tabs/home" text="" />
         </ion-buttons>
         <ion-title>Results</ion-title>
       </ion-toolbar>
-      <ion-toolbar>
-        <m-child-switcher />
-      </ion-toolbar>
     </ion-header>
     <ion-content>
+      <m-child-switcher />
       @if (error(); as err) {
         <m-error title="Couldn't load results" [message]="err" (retry)="load()" />
       } @else if (results() === null) {
         <m-loading />
       } @else if (!results()!.length) {
         <m-empty
-          icon="school-outline"
+          icon="ribbon-outline"
           title="No results yet"
           message="Results show here once the school publishes them."
         />
       } @else {
-        <ion-list>
-          @for (r of results(); track r.id) {
-            <ion-item
-              button
-              detail
+        <div class="stack">
+          @for (r of results(); track r.id; let i = $index) {
+            <a
+              class="m-card res m-rise"
+              [style.--i]="i"
               [routerLink]="['/tabs/home/results', r.id]"
               [attr.data-testid]="'result-' + r.title"
             >
-              <ion-label>
-                <h2>{{ r.title }}</h2>
-                <p>{{ r.class_name }} · {{ r.year_name }}</p>
-                <ion-note>Published {{ r.published_at | date: 'd MMM y' }}</ion-note>
-              </ion-label>
-              <div slot="end" class="end">
-                <strong>{{ r.percentage }}%{{ r.grade ? ' · ' + r.grade : '' }}</strong>
-                <ion-badge [color]="outcome[r.result].tone">{{
-                  outcome[r.result].label
-                }}</ion-badge>
-              </div>
-            </ion-item>
+              <m-ring
+                [value]="r.percentage"
+                [size]="64"
+                [stroke]="7"
+                [class]="'tone-' + outcome[r.result].tone"
+              >
+                <span class="pct">{{ r.percentage }}%</span>
+              </m-ring>
+              <span class="main">
+                <strong>{{ r.title }}</strong>
+                <span class="muted">{{ r.class_name }} · {{ r.year_name }}</span>
+                <span class="meta">
+                  <span class="m-pill" [class]="'tone-' + outcome[r.result].tone">{{
+                    outcome[r.result].label
+                  }}</span>
+                  @if (r.grade) {
+                    <span class="grade">Grade {{ r.grade }}</span>
+                  }
+                </span>
+              </span>
+              <ion-icon class="go" name="chevron-forward" aria-hidden="true" />
+            </a>
           }
-        </ion-list>
+        </div>
       }
     </ion-content>
   `,
   styles: `
-    .end {
+    .stack {
+      display: grid;
+      gap: 12px;
+      padding: 4px 16px 24px;
+    }
+    .res {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .pct {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .main {
+      flex: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
-      align-items: flex-end;
-      gap: 4px;
+      gap: 2px;
+    }
+    .main strong {
+      font-size: 16.5px;
+      font-weight: 750;
+    }
+    .muted {
+      font-size: 13px;
+    }
+    .meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .grade {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--fg-muted);
+    }
+    .go {
+      color: var(--fg-subtle);
     }
   `,
 })
