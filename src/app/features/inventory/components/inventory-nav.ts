@@ -28,6 +28,7 @@ export class InventoryNav {
     { label: 'Stock entries', link: '/inventory/entries', exact: false },
     { label: 'Purchase orders', link: '/inventory/purchase-orders', exact: false },
     { label: 'Store sales', link: '/inventory/sales', exact: false },
+    { label: 'Fixed assets', link: '/inventory/assets', exact: false },
     { label: 'Stores', link: '/inventory/stores', exact: false },
     { label: 'Setup', link: '/inventory/setup', exact: false },
   ];

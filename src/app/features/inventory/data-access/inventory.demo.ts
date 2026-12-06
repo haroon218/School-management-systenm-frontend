@@ -26,7 +26,48 @@ import type {
   Unit,
   UnitInput,
   Vendor,
+  Asset,
+  AssetFilter,
+  AssetInput,
+  AssetMove,
+  DepreciationRun,
+  DisposeInput,
+  MoveInput,
+  RoomOption,
 } from './inventory.models';
+
+const ROOMS: RoomOption[] = [
+  { id: 'rm-lab', name: 'Computer lab', branch_id: 'b-main' },
+  { id: 'rm-office', name: 'Principal office', branch_id: 'b-main' },
+  { id: 'rm-1a', name: 'Class 1 A', branch_id: 'b-main' },
+  { id: 'rm-n1', name: 'North hall', branch_id: 'b-north' },
+];
+
+type AssetRow = Omit<
+  Asset,
+  | 'branch_name'
+  | 'vendor_name'
+  | 'room_name'
+  | 'employee_name'
+  | 'monthly_minor'
+  | 'depreciated_minor'
+  | 'book_value_minor'
+  | 'depreciated_through'
+  | 'moves'
+  | 'schedule'
+> & { moves: AssetMove[]; posted: { month: string; amount: number }[] };
+
+/** First day of the month of an ISO date, n months on. */
+const monthOf = (iso: string, n = 0) => {
+  const d = new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1 + n, 1));
+  return d.toISOString().slice(0, 10);
+};
+/** Month n's charge (0-based): an even share, the last month taking the remainder. */
+const charge = (depreciable: number, life: number, n: number) => {
+  if (n < 0 || n >= life || depreciable <= 0) return 0;
+  const base = Math.floor(depreciable / life);
+  return n === life - 1 ? depreciable - base * (life - 1) : base;
+};
 
 const fail = (status: number, code: string, detail: string) =>
   new HttpErrorResponse({ status, error: { type: '', title: detail, status, code, detail } });
@@ -137,6 +178,8 @@ export class InventoryDemoBackend {
   private sales: SaleRow[] = [];
   private saleSeq = 0;
   private invoiceSeq = 900;
+  private assetRows: AssetRow[] = [];
+  private assetSeq = 0;
 
   constructor() {
     this.addItem('it-chalk', 'Chalk box', 'cat-1', 'u-box', 'CHK-01', 5);
@@ -200,6 +243,7 @@ export class InventoryDemoBackend {
         { item_id: 'it-reader', qty: 1 },
       ],
     });
+    this.seedAssets();
   }
 
   private addItem(
@@ -223,6 +267,47 @@ export class InventoryDemoBackend {
       sale_price_minor: price,
       active: true,
     });
+  }
+
+  private seedAssets(): void {
+    const t = todayIso();
+    this.saveAsset(null, {
+      branch_id: 'b-main',
+      name: 'Epson projector',
+      category: 'IT equipment',
+      serial_no: 'PJ-778',
+      vendor_id: 'v-1',
+      purchase_date: monthOf(t, -4).slice(0, 8) + '10',
+      cost_minor: 15000000,
+      salvage_minor: 1500000,
+      depreciation_method: 'straight_line',
+      useful_life_months: 36,
+      room_id: 'rm-lab',
+    });
+    this.saveAsset(null, {
+      branch_id: 'b-main',
+      name: 'Teacher desk',
+      category: 'Furniture',
+      purchase_date: monthOf(t, -14).slice(0, 8) + '03',
+      cost_minor: 2500000,
+      salvage_minor: 0,
+      depreciation_method: 'none',
+      room_id: 'rm-1a',
+    });
+    this.saveAsset(null, {
+      branch_id: 'b-main',
+      name: 'Dell laptop',
+      category: 'IT equipment',
+      serial_no: 'DL-5520',
+      purchase_date: monthOf(t, -3).slice(0, 8) + '05',
+      cost_minor: 24000000,
+      salvage_minor: 0,
+      depreciation_method: 'straight_line',
+      useful_life_months: 48,
+      employee_id: 'emp-2',
+      status: 'under_repair',
+    });
+    this.runDepreciation(monthOf(t, -2).slice(0, 7));
   }
 
   employees(q: string): Person[] {
@@ -979,5 +1064,237 @@ export class InventoryDemoBackend {
         invoice_no: s.invoice_no,
       }))
       .reverse();
+  }
+
+  // ── Fixed assets (D075) ──
+
+  rooms(branchId?: string): RoomOption[] {
+    return ROOMS.filter((r) => !branchId || r.branch_id === branchId);
+  }
+
+  private assetOut(r: AssetRow, full = false): Asset {
+    const { moves, posted, ...rest } = r;
+    const dep = posted.reduce((a, p) => a + p.amount, 0);
+    const life = r.useful_life_months ?? 0;
+    const out: Asset = {
+      ...rest,
+      branch_name: r.branch_id === 'b-north' ? 'North Campus' : 'Main Campus',
+      vendor_name: VENDORS.find((v) => v.id === r.vendor_id)?.name ?? '',
+      room_name: ROOMS.find((x) => x.id === r.room_id)?.name ?? '',
+      employee_name: STAFF.find((e) => e.id === r.employee_id)?.name ?? '',
+      monthly_minor:
+        r.depreciation_method === 'straight_line'
+          ? charge(r.cost_minor - r.salvage_minor, life, 0)
+          : 0,
+      depreciated_minor: dep,
+      book_value_minor: r.cost_minor - dep,
+      depreciated_through: posted.length ? posted[posted.length - 1].month : null,
+    };
+    if (full) {
+      out.moves = [...moves].reverse();
+      let book = r.cost_minor;
+      out.schedule = posted.map((p) => {
+        book -= p.amount;
+        return { month: p.month, amount_minor: p.amount, posted: true, book_value_minor: book };
+      });
+      if (r.depreciation_method === 'straight_line') {
+        const start = monthOf(r.purchase_date, 1);
+        for (let n = posted.length; n < life; n++) {
+          const m = monthOf(start, n);
+          if (r.disposed_on && m >= monthOf(r.disposed_on)) break;
+          const amt = charge(r.cost_minor - r.salvage_minor, life, n);
+          book -= amt;
+          out.schedule.push({ month: m, amount_minor: amt, posted: false, book_value_minor: book });
+        }
+      }
+    }
+    return out;
+  }
+
+  private assetRow(id: string): AssetRow {
+    const r = this.assetRows.find((a) => a.id === id);
+    if (!r) throw fail(404, 'not_found', 'Asset not found.');
+    return r;
+  }
+
+  listAssets(f: AssetFilter): Asset[] {
+    const q = (f.q ?? '').trim().toLowerCase();
+    return this.assetRows
+      .filter(
+        (r) =>
+          (!f.status ||
+            r.status === f.status ||
+            (f.status === 'active' && r.status !== 'disposed')) &&
+          (!f.category || same(r.category, f.category)) &&
+          (!f.room_id || r.room_id === f.room_id) &&
+          (!q || [r.asset_tag, r.name, r.serial_no].some((x) => x.toLowerCase().includes(q))),
+      )
+      .map((r) => this.assetOut(r));
+  }
+
+  getAsset(id: string): Asset {
+    return this.assetOut(this.assetRow(id), true);
+  }
+
+  assetCategories(): string[] {
+    return [...new Set(this.assetRows.map((r) => r.category))].sort();
+  }
+
+  private checkPlace(branchId: string, room?: string | null) {
+    if (room && ROOMS.find((x) => x.id === room)?.branch_id !== branchId)
+      throw fail(422, 'validation', 'Choose a room at the asset’s branch.');
+  }
+
+  saveAsset(id: string | null, input: AssetInput): Asset {
+    if (input.salvage_minor > input.cost_minor)
+      throw fail(422, 'validation', 'The salvage value can’t be more than the cost.');
+    if (input.depreciation_method === 'straight_line' && !input.useful_life_months)
+      throw fail(
+        422,
+        'validation',
+        'Give the useful life in months for straight-line depreciation.',
+      );
+    if (input.purchase_date > todayIso())
+      throw fail(422, 'validation', 'The purchase date can’t be in the future.');
+    const life = input.depreciation_method === 'straight_line' ? input.useful_life_months! : null;
+    if (id) {
+      const r = this.assetRow(id);
+      if (r.status === 'disposed') throw fail(409, 'asset_disposed', 'Disposed.');
+      const fixed =
+        r.cost_minor !== input.cost_minor ||
+        r.salvage_minor !== input.salvage_minor ||
+        r.depreciation_method !== input.depreciation_method ||
+        r.useful_life_months !== life ||
+        r.purchase_date !== input.purchase_date;
+      if (fixed && r.posted.length) throw fail(422, 'depreciated', 'Depreciated.');
+      Object.assign(r, {
+        name: input.name.trim(),
+        category: input.category.trim(),
+        serial_no: input.serial_no?.trim() ?? '',
+        vendor_id: input.vendor_id ?? null,
+        purchase_date: input.purchase_date,
+        cost_minor: input.cost_minor,
+        salvage_minor: input.salvage_minor,
+        depreciation_method: input.depreciation_method,
+        useful_life_months: life,
+        notes: input.notes?.trim() ?? '',
+      });
+      return this.assetOut(r);
+    }
+    this.checkPlace(input.branch_id, input.room_id);
+    const status = input.status ?? 'in_use';
+    const r: AssetRow = {
+      id: `as-${++this.seq}`,
+      branch_id: input.branch_id,
+      asset_tag: `AST-${String(++this.assetSeq).padStart(5, '0')}`,
+      name: input.name.trim(),
+      category: input.category.trim(),
+      serial_no: input.serial_no?.trim() ?? '',
+      vendor_id: input.vendor_id ?? null,
+      purchase_date: input.purchase_date,
+      cost_minor: input.cost_minor,
+      salvage_minor: input.salvage_minor,
+      depreciation_method: input.depreciation_method,
+      useful_life_months: life,
+      room_id: input.room_id ?? null,
+      employee_id: input.employee_id ?? null,
+      status,
+      disposed_on: null,
+      disposal_value_minor: null,
+      disposal_note: '',
+      notes: input.notes?.trim() ?? '',
+      created_at: new Date().toISOString(),
+      moves: [],
+      posted: [],
+    };
+    r.moves.push(this.move(input.purchase_date, status, r.room_id, r.employee_id, 'Registered'));
+    this.assetRows.push(r);
+    return this.assetOut(r);
+  }
+
+  private move(
+    on: string,
+    status: AssetMove['status'],
+    room: string | null,
+    emp: string | null,
+    note: string,
+  ): AssetMove {
+    return {
+      id: `mv-${++this.seq}`,
+      moved_on: on,
+      status,
+      room_name: ROOMS.find((x) => x.id === room)?.name ?? '',
+      employee_name: STAFF.find((e) => e.id === emp)?.name ?? '',
+      note,
+      created_by_name: 'Demo Owner',
+      created_at: new Date().toISOString(),
+    };
+  }
+
+  moveAsset(id: string, input: MoveInput): Asset {
+    const r = this.assetRow(id);
+    if (r.status === 'disposed') throw fail(409, 'asset_disposed', 'Disposed.');
+    if (input.moved_on < r.purchase_date || input.moved_on > todayIso())
+      throw fail(422, 'validation', 'The date must be after the purchase and not in the future.');
+    this.checkPlace(r.branch_id, input.room_id);
+    r.status = input.status;
+    r.room_id = input.room_id ?? null;
+    r.employee_id = input.employee_id ?? null;
+    r.moves.push(
+      this.move(input.moved_on, r.status, r.room_id, r.employee_id, input.note?.trim() ?? ''),
+    );
+    return this.assetOut(r, true);
+  }
+
+  disposeAsset(id: string, input: DisposeInput): Asset {
+    const r = this.assetRow(id);
+    if (r.status === 'disposed') throw fail(409, 'asset_disposed', 'Disposed.');
+    if (input.disposed_on < r.purchase_date || input.disposed_on > todayIso())
+      throw fail(
+        422,
+        'validation',
+        'The disposal date must be after the purchase and not in the future.',
+      );
+    const last = r.posted[r.posted.length - 1]?.month;
+    if (last && monthOf(input.disposed_on) <= last)
+      throw fail(
+        422,
+        'validation',
+        'Depreciation is posted through that month; dispose of it after.',
+      );
+    Object.assign(r, {
+      status: 'disposed',
+      disposed_on: input.disposed_on,
+      disposal_value_minor: input.disposal_value_minor ?? null,
+      disposal_note: input.note?.trim() ?? '',
+      room_id: null,
+      employee_id: null,
+    });
+    r.moves.push(this.move(input.disposed_on, 'disposed', null, null, input.note?.trim() ?? ''));
+    return this.assetOut(r, true);
+  }
+
+  runDepreciation(month: string): DepreciationRun {
+    const upTo = month + '-01';
+    if (upTo > monthOf(todayIso()))
+      throw fail(422, 'validation', 'Depreciation can only be run up to the current month.');
+    const out: DepreciationRun = { month: upTo, assets: 0, months: 0, amount_minor: 0 };
+    for (const r of this.assetRows) {
+      if (r.depreciation_method !== 'straight_line' || !r.useful_life_months) continue;
+      const life = r.useful_life_months;
+      const start = monthOf(r.purchase_date, 1);
+      let charged = false;
+      for (let n = r.posted.length; n < life; n++) {
+        const m = monthOf(start, n);
+        if (m > upTo || (r.disposed_on && m >= monthOf(r.disposed_on))) break;
+        const amt = charge(r.cost_minor - r.salvage_minor, life, n);
+        r.posted.push({ month: m, amount: amt });
+        out.months++;
+        out.amount_minor += amt;
+        charged = true;
+      }
+      if (charged) out.assets++;
+    }
+    return out;
   }
 }

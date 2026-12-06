@@ -12,7 +12,14 @@ import {
 import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import { InventoryDemoBackend } from './inventory.demo';
 import type {
+  Asset,
+  AssetFilter,
+  AssetInput,
   Balance,
+  DepreciationRun,
+  DisposeInput,
+  MoveInput,
+  RoomOption,
   Category,
   Entry,
   EntryFilter,
@@ -305,5 +312,53 @@ export class InventoryApi {
 
   myPurchases(): Observable<MyPurchase[]> {
     return this.demo((d) => d.myPurchases()) ?? this.list('/my/store-purchases');
+  }
+
+  // ── Fixed assets (D075) ──
+
+  rooms(branchId?: string): Observable<RoomOption[]> {
+    return this.demo((d) => d.rooms(branchId)) ?? this.list('/rooms', { branch_id: branchId });
+  }
+
+  assets(f: AssetFilter): Observable<Asset[]> {
+    return this.demo((d) => d.listAssets(f)) ?? this.list('/inventory/assets', f);
+  }
+
+  asset(id: string): Observable<Asset> {
+    return this.demo((d) => d.getAsset(id)) ?? this.req('GET', `/inventory/assets/${id}`);
+  }
+
+  assetCategories(): Observable<string[]> {
+    return this.demo((d) => d.assetCategories()) ?? this.list('/inventory/assets/categories');
+  }
+
+  saveAsset(id: string | null, input: AssetInput): Observable<Asset> {
+    return (
+      this.demo((d) => d.saveAsset(id, input)) ??
+      (id
+        ? this.req('PUT', `/inventory/assets/${id}`, input)
+        : this.req('POST', '/inventory/assets', input))
+    );
+  }
+
+  moveAsset(id: string, input: MoveInput): Observable<Asset> {
+    return (
+      this.demo((d) => d.moveAsset(id, input)) ??
+      this.req('POST', `/inventory/assets/${id}/move`, input)
+    );
+  }
+
+  disposeAsset(id: string, input: DisposeInput): Observable<Asset> {
+    return (
+      this.demo((d) => d.disposeAsset(id, input)) ??
+      this.req('POST', `/inventory/assets/${id}/dispose`, input)
+    );
+  }
+
+  runDepreciation(month: string): Observable<DepreciationRun> {
+    return (
+      this.demo((d) => d.runDepreciation(month)) ??
+      this.req('POST', '/inventory/assets/depreciation', { month })
+    );
   }
 }

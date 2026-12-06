@@ -327,6 +327,8 @@ export const ADMIN_NAV: NavSection[] = [
           'inventory.manage',
           'inventory.stock',
           'inventory.purchase',
+          'inventory.sell',
+          'inventory.assets',
         ],
         module: 'M19',
       },

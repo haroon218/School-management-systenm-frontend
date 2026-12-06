@@ -181,3 +181,47 @@ test('sell uniform items on the fee account and see them as a family', async ({ 
   await expect(page.getByRole('heading', { name: 'School store', level: 1 })).toBeVisible();
   await expect(page.getByTestId('purchase-SAL-00001')).toContainText('Ahmed Khan');
 });
+
+test('register, move, depreciate and dispose of a fixed asset', async ({ page }) => {
+  await loginDemo(page);
+  await navigate(page, '/inventory/assets');
+  await expect(page.getByTestId('asset-AST-00001')).toContainText('Epson projector');
+  await expect(page.getByTestId('asset-AST-00003')).toContainText('Under repair');
+
+  // Post what's due: last month for the projector and the laptop.
+  await page.getByRole('button', { name: 'Post depreciation' }).click();
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(page.getByText('Depreciation posted')).toBeVisible();
+
+  // Register a smart board in the computer lab.
+  await page.getByRole('button', { name: 'Register asset' }).click();
+  const form = page.getByRole('dialog');
+  await form.getByRole('textbox', { name: 'Name' }).fill('Smart board');
+  await form.getByRole('combobox', { name: 'Category' }).fill('IT equipment');
+  await form.getByRole('textbox', { name: 'Cost' }).fill('300000');
+  await form.getByRole('spinbutton', { name: 'Useful life (months)' }).fill('60');
+  await expect(form.getByTestId('as-monthly')).toContainText('5,000');
+  await form.getByRole('combobox', { name: 'Room' }).selectOption({ label: 'Computer lab' });
+  await form.getByRole('button', { name: 'Register' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'AST-00004 · Smart board', level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByTestId('asset-where')).toContainText('Computer lab');
+
+  // Move it to the principal's office.
+  await page.getByRole('button', { name: 'Move', exact: true }).click();
+  const move = page.getByRole('dialog');
+  await move.getByRole('combobox', { name: 'Room' }).selectOption({ label: 'Principal office' });
+  await move.getByRole('textbox', { name: 'Note' }).fill('For staff meetings');
+  await move.getByRole('button', { name: 'Save move' }).click();
+  await expect(page.getByTestId('asset-where')).toContainText('Principal office');
+  await expect(page.getByText('For staff meetings')).toBeVisible();
+
+  // Dispose of it.
+  await page.getByRole('button', { name: 'Dispose', exact: true }).click();
+  const dispose = page.getByRole('dialog');
+  await dispose.getByRole('textbox', { name: 'Sold or scrapped for' }).fill('250000');
+  await dispose.getByRole('button', { name: 'Dispose' }).click();
+  await expect(page.getByTestId('asset-status')).toContainText('Disposed');
+  await expect(page.getByRole('button', { name: 'Move', exact: true })).toHaveCount(0);
+});

@@ -227,6 +227,8 @@ export const IV_ERRORS: Record<string, string> = {
   before_order: 'Goods can’t arrive before the order date.',
   not_saleable: 'Only items marked for sale in the school store can be sold.',
   not_enrolled: 'The student isn’t enrolled in an open year, so this can’t go on the fee account.',
+  depreciated: 'Depreciation has been posted, so cost, salvage, life and purchase date are fixed.',
+  asset_disposed: 'This asset has been disposed of.',
 };
 
 export function ivError(e: unknown, fallback = 'Something went wrong.'): string {
@@ -414,4 +416,124 @@ export interface MyPurchase {
   payment: Payment;
   total_minor: number;
   invoice_no: string;
+}
+
+// ── Fixed assets (4.14, D075) ──
+
+export type AssetStatus = 'in_use' | 'in_store' | 'under_repair' | 'disposed';
+export type DeprMethod = 'straight_line' | 'none';
+
+export const ASSET_STATUS: Record<AssetStatus, string> = {
+  in_use: 'In use',
+  in_store: 'In store',
+  under_repair: 'Under repair',
+  disposed: 'Disposed',
+};
+/** Statuses a move can set (disposal has its own action). */
+export const MOVE_STATUSES = (['in_use', 'in_store', 'under_repair'] as const).map(
+  (s) => [s, ASSET_STATUS[s]] as const,
+);
+export const assetTone = (s: AssetStatus): BadgeTone =>
+  s === 'in_use' ? 'success' : s === 'under_repair' ? 'warning' : 'neutral';
+
+export interface AssetMove {
+  id: string;
+  moved_on: string;
+  status: AssetStatus;
+  room_name: string;
+  employee_name: string;
+  note: string;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface DeprMonth {
+  month: string;
+  amount_minor: number;
+  posted: boolean;
+  book_value_minor: number;
+}
+
+export interface Asset {
+  id: string;
+  branch_id: string;
+  branch_name: string;
+  asset_tag: string;
+  name: string;
+  category: string;
+  serial_no: string;
+  vendor_id: string | null;
+  vendor_name: string;
+  purchase_date: string;
+  cost_minor: number;
+  salvage_minor: number;
+  depreciation_method: DeprMethod;
+  useful_life_months: number | null;
+  monthly_minor: number;
+  depreciated_minor: number;
+  book_value_minor: number;
+  depreciated_through: string | null;
+  room_id: string | null;
+  room_name: string;
+  employee_id: string | null;
+  employee_name: string;
+  status: AssetStatus;
+  disposed_on: string | null;
+  disposal_value_minor: number | null;
+  disposal_note: string;
+  notes: string;
+  created_at: string;
+  moves?: AssetMove[];
+  schedule?: DeprMonth[];
+}
+
+export interface AssetInput {
+  branch_id: string;
+  name: string;
+  category: string;
+  serial_no?: string | null;
+  vendor_id?: string | null;
+  purchase_date: string;
+  cost_minor: number;
+  salvage_minor: number;
+  depreciation_method: DeprMethod;
+  useful_life_months?: number | null;
+  room_id?: string | null;
+  employee_id?: string | null;
+  status?: Exclude<AssetStatus, 'disposed'>;
+  notes?: string | null;
+}
+
+export interface AssetFilter {
+  status?: string;
+  category?: string;
+  room_id?: string;
+  q?: string;
+}
+
+export interface MoveInput {
+  moved_on: string;
+  status: Exclude<AssetStatus, 'disposed'>;
+  room_id?: string | null;
+  employee_id?: string | null;
+  note?: string | null;
+}
+
+export interface DisposeInput {
+  disposed_on: string;
+  disposal_value_minor?: number | null;
+  note?: string | null;
+}
+
+export interface DepreciationRun {
+  month: string;
+  assets: number;
+  months: number;
+  amount_minor: number;
+}
+
+export interface RoomOption {
+  id: string;
+  name: string;
+  branch_id: string;
 }

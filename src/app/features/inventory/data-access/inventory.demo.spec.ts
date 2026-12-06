@@ -130,6 +130,53 @@ describe('InventoryDemoBackend', () => {
     expect(d.listSales({ payment: 'fee_ledger' })[0].invoice_no).toMatch(/^INV-/);
   });
 
+  it('depreciates fixed assets month by month and locks what was posted', () => {
+    const d = new InventoryDemoBackend();
+    const [pj, desk, laptop] = d.listAssets({});
+    expect(pj.asset_tag).toBe('AST-00001');
+    // Bought four months ago, charged from the month after, posted through two months ago.
+    expect(pj.monthly_minor).toBe(375000);
+    expect(pj.depreciated_minor).toBe(750000);
+    expect(desk.book_value_minor).toBe(desk.cost_minor);
+    expect(laptop.depreciated_minor).toBe(500000);
+
+    const t = todayIso();
+    const last = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 2, 1))
+      .toISOString()
+      .slice(0, 7);
+    const run = d.runDepreciation(last);
+    expect(run).toMatchObject({ assets: 2, months: 2, amount_minor: 875000 });
+    expect(d.runDepreciation(last).months).toBe(0);
+    const next = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7), 1)).toISOString().slice(0, 7);
+    expect(code(() => d.runDepreciation(next))).toBe('validation');
+
+    const full = d.getAsset(pj.id);
+    expect(full.schedule!.length).toBe(36);
+    expect(full.schedule!.filter((m) => m.posted).length).toBe(3);
+    expect(full.schedule!.at(-1)!.book_value_minor).toBe(1500000);
+    expect(
+      code(() => d.saveAsset(pj.id, { ...pj, status: undefined, cost_minor: pj.cost_minor + 100 })),
+    ).toBe('depreciated');
+    expect(d.saveAsset(pj.id, { ...pj, status: undefined, name: 'Projector' }).name).toBe(
+      'Projector',
+    );
+
+    const moved = d.moveAsset(pj.id, { moved_on: t, status: 'in_store', room_id: 'rm-office' });
+    expect(moved.room_name).toBe('Principal office');
+    expect(moved.moves!.length).toBe(2);
+    expect(code(() => d.disposeAsset(pj.id, { disposed_on: last + '-15' }))).toBe('validation');
+    const gone = d.disposeAsset(pj.id, { disposed_on: t, disposal_value_minor: 5000000 });
+    expect(gone.status).toBe('disposed');
+    expect(gone.schedule!.every((m) => m.posted)).toBe(true);
+    expect(code(() => d.moveAsset(pj.id, { moved_on: t, status: 'in_use' }))).toBe(
+      'asset_disposed',
+    );
+    expect(d.listAssets({ status: 'active' }).map((a) => a.asset_tag)).toEqual([
+      'AST-00002',
+      'AST-00003',
+    ]);
+  });
+
   it('protects masters that are in use', () => {
     const d = new InventoryDemoBackend();
     expect(code(() => d.removeItem('it-chalk'))).toBe('item_in_use');
