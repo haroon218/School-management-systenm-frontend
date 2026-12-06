@@ -67,8 +67,8 @@ export class LoginPage {
     }
   }
 
-  protected async demo(): Promise<void> {
-    this.auth.loginDemo();
+  protected async demo(as: 'school' | 'platform' = 'school'): Promise<void> {
+    this.auth.loginDemo(as);
     await this.goNext();
   }
 

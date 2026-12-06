@@ -52,96 +52,100 @@ import { NotificationBell } from './notification-bell';
       (click)="collapse.emit()"
     ></button>
 
-    <label class="relative hidden max-w-sm flex-1 md:block">
-      <span class="sr-only">Search</span>
-      <ui-icon
-        name="search"
-        [size]="16"
-        class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-subtle"
-      />
-      <input
-        type="search"
-        placeholder="Search students, staff, invoices…"
-        class="h-9 w-full rounded-md border border-border bg-surface-2 pr-14 pl-9 text-sm placeholder:text-fg-subtle focus:border-primary-500 focus:bg-surface focus:ring-3 focus:ring-primary-500/20 focus:outline-none"
-      />
-      <kbd
-        class="absolute top-1/2 right-2 -translate-y-1/2 rounded border border-border bg-surface px-1.5 text-[10px] text-fg-subtle"
-        >⌘K</kbd
-      >
-    </label>
+    @if (inSchool()) {
+      <label class="relative hidden max-w-sm flex-1 md:block">
+        <span class="sr-only">Search</span>
+        <ui-icon
+          name="search"
+          [size]="16"
+          class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-subtle"
+        />
+        <input
+          type="search"
+          placeholder="Search students, staff, invoices…"
+          class="h-9 w-full rounded-md border border-border bg-surface-2 pr-14 pl-9 text-sm placeholder:text-fg-subtle focus:border-primary-500 focus:bg-surface focus:ring-3 focus:ring-primary-500/20 focus:outline-none"
+        />
+        <kbd
+          class="absolute top-1/2 right-2 -translate-y-1/2 rounded border border-border bg-surface px-1.5 text-[10px] text-fg-subtle"
+          >⌘K</kbd
+        >
+      </label>
+    }
 
     <div class="ml-auto flex items-center gap-2">
-      <!-- Phones: the switchers below are hidden, so branch and year are picked from this menu. -->
-      <button
-        type="button"
-        class="flex min-w-0 items-center gap-1 rounded-md border border-border px-2 py-1.5 text-xs font-medium text-fg hover:bg-surface-2 sm:hidden"
-        [cdkMenuTriggerFor]="contextMenu"
-        [attr.aria-label]="'Branch and year: ' + contextLabel()"
-      >
-        @if (ctx.branches().length > 1) {
-          <span class="max-w-24 truncate">{{ ctx.branch()?.name }}</span>
-          <span class="text-fg-subtle" aria-hidden="true">·</span>
-        }
-        <span class="shrink-0">{{ ctx.academicYear()?.name ?? 'Year' }}</span>
-        <ui-icon name="chevron-down" [size]="14" class="shrink-0 text-fg-subtle" />
-      </button>
-      <ng-template #contextMenu>
-        <ui-menu class="max-h-[70vh] overflow-y-auto">
+      @if (inSchool()) {
+        <!-- Phones: the switchers below are hidden, so branch and year are picked from this menu. -->
+        <button
+          type="button"
+          class="flex min-w-0 items-center gap-1 rounded-md border border-border px-2 py-1.5 text-xs font-medium text-fg hover:bg-surface-2 sm:hidden"
+          [cdkMenuTriggerFor]="contextMenu"
+          [attr.aria-label]="'Branch and year: ' + contextLabel()"
+        >
           @if (ctx.branches().length > 1) {
+            <span class="max-w-24 truncate">{{ ctx.branch()?.name }}</span>
+            <span class="text-fg-subtle" aria-hidden="true">·</span>
+          }
+          <span class="shrink-0">{{ ctx.academicYear()?.name ?? 'Year' }}</span>
+          <ui-icon name="chevron-down" [size]="14" class="shrink-0 text-fg-subtle" />
+        </button>
+        <ng-template #contextMenu>
+          <ui-menu class="max-h-[70vh] overflow-y-auto">
+            @if (ctx.branches().length > 1) {
+              <p
+                class="px-2.5 pt-1.5 pb-1 text-[11px] font-medium tracking-wide text-fg-subtle uppercase"
+              >
+                Branch
+              </p>
+              @for (b of ctx.branches(); track b.id) {
+                <button
+                  uiMenuItem
+                  [checked]="b.id === ctx.branchId()"
+                  (cdkMenuItemTriggered)="ctx.selectBranch(b.id)"
+                >
+                  {{ b.name }}
+                </button>
+              }
+              <ui-menu-separator />
+            }
             <p
               class="px-2.5 pt-1.5 pb-1 text-[11px] font-medium tracking-wide text-fg-subtle uppercase"
             >
-              Branch
+              Academic year
             </p>
-            @for (b of ctx.branches(); track b.id) {
+            @for (y of ctx.yearsForBranch(); track y.id) {
               <button
                 uiMenuItem
-                [checked]="b.id === ctx.branchId()"
-                (cdkMenuItemTriggered)="ctx.selectBranch(b.id)"
+                [checked]="y.id === ctx.academicYearId()"
+                (cdkMenuItemTriggered)="ctx.selectAcademicYear(y.id)"
               >
-                {{ b.name }}
+                {{ y.name }}
               </button>
             }
-            <ui-menu-separator />
-          }
-          <p
-            class="px-2.5 pt-1.5 pb-1 text-[11px] font-medium tracking-wide text-fg-subtle uppercase"
+          </ui-menu>
+        </ng-template>
+        @if (ctx.branches().length > 1) {
+          <select
+            uiSelect
+            class="hidden w-40! sm:block"
+            aria-label="Branch"
+            (change)="ctx.selectBranch($any($event.target).value)"
           >
-            Academic year
-          </p>
-          @for (y of ctx.yearsForBranch(); track y.id) {
-            <button
-              uiMenuItem
-              [checked]="y.id === ctx.academicYearId()"
-              (cdkMenuItemTriggered)="ctx.selectAcademicYear(y.id)"
-            >
-              {{ y.name }}
-            </button>
-          }
-        </ui-menu>
-      </ng-template>
-      @if (ctx.branches().length > 1) {
+            @for (b of ctx.branches(); track b.id) {
+              <option [value]="b.id" [selected]="b.id === ctx.branchId()">{{ b.name }}</option>
+            }
+          </select>
+        }
         <select
           uiSelect
-          class="hidden w-40! sm:block"
-          aria-label="Branch"
-          (change)="ctx.selectBranch($any($event.target).value)"
+          class="hidden w-28! sm:block"
+          aria-label="Academic year"
+          (change)="ctx.selectAcademicYear($any($event.target).value)"
         >
-          @for (b of ctx.branches(); track b.id) {
-            <option [value]="b.id" [selected]="b.id === ctx.branchId()">{{ b.name }}</option>
+          @for (y of ctx.yearsForBranch(); track y.id) {
+            <option [value]="y.id" [selected]="y.id === ctx.academicYearId()">{{ y.name }}</option>
           }
         </select>
       }
-      <select
-        uiSelect
-        class="hidden w-28! sm:block"
-        aria-label="Academic year"
-        (change)="ctx.selectAcademicYear($any($event.target).value)"
-      >
-        @for (y of ctx.yearsForBranch(); track y.id) {
-          <option [value]="y.id" [selected]="y.id === ctx.academicYearId()">{{ y.name }}</option>
-        }
-      </select>
 
       <button
         uiButton
@@ -151,7 +155,9 @@ import { NotificationBell } from './notification-bell';
         aria-label="Toggle theme"
         (click)="theme.toggle()"
       ></button>
-      <app-notification-bell />
+      @if (inSchool()) {
+        <app-notification-bell />
+      }
 
       @if (auth.me(); as me) {
         <button
@@ -163,7 +169,9 @@ import { NotificationBell } from './notification-bell';
           <ui-avatar [name]="me.full_name" [src]="me.avatar_url" [size]="32" />
           <span class="hidden text-left sm:block">
             <span class="block text-xs font-medium text-fg">{{ me.full_name }}</span>
-            <span class="block text-[11px] text-fg-subtle capitalize">{{ me.user_type }}</span>
+            <span class="block text-[11px] text-fg-subtle capitalize">{{
+              me.user_type.replace('_', ' ')
+            }}</span>
           </span>
           <ui-icon name="chevron-down" [size]="14" class="hidden text-fg-subtle sm:block" />
         </button>
@@ -190,6 +198,8 @@ export class Topbar {
   readonly collapse = output<void>();
   protected readonly auth = inject(AuthService);
   protected readonly ctx = inject(TenantContext);
+  /** School sessions get search, branch/year switchers and notifications; the platform console doesn't. */
+  protected readonly inSchool = computed(() => !!this.ctx.tenant());
   protected readonly theme = inject(ThemeService);
 
   /** "Main Campus · 2026–27" when there are several branches, else just the year. */

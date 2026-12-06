@@ -48,6 +48,8 @@ const IMPLEMENTED = new Set([
   '/house-points',
   '/learning',
   '/learning/my',
+  '/platform',
+  '/platform/tenants',
 ]);
 const roadmapRoutes: Routes = ADMIN_NAV.flatMap((s) => s.items)
   .filter((i) => !IMPLEMENTED.has(i.link))
@@ -169,6 +171,10 @@ export const routes: Routes = [
       {
         path: 'learning',
         loadChildren: () => import('./features/learning/learning.routes'),
+      },
+      {
+        path: 'platform',
+        loadChildren: () => import('./features/platform/platform.routes'),
       },
       {
         path: 'accounts',

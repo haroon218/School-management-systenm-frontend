@@ -19,6 +19,10 @@ export function navVisible(
   userType: UserType | undefined,
   canAny: (p: string[]) => boolean,
 ): boolean {
+  // Platform admins have no school: only the platform console's items apply.
+  if (userType === 'platform_admin') {
+    return (i.permissions ?? []).some((p) => p.startsWith('platform.')) && canAny(i.permissions!);
+  }
   return i.userTypes ? !!userType && i.userTypes.includes(userType) : canAny(i.permissions ?? []);
 }
 
@@ -32,6 +36,26 @@ export interface NavSection {
  * Items whose feature isn't built yet route to the "coming soon" page (see app.routes.ts).
  */
 export const ADMIN_NAV: NavSection[] = [
+  {
+    // The platform console (5.5): only platform-admin sessions hold platform.* permissions.
+    title: 'Platform',
+    items: [
+      {
+        label: 'Overview',
+        icon: 'chart',
+        link: '/platform',
+        permissions: ['platform.tenant.view'],
+        module: 'M00',
+      },
+      {
+        label: 'Schools',
+        icon: 'school',
+        link: '/platform/tenants',
+        permissions: ['platform.tenant.view'],
+        module: 'M00',
+      },
+    ],
+  },
   {
     title: 'Overview',
     items: [

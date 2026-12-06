@@ -1,0 +1,351 @@
+<ui-page-header
+  title="Platform overview"
+  [description]="
+    store.analytics()
+      ? 'Every school on Campus OS · ' + (store.analytics()!.as_of | date: 'EEEE d MMMM, HH:mm')
+      : 'Every school on Campus OS'
+  "
+>
+  <a uiButton variant="outline" icon="school" routerLink="/platform/tenants">All schools</a>
+</ui-page-header>
+
+@if (store.error()) {
+  <ui-card>
+    <ui-empty-state
+      icon="circle-alert"
+      title="Couldn't load the platform overview"
+      [description]="store.error()!"
+    >
+      <button uiButton variant="outline" (click)="store.load()">Try again</button>
+    </ui-empty-state>
+  </ui-card>
+} @else {
+  @let a = store.analytics();
+
+  <!-- Revenue hero + KPIs -->
+  <section
+    class="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,2fr)]"
+    aria-label="Key figures"
+  >
+    <div
+      class="relative overflow-hidden rounded-xl border border-primary-700/30 bg-primary-700 p-5 text-white shadow-sm dark:bg-primary-900"
+      data-testid="mrr-hero"
+    >
+      <div
+        class="pointer-events-none absolute -top-16 -right-16 size-56 rounded-full bg-white/10 blur-2xl"
+        aria-hidden="true"
+      ></div>
+      <div
+        class="pointer-events-none absolute -bottom-20 left-10 size-44 rounded-full bg-primary-400/30 blur-2xl"
+        aria-hidden="true"
+      ></div>
+      <p class="relative flex items-center gap-2 text-sm font-medium text-white/80">
+        <ui-icon name="trending-up" [size]="16" /> Monthly recurring revenue
+      </p>
+      @if (!a) {
+        <ui-skeleton class="relative mt-3 h-10 w-40 opacity-40" />
+        <ui-skeleton class="relative mt-3 h-4 w-56 opacity-40" />
+      } @else if (!mrr().length) {
+        <p class="relative mt-2 text-4xl font-semibold tracking-tight tabular-nums">—</p>
+        <p class="relative mt-2 text-sm text-white/75">No paying schools yet.</p>
+      } @else {
+        <p class="relative mt-2 text-4xl font-semibold tracking-tight tabular-nums">
+          {{ mrr()[0].amount_minor | money: { currency: mrr()[0].currency } }}
+        </p>
+        <p class="relative mt-1 text-sm text-white/75 tabular-nums">
+          ARR {{ mrr()[0].arr | money: { currency: mrr()[0].currency, compact: true } }}
+        </p>
+        @if (mrr().length > 1) {
+          <ul class="relative mt-3 flex flex-wrap gap-2" aria-label="Revenue in other currencies">
+            @for (m of mrr().slice(1); track m.currency) {
+              <li
+                class="rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium tabular-nums backdrop-blur-sm"
+              >
+                + {{ m.amount_minor | money: { currency: m.currency } }} / mo
+              </li>
+            }
+          </ul>
+        }
+      }
+      @if (a) {
+        <dl
+          class="relative mt-6 grid grid-cols-3 divide-x divide-white/15 rounded-lg bg-white/10 py-3 text-center backdrop-blur-sm"
+        >
+          <div>
+            <dt class="text-[11px] font-medium tracking-wide text-white/70 uppercase">Paying</dt>
+            <dd class="mt-0.5 text-lg font-semibold tabular-nums">{{ a.paying }}</dd>
+          </div>
+          <div>
+            <dt class="text-[11px] font-medium tracking-wide text-white/70 uppercase">On trial</dt>
+            <dd class="mt-0.5 text-lg font-semibold tabular-nums">{{ a.by_status.trial ?? 0 }}</dd>
+          </div>
+          <div>
+            <dt class="text-[11px] font-medium tracking-wide text-white/70 uppercase">Past due</dt>
+            <dd class="mt-0.5 text-lg font-semibold tabular-nums">
+              {{ a.by_status.past_due ?? 0 }}
+            </dd>
+          </div>
+        </dl>
+        <p class="relative mt-3 text-xs text-white/60">
+          Each plan in its own currency; yearly plans count as a twelfth.
+        </p>
+      }
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <ui-stat-card
+        label="Live schools"
+        icon="school"
+        [loading]="!a"
+        [value]="a ? count(a.live) : '—'"
+        [hint]="a ? 'On trial, active or past due' : ''"
+      />
+      <ui-stat-card
+        label="Students on the platform"
+        icon="graduation-cap"
+        tone="info"
+        [loading]="!a"
+        [value]="a ? count(a.students) : '—'"
+        [hint]="a ? 'Active students in live schools' : ''"
+      />
+      <ui-stat-card
+        label="Trial conversions"
+        icon="sparkles"
+        tone="success"
+        [loading]="!a"
+        [value]="a ? a.churn.conversions : '—'"
+        [hint]="
+          a
+            ? 'Last ' +
+              a.churn.window_days +
+              ' days · ' +
+              a.trials_ending.length +
+              ' trials end within 2 weeks'
+            : ''
+        "
+      />
+      <ui-stat-card
+        label="Churn"
+        icon="trending-down"
+        [tone]="a && a.churn.cancelled ? 'danger' : 'success'"
+        [loading]="!a"
+        [value]="a ? a.churn.rate_pct + '%' : '—'"
+        [hint]="
+          a
+            ? a.churn.cancelled +
+              ' of ' +
+              a.churn.paying_at_start +
+              ' paying schools cancelled in ' +
+              a.churn.window_days +
+              ' days'
+            : ''
+        "
+      />
+    </div>
+  </section>
+
+  <!-- Growth + lifecycle -->
+  <section class="mt-6 grid gap-4 lg:grid-cols-3">
+    <ui-card class="lg:col-span-2">
+      <ui-card-header title="Sign-ups" subtitle="New schools per month, last 12 months">
+        @if (a) {
+          <ui-badge tone="primary">{{ signupsThisMonth() }} this month</ui-badge>
+        }
+      </ui-card-header>
+      @if (!a) {
+        <ui-skeleton class="h-60 w-full" />
+      } @else {
+        <ui-chart [option]="signupsChart()!" [height]="240" />
+        <table class="sr-only">
+          <caption>
+            New schools per month
+          </caption>
+          @for (s of a.signups; track s.month) {
+            <tr>
+              <th scope="row">{{ s.month }}</th>
+              <td>{{ s.count }}</td>
+            </tr>
+          }
+        </table>
+      }
+    </ui-card>
+
+    <ui-card>
+      <ui-card-header title="Lifecycle" [subtitle]="a ? a.total + ' schools in all' : ''" />
+      @if (!a) {
+        <ui-skeleton class="h-3 w-full rounded-full" />
+        @for (i of [1, 2, 3, 4, 5]; track i) {
+          <ui-skeleton class="mt-4 h-4 w-full" />
+        }
+      } @else {
+        <div
+          class="flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-surface-3"
+          role="img"
+          [attr.aria-label]="'Schools by status: ' + a.live + ' live of ' + a.total"
+        >
+          @for (seg of lifecycle(); track seg.status) {
+            @if (seg.count) {
+              <span [class]="fill[seg.status]" [style.width.%]="seg.pct"></span>
+            }
+          }
+        </div>
+        <ul class="mt-4 flex flex-col">
+          @for (seg of lifecycle(); track seg.status) {
+            <li>
+              <a
+                class="-mx-2 flex items-center gap-3 rounded-md px-2 py-2 text-sm hover:bg-surface-2"
+                routerLink="/platform/tenants"
+                [queryParams]="{ status: seg.status }"
+              >
+                <span class="size-2.5 shrink-0 rounded-full" [class]="fill[seg.status]"></span>
+                <span class="flex-1 text-fg">{{ meta[seg.status].label }}</span>
+                <span class="text-xs text-fg-subtle tabular-nums"
+                  >{{ seg.pct | number: '1.0-0' }}%</span
+                >
+                <span class="w-8 text-right font-medium text-fg tabular-nums">{{ seg.count }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </ui-card>
+  </section>
+
+  <!-- Trials + plans -->
+  <section class="mt-6 grid gap-4 lg:grid-cols-3">
+    <ui-card class="lg:col-span-2">
+      <ui-card-header
+        title="Trials ending soon"
+        subtitle="Within the next 14 days — the schools to call"
+      />
+      @if (!a) {
+        @for (i of [1, 2, 3]; track i) {
+          <ui-skeleton class="mb-3 h-12 w-full" />
+        }
+      } @else if (!a.trials_ending.length) {
+        <ui-empty-state
+          icon="calendar-check"
+          title="No trials end in the next two weeks"
+          description="New trials last 30 days."
+        />
+      } @else {
+        <ul class="flex flex-col divide-y divide-border" data-testid="trials-ending">
+          @for (t of a.trials_ending; track t.id) {
+            @let left = daysUntil(t.trial_ends_at);
+            <li>
+              <a
+                class="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3 hover:bg-surface-2"
+                [routerLink]="['/platform/tenants', t.id]"
+              >
+                <span
+                  class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-sm font-semibold text-primary-700 dark:bg-primary-900/40 dark:text-primary-200"
+                  aria-hidden="true"
+                  >{{ initials(t.name) }}</span
+                >
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-sm font-medium text-fg">{{ t.name }}</p>
+                  <p class="truncate text-xs text-fg-muted">
+                    {{ count(t.students) }} students · last sign-in
+                    {{ ago(t.last_active_at) | lowercase }}
+                  </p>
+                </div>
+                <span
+                  class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums"
+                  [class]="
+                    left <= 3
+                      ? 'bg-danger-soft text-danger'
+                      : left <= 7
+                        ? 'bg-warning-soft text-warning'
+                        : 'bg-info-soft text-info'
+                  "
+                >
+                  {{ left <= 0 ? 'Ends today' : left === 1 ? '1 day left' : left + ' days left' }}
+                </span>
+                <ui-icon name="chevron-right" [size]="16" class="shrink-0 text-fg-subtle" />
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </ui-card>
+
+    <ui-card>
+      <ui-card-header title="Plan mix" subtitle="Live schools per plan" />
+      @if (!a) {
+        @for (i of [1, 2, 3]; track i) {
+          <ui-skeleton class="mb-4 h-8 w-full" />
+        }
+      } @else if (!a.by_plan.length) {
+        <p class="py-2 text-sm text-fg-muted">No live schools.</p>
+      } @else {
+        <ul class="flex flex-col gap-4">
+          @for (p of a.by_plan; track p.code) {
+            <li>
+              <div class="flex items-baseline justify-between gap-2 text-sm">
+                <a
+                  class="font-medium text-fg hover:underline"
+                  routerLink="/platform/tenants"
+                  [queryParams]="{ plan: p.code }"
+                  >{{ p.name }}</a
+                >
+                <span class="text-fg-muted tabular-nums">{{ p.tenants }}</span>
+              </div>
+              <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
+                <div
+                  class="h-full rounded-full bg-primary-600"
+                  [style.width.%]="(p.tenants / topPlan()) * 100"
+                ></div>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </ui-card>
+  </section>
+
+  <!-- Needs attention -->
+  <ui-card class="mt-6 block">
+    <ui-card-header
+      title="Needs attention"
+      subtitle="Overdue, suspended, and paying schools that have gone quiet"
+    />
+    @if (!a) {
+      <ui-skeleton class="h-12 w-full" />
+    } @else if (!attention().length) {
+      <ui-empty-state
+        icon="circle-check"
+        title="All schools are in good standing"
+        description="Nothing is overdue or suspended, and every paying school signed in within two weeks."
+      />
+    } @else {
+      <ul class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" data-testid="attention">
+        @for (x of attention(); track x.tenant.id) {
+          <li>
+            <a
+              class="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 transition-colors hover:border-border-strong hover:bg-surface-2"
+              [routerLink]="['/platform/tenants', x.tenant.id]"
+            >
+              <span
+                class="flex size-9 shrink-0 items-center justify-center rounded-lg text-xs font-semibold"
+                [class]="
+                  x.tone === 'danger'
+                    ? 'bg-danger-soft text-danger'
+                    : x.tone === 'warning'
+                      ? 'bg-warning-soft text-warning'
+                      : 'bg-info-soft text-info'
+                "
+                aria-hidden="true"
+                >{{ initials(x.tenant.name) }}</span
+              >
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-medium text-fg">{{ x.tenant.name }}</p>
+                <p class="truncate text-xs text-fg-muted">{{ x.why }} · {{ x.tenant.plan.name }}</p>
+              </div>
+              <ui-icon name="chevron-right" [size]="16" class="shrink-0 text-fg-subtle" />
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </ui-card>
+}

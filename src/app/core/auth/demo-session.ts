@@ -192,3 +192,23 @@ export const DEMO_ME: Me = {
     },
   ],
 };
+
+/** Demo platform-admin session: no school, only the platform console's permissions (5.5). */
+export const DEMO_PLATFORM_ME: Me = {
+  id: 'demo-platform-admin',
+  full_name: 'Pat Platform',
+  email: 'pat@campus-os.example',
+  phone: null,
+  avatar_url: null,
+  user_type: 'platform_admin',
+  tenant: null,
+  tenants: [],
+  permissions: [
+    'platform.tenant.view',
+    'platform.tenant.manage',
+    'platform.plan.manage',
+    'platform.impersonate',
+  ],
+  branches: [],
+  academic_years: [],
+};

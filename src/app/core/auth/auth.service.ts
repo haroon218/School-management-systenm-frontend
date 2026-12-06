@@ -6,7 +6,7 @@ import { environment } from '../../../environments/environment';
 import { SILENT_ERRORS } from '../http/error.interceptor';
 import { ThemeService } from '../theme/theme.service';
 import type { LoginRequest, Me, TokenResponse } from './auth.models';
-import { DEMO_ME } from './demo-session';
+import { DEMO_ME, DEMO_PLATFORM_ME } from './demo-session';
 import { TenantContext } from './tenant-context';
 
 /**
@@ -59,12 +59,12 @@ export class AuthService {
     await this.loadMe();
   }
 
-  /** Explore the UI with sample data (development only). */
-  loginDemo(): void {
+  /** Explore the UI with sample data (development only): a school, or the platform console. */
+  loginDemo(as: 'school' | 'platform' = 'school'): void {
     if (!environment.demoMode) return;
     this.isDemo.set(true);
     this.accessToken = 'demo';
-    this.setMe(DEMO_ME);
+    this.setMe(as === 'platform' ? DEMO_PLATFORM_ME : DEMO_ME);
   }
 
   /** Called once at startup: try to restore the session from the refresh cookie. */

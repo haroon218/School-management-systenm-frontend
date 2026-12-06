@@ -27,8 +27,13 @@ import { ADMIN_NAV, navVisible } from '../nav/nav.config';
       </span>
       @if (!collapsed()) {
         <div class="min-w-0">
-          <p class="truncate text-sm font-semibold text-fg">{{ ctx.tenant()?.name ?? 'School' }}</p>
-          <p class="truncate text-xs text-fg-subtle">{{ ctx.branch()?.name }}</p>
+          @if (ctx.tenant(); as t) {
+            <p class="truncate text-sm font-semibold text-fg">{{ t.name }}</p>
+            <p class="truncate text-xs text-fg-subtle">{{ ctx.branch()?.name }}</p>
+          } @else {
+            <p class="truncate text-sm font-semibold text-fg">Campus OS</p>
+            <p class="truncate text-xs text-fg-subtle">Platform console</p>
+          }
         </div>
       }
     </div>
@@ -50,7 +55,9 @@ import { ADMIN_NAV, navVisible } from '../nav/nav.config';
               <a
                 [routerLink]="item.link"
                 routerLinkActive="bg-primary-50 text-primary-700! dark:bg-primary-900/40 dark:text-primary-200! font-medium"
-                [routerLinkActiveOptions]="{ exact: item.link === '/settings' }"
+                [routerLinkActiveOptions]="{
+                  exact: item.link === '/settings' || item.link === '/platform',
+                }"
                 [attr.title]="collapsed() ? item.label : null"
                 (click)="navigate.emit()"
                 class="group flex items-center gap-3 rounded-md px-3 py-2 text-sm text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"

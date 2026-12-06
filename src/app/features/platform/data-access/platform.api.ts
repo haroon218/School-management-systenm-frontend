@@ -1,0 +1,98 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../../environments/environment';
+import { AuthService } from '../../../core/auth/auth.service';
+import { toProblem, type ItemResponse } from '../../../core/http/api.models';
+import {
+  DEMO_PLANS,
+  demoAnalytics,
+  demoChangePlan,
+  demoChangeStatus,
+  demoTenant,
+  demoTenants,
+} from './platform.demo';
+import type {
+  BillingCycle,
+  Plan,
+  PlatformAnalytics,
+  PlatformTenant,
+  PlatformTenantDetail,
+  TenantStatus,
+} from './platform.models';
+
+const pause = (ms = 300) => new Promise((r) => setTimeout(r, ms));
+
+/** The platform console API (`/platform/*`), or the in-memory demo console. */
+@Injectable({ providedIn: 'root' })
+export class PlatformApi {
+  private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
+  private readonly base = `${environment.apiUrl}/platform`;
+
+  private async get<T>(path: string, params?: Record<string, string>): Promise<T> {
+    const res = await firstValueFrom(this.http.get<ItemResponse<T>>(this.base + path, { params }));
+    return res.data;
+  }
+
+  async analytics(): Promise<PlatformAnalytics> {
+    if (this.auth.isDemo()) return pause().then(() => demoAnalytics());
+    return this.get('/analytics');
+  }
+
+  async tenants(): Promise<PlatformTenant[]> {
+    if (this.auth.isDemo()) return pause().then(() => demoTenants());
+    return this.get('/tenants');
+  }
+
+  async tenant(id: string): Promise<PlatformTenantDetail> {
+    if (this.auth.isDemo()) {
+      await pause(250);
+      const t = demoTenant(id);
+      if (!t) throw new Error('This school does not exist.');
+      return t;
+    }
+    return this.get(`/tenants/${id}`);
+  }
+
+  async plans(): Promise<Plan[]> {
+    if (this.auth.isDemo()) return pause(150).then(() => structuredClone(DEMO_PLANS));
+    return this.get('/plans');
+  }
+
+  async changeStatus(
+    id: string,
+    status: TenantStatus,
+    reason: string,
+  ): Promise<PlatformTenantDetail> {
+    if (this.auth.isDemo()) return pause().then(() => demoChangeStatus(id, status, reason));
+    const res = await firstValueFrom(
+      this.http.post<ItemResponse<PlatformTenantDetail>>(`${this.base}/tenants/${id}/status`, {
+        status,
+        reason,
+      }),
+    );
+    return res.data;
+  }
+
+  async changePlan(
+    id: string,
+    plan_code: string,
+    billing_cycle: BillingCycle,
+  ): Promise<PlatformTenantDetail> {
+    if (this.auth.isDemo()) return pause().then(() => demoChangePlan(id, plan_code, billing_cycle));
+    const res = await firstValueFrom(
+      this.http.put<ItemResponse<PlatformTenantDetail>>(`${this.base}/tenants/${id}/plan`, {
+        plan_code,
+        billing_cycle,
+      }),
+    );
+    return res.data;
+  }
+}
+
+/** A readable message from an API problem or a demo error. */
+export function errorText(e: unknown, fallback: string): string {
+  if (e instanceof Error && !('status' in e)) return e.message || fallback;
+  return toProblem(e).detail ?? fallback;
+}

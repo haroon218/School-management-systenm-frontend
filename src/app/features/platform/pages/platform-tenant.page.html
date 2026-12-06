@@ -1,0 +1,255 @@
+@let t = store.tenant();
+
+<nav class="mb-3 text-sm" aria-label="Breadcrumb">
+  <a
+    routerLink="/platform/tenants"
+    class="inline-flex items-center gap-1 text-fg-muted hover:text-fg"
+  >
+    <ui-icon name="arrow-left" [size]="14" /> Schools
+  </a>
+</nav>
+
+@if (store.error()) {
+  <ui-card>
+    <ui-empty-state
+      icon="circle-alert"
+      title="Couldn't load this school"
+      [description]="store.error()!"
+    >
+      <button uiButton variant="outline" (click)="store.load(id())">Try again</button>
+    </ui-empty-state>
+  </ui-card>
+} @else if (!t) {
+  <div class="flex items-center gap-4">
+    <ui-skeleton class="size-14 rounded-xl" />
+    <div class="flex-1"><ui-skeleton class="h-6 w-64" /><ui-skeleton class="mt-2 h-4 w-40" /></div>
+  </div>
+  <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    @for (i of [1, 2, 3, 4]; track i) {
+      <ui-stat-card label="" loading />
+    }
+  </div>
+} @else {
+  <!-- Identity header -->
+  <header
+    class="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 shadow-xs sm:flex-row sm:items-center"
+  >
+    <span
+      class="flex size-14 shrink-0 items-center justify-center rounded-xl bg-primary-600 text-lg font-semibold text-white shadow-sm"
+      aria-hidden="true"
+      >{{ initials(t.name) }}</span
+    >
+    <div class="min-w-0 flex-1">
+      <div class="flex flex-wrap items-center gap-2">
+        <h1 class="truncate text-xl font-semibold tracking-tight text-fg">{{ t.name }}</h1>
+        <ui-badge [tone]="meta[t.status].tone" dot data-testid="tenant-status">{{
+          meta[t.status].label
+        }}</ui-badge>
+      </div>
+      <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted">
+        <span class="inline-flex items-center gap-1"
+          ><ui-icon name="globe" [size]="14" />{{ t.slug }}</span
+        >
+        <span>{{ t.country }} · {{ t.currency }}</span>
+        <span>Joined {{ t.created_at | date: 'd MMM y' }} ({{ count(tenure()) }} days)</span>
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      @if (canPlan()) {
+        <button uiButton variant="outline" icon="wallet" (click)="changePlan()">Change plan</button>
+      }
+      @if (canManage() && t.next_statuses.length) {
+        <button
+          uiButton
+          [variant]="primaryMove() === 'active' ? 'primary' : 'outline'"
+          icon="shield"
+          (click)="changeStatus(primaryMove() ?? undefined)"
+        >
+          Change status
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (t.status === 'suspended' || t.status === 'past_due') {
+    <div
+      class="mt-4 flex items-start gap-3 rounded-xl border px-4 py-3 text-sm"
+      [class]="
+        t.status === 'suspended'
+          ? 'border-danger/30 bg-danger-soft text-danger'
+          : 'border-warning/30 bg-warning-soft text-warning'
+      "
+      role="status"
+    >
+      <ui-icon
+        [name]="t.status === 'suspended' ? 'lock' : 'wallet'"
+        [size]="18"
+        class="mt-0.5 shrink-0"
+      />
+      <div class="flex-1">
+        <p class="font-medium">
+          {{ t.status === 'suspended' ? 'This school is suspended.' : 'A payment is overdue.' }}
+        </p>
+        @if (t.history[0]?.reason) {
+          <p class="mt-0.5 opacity-90">“{{ t.history[0].reason }}”</p>
+        }
+      </div>
+      @if (canManage() && t.next_statuses.includes('active')) {
+        <button uiButton size="sm" variant="outline" (click)="changeStatus('active')">
+          {{ moves['active'] }}
+        </button>
+      }
+    </div>
+  }
+
+  <!-- Usage -->
+  <section class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Usage">
+    <ui-stat-card
+      label="Active students"
+      icon="graduation-cap"
+      [value]="count(t.usage.students)"
+      hint="Enrolled and attending"
+    />
+    <ui-stat-card
+      label="Staff"
+      icon="users"
+      tone="info"
+      [value]="count(t.usage.staff)"
+      hint="Active or on leave"
+    />
+    <ui-stat-card
+      label="Branches"
+      icon="school"
+      tone="success"
+      [value]="t.usage.branches"
+      [hint]="t.usage.users + ' people can sign in'"
+    />
+    <ui-stat-card
+      label="Last sign-in"
+      icon="clock"
+      [tone]="dormant(t) ? 'warning' : 'primary'"
+      [value]="ago(t.last_active_at)"
+      [hint]="dormant(t) ? 'Quiet for over two weeks' : 'Someone at the school signed in'"
+    />
+  </section>
+
+  <section class="mt-6 grid gap-4 lg:grid-cols-5">
+    <!-- Subscription -->
+    <ui-card class="lg:col-span-2">
+      <ui-card-header title="Subscription" />
+      <dl class="flex flex-col divide-y divide-border text-sm">
+        <div class="flex items-center justify-between gap-3 py-2.5">
+          <dt class="text-fg-muted">Plan</dt>
+          <dd class="font-medium text-fg" data-testid="tenant-plan">{{ t.plan.name }}</dd>
+        </div>
+        <div class="flex items-center justify-between gap-3 py-2.5">
+          <dt class="text-fg-muted">Billing</dt>
+          <dd class="text-fg capitalize">{{ t.billing_cycle }}</dd>
+        </div>
+        <div class="flex items-center justify-between gap-3 py-2.5">
+          <dt class="text-fg-muted">Monthly revenue</dt>
+          <dd class="font-semibold text-fg tabular-nums" data-testid="tenant-mrr">
+            @if (t.mrr.amount_minor) {
+              {{ t.mrr.amount_minor | money: { currency: t.mrr.currency } }}
+            } @else {
+              <span class="font-normal text-fg-subtle">None</span>
+            }
+          </dd>
+        </div>
+        <div class="flex items-center justify-between gap-3 py-2.5">
+          <dt class="text-fg-muted">Subscription</dt>
+          <dd class="text-fg first-letter:uppercase">
+            {{ t.subscription_status.replace('_', ' ') || '—' }}
+          </dd>
+        </div>
+        @if (t.current_period_end) {
+          <div class="flex items-center justify-between gap-3 py-2.5">
+            <dt class="text-fg-muted">Renews</dt>
+            <dd class="text-fg">{{ t.current_period_end | date: 'd MMM y' }}</dd>
+          </div>
+        }
+        @if (trialLeft() !== null) {
+          <div class="py-2.5">
+            <div class="flex items-center justify-between gap-3">
+              <dt class="text-fg-muted">Trial</dt>
+              <dd class="font-medium" [class]="trialLeft()! <= 3 ? 'text-danger' : 'text-fg'">
+                {{
+                  trialLeft()! <= 0
+                    ? 'Ended ' + (t.trial_ends_at | date: 'd MMM')
+                    : trialLeft() + ' days left'
+                }}
+              </dd>
+            </div>
+            <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
+              <div
+                class="h-full rounded-full"
+                [class]="trialLeft()! <= 3 ? 'bg-danger' : 'bg-info'"
+                [style.width.%]="((30 - (trialLeft()! < 0 ? 0 : trialLeft()!)) / 30) * 100"
+              ></div>
+            </div>
+          </div>
+        }
+      </dl>
+    </ui-card>
+
+    <!-- Lifecycle history -->
+    <ui-card class="lg:col-span-3">
+      <ui-card-header title="Lifecycle" subtitle="Every status change, newest first" />
+      @if (!t.history.length) {
+        <p class="py-2 text-sm text-fg-muted">No history recorded.</p>
+      } @else {
+        <ol class="relative flex flex-col" data-testid="history">
+          @for (e of t.history; track e.id) {
+            <li class="relative flex gap-4 pb-5 last:pb-0">
+              <div class="flex flex-col items-center" aria-hidden="true">
+                <span
+                  class="mt-1 size-3 shrink-0 rounded-full ring-4 ring-surface"
+                  [class]="
+                    meta[e.to_status].tone === 'success'
+                      ? 'bg-success'
+                      : meta[e.to_status].tone === 'warning'
+                        ? 'bg-warning'
+                        : meta[e.to_status].tone === 'danger'
+                          ? 'bg-danger'
+                          : meta[e.to_status].tone === 'info'
+                            ? 'bg-info'
+                            : 'bg-fg-subtle'
+                  "
+                ></span>
+                @if (!$last) {
+                  <span class="mt-1 w-px flex-1 bg-border"></span>
+                }
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm text-fg">
+                  @if (e.from_status) {
+                    <span class="text-fg-muted">{{ meta[e.from_status].label + ' → ' }}</span><span
+                      class="font-medium"
+                      >{{ meta[e.to_status].label }}</span
+                    >
+                  } @else {
+                    <span class="font-medium">Signed up</span
+                    ><span class="text-fg-muted">{{
+                      ' · ' + meta[e.to_status].label.toLowerCase()
+                    }}</span>
+                  }
+                </p>
+                @if (e.reason) {
+                  <p class="mt-1 rounded-md bg-surface-2 px-2.5 py-1.5 text-sm text-fg-muted">
+                    {{ e.reason }}
+                  </p>
+                }
+                <p class="mt-1 text-xs text-fg-subtle">
+                  {{ e.created_at | date: 'd MMM y, HH:mm' }}
+                  @if (e.changed_by) {
+                    · {{ e.changed_by }}
+                  }
+                </p>
+              </div>
+            </li>
+          }
+        </ol>
+      }
+    </ui-card>
+  </section>
+}
