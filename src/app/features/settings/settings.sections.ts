@@ -19,6 +19,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     permissions: ['school.profile.update'],
   },
   {
+    title: 'Plan & billing',
+    description: 'Your plan, renewal date, and usage against its limits.',
+    icon: 'wallet',
+    link: '/settings/subscription',
+    permissions: ['school.profile.update'],
+  },
+  {
     title: 'Branches',
     description: 'Campuses of your school, each with its own years and data.',
     icon: 'landmark',

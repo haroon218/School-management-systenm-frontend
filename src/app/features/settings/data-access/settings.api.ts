@@ -17,6 +17,9 @@ import type {
 } from './settings.models';
 
 /** Forms show errors inline, so writes skip the global error toast. */
+import { demoSubscription } from './subscription.demo';
+import type { Subscription } from './subscription.models';
+
 const silent = () => new HttpContext().set(SILENT_ERRORS, true);
 
 /** Thin client for the backend `school` endpoints (profile, branches, academic years). */
@@ -52,6 +55,14 @@ export class SettingsApi {
 
   updateProfile(u: ProfileUpdate): Observable<SchoolProfile> {
     return this.demo((d) => d.updateProfile(u)) ?? this.send('PATCH', '/school', u);
+  }
+
+  // ── Subscription (5.7) ─────────────────────────────────────────────────
+  subscription(): Observable<Subscription> {
+    return (
+      (this.auth.isDemo() ? defer(() => of(demoSubscription())).pipe(delay(350)) : null) ??
+      this.get('/school/subscription')
+    );
   }
 
   // ── Branches ────────────────────────────────────────────────────────────

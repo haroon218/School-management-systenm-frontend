@@ -1,0 +1,352 @@
+<ui-page-header
+  title="Plan & billing"
+  description="Your Campus OS plan, what it includes, and how much of it you're using."
+/>
+
+@if (store.error()) {
+  <ui-card>
+    <ui-empty-state
+      icon="circle-alert"
+      title="Couldn't load your plan"
+      [description]="store.error()!"
+    >
+      <button uiButton variant="outline" (click)="store.load()">Try again</button>
+    </ui-empty-state>
+  </ui-card>
+} @else if (!sub()) {
+  <div class="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+    <ui-skeleton class="h-56 rounded-xl" />
+    <ui-skeleton class="h-56 rounded-xl" />
+  </div>
+  <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    @for (i of [1, 2, 3, 4]; track i) {
+      <ui-skeleton class="h-32 rounded-xl" />
+    }
+  </div>
+} @else {
+  @let s = sub()!;
+
+  <section class="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]" aria-label="Your plan">
+    <!-- Plan hero -->
+    <div
+      class="relative overflow-hidden rounded-xl border border-primary-700/30 bg-primary-700 p-6 text-white shadow-sm dark:bg-primary-900"
+      data-testid="plan-hero"
+    >
+      <div
+        class="pointer-events-none absolute -top-20 -right-16 size-64 rounded-full bg-white/10 blur-2xl"
+        aria-hidden="true"
+      ></div>
+      <div
+        class="pointer-events-none absolute -bottom-24 left-6 size-48 rounded-full bg-primary-400/30 blur-2xl"
+        aria-hidden="true"
+      ></div>
+
+      <div class="relative flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p class="flex items-center gap-2 text-sm font-medium text-white/80">
+            <ui-icon name="sparkles" [size]="16" /> Current plan
+          </p>
+          <h2 class="mt-1 text-3xl font-semibold tracking-tight">{{ s.plan.name }}</h2>
+        </div>
+        <span
+          class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur-sm"
+          data-testid="plan-status"
+        >
+          <span class="size-1.5 rounded-full bg-white" aria-hidden="true"></span
+          >{{ status().label }}
+        </span>
+      </div>
+
+      <div class="relative mt-5 flex flex-wrap items-end gap-x-6 gap-y-2">
+        @if (custom(s.plan)) {
+          <p class="text-4xl font-semibold tracking-tight">Custom pricing</p>
+        } @else if (s.plan.price_monthly_minor === 0 && s.plan.price_yearly_minor === 0) {
+          <p class="text-4xl font-semibold tracking-tight">Free</p>
+        } @else {
+          <p class="text-4xl font-semibold tracking-tight tabular-nums">
+            {{
+              (s.billing_cycle === 'yearly'
+                ? s.plan.price_yearly_minor
+                : s.plan.price_monthly_minor
+              ) | money: { currency: s.plan.currency }
+            }}
+            <span class="text-base font-medium text-white/70"
+              >/ {{ s.billing_cycle === 'yearly' ? 'year' : 'month' }}</span
+            >
+          </p>
+        }
+        <p class="pb-1 text-sm text-white/80">
+          @if (trialDays() !== null) {
+            @if (trialDays()! > 0) {
+              Trial ends {{ s.trial_ends_at | date: 'd MMM yyyy' }}
+            } @else {
+              Your trial has ended
+            }
+          } @else if (s.current_period_end) {
+            {{ s.status === 'cancelled' ? 'Ended' : 'Renews' }}
+            {{ s.current_period_end | date: 'd MMM yyyy' }}
+          }
+        </p>
+      </div>
+
+      @if (trialDays() !== null) {
+        <div class="relative mt-4" data-testid="trial-countdown">
+          <div class="flex items-center justify-between text-xs font-medium text-white/80">
+            <span
+              >{{ trialDays() }} {{ trialDays() === 1 ? 'day' : 'days' }} left in your trial</span
+            >
+            <span>30-day trial</span>
+          </div>
+          <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/20">
+            <div
+              class="h-full rounded-full bg-white"
+              [style.width.%]="(trialDays()! / 30) * 100"
+            ></div>
+          </div>
+        </div>
+      }
+
+      <dl
+        class="relative mt-6 grid grid-cols-3 divide-x divide-white/15 rounded-lg bg-white/10 py-3 text-center backdrop-blur-sm"
+      >
+        <div>
+          <dt class="text-[11px] font-medium tracking-wide text-white/70 uppercase">Billing</dt>
+          <dd class="mt-0.5 text-lg font-semibold capitalize">{{ s.billing_cycle }}</dd>
+        </div>
+        <div>
+          <dt class="text-[11px] font-medium tracking-wide text-white/70 uppercase">Modules</dt>
+          <dd class="mt-0.5 text-lg font-semibold tabular-nums">
+            {{ s.plan.features.includes('*') ? 'All' : modules(s.plan) }}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-[11px] font-medium tracking-wide text-white/70 uppercase">Staff</dt>
+          <dd class="mt-0.5 text-lg font-semibold tabular-nums">{{ s.staff }}</dd>
+        </div>
+      </dl>
+    </div>
+
+    <!-- Health / next step -->
+    <ui-card class="flex flex-col">
+      @if (s.status === 'past_due') {
+        <div class="flex size-10 items-center justify-center rounded-lg bg-warning/15 text-warning">
+          <ui-icon name="warning" [size]="20" />
+        </div>
+        <h3 class="mt-4 text-base font-semibold text-fg">Payment is due</h3>
+        <p class="mt-1 text-sm text-fg-muted">
+          Everything keeps working for now. Settle the invoice with your Campus OS account manager
+          to avoid a pause.
+        </p>
+      } @else if (s.status === 'suspended') {
+        <div class="flex size-10 items-center justify-center rounded-lg bg-danger/15 text-danger">
+          <ui-icon name="lock" [size]="20" />
+        </div>
+        <h3 class="mt-4 text-base font-semibold text-fg">Your school is read-only</h3>
+        <p class="mt-1 text-sm text-fg-muted">
+          You can view and export everything, but changes are paused until the account is settled.
+        </p>
+      } @else if (tight().length) {
+        <div class="flex size-10 items-center justify-center rounded-lg bg-warning/15 text-warning">
+          <ui-icon name="trending-up" [size]="20" />
+        </div>
+        <h3 class="mt-4 text-base font-semibold text-fg">You're close to a limit</h3>
+        <ul class="mt-2 space-y-1.5 text-sm text-fg-muted" data-testid="tight-meters">
+          @for (m of tight(); track m.key) {
+            <li>
+              <div class="flex items-center justify-between gap-3">
+                <span>{{ meta[m.key].label }}</span>
+                <span class="font-medium text-fg tabular-nums">{{ pct(m) }}%</span>
+              </div>
+              <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
+                <div
+                  class="h-full rounded-full"
+                  [class]="bar[tone(m)]"
+                  [style.width.%]="pct(m)"
+                ></div>
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="flex size-10 items-center justify-center rounded-lg bg-success/15 text-success">
+          <ui-icon name="circle-check" [size]="20" />
+        </div>
+        <h3 class="mt-4 text-base font-semibold text-fg">
+          {{ s.status === 'trial' ? 'Make the most of your trial' : 'All good' }}
+        </h3>
+        <p class="mt-1 text-sm text-fg-muted">
+          {{
+            s.status === 'trial'
+              ? 'Every module is open while you try Campus OS. Pick a plan below before the trial ends.'
+              : 'Your plan has room to grow. Usage refreshes as you add students, files and messages.'
+          }}
+        </p>
+      }
+      <div class="mt-auto pt-5">
+        <div class="flex items-start gap-2.5 rounded-lg bg-surface-2 p-3 text-xs text-fg-muted">
+          <ui-icon name="info" [size]="14" class="mt-0.5 shrink-0" />
+          <p>
+            Online checkout is on the way. To change plan or billing cycle, contact your Campus OS
+            account manager.
+          </p>
+        </div>
+      </div>
+    </ui-card>
+  </section>
+
+  <!-- Usage -->
+  <section class="mt-8" aria-labelledby="usage-title">
+    <div class="mb-3 flex items-end justify-between gap-3">
+      <div>
+        <h2 id="usage-title" class="text-base font-semibold text-fg">Usage</h2>
+        <p class="text-sm text-fg-muted">Against the limits of your {{ s.plan.name }} plan.</p>
+      </div>
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      @for (m of s.usage; track m.key) {
+        @let p = pct(m);
+        <ui-card [attr.data-testid]="'meter-' + m.key">
+          <div class="flex items-center justify-between gap-2">
+            <span class="flex items-center gap-2 text-sm font-medium text-fg-muted">
+              <span
+                class="flex size-8 items-center justify-center rounded-lg bg-surface-2 text-fg-muted"
+              >
+                <ui-icon [name]="meta[m.key].icon" [size]="16" />
+              </span>
+              {{ meta[m.key].label }}
+            </span>
+            @if (p !== null && tone(m) !== 'primary') {
+              <ui-badge [tone]="tone(m) === 'danger' ? 'danger' : 'warning'">{{ p }}%</ui-badge>
+            }
+          </div>
+          <p class="mt-4 text-2xl font-semibold tracking-tight text-fg tabular-nums">
+            {{ amount(m.key, m.used) }}
+            <span class="text-sm font-medium text-fg-subtle">/ {{ limit(m.key, m.limit) }}</span>
+          </p>
+          <div
+            class="mt-3 h-2 overflow-hidden rounded-full bg-surface-3"
+            role="meter"
+            [attr.aria-label]="meterLabel(m)"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="p ?? 0"
+          >
+            @if (p === null) {
+              <div
+                class="h-full w-full rounded-full bg-[repeating-linear-gradient(135deg,var(--color-primary-200)_0_6px,transparent_6px_12px)] opacity-70"
+              ></div>
+            } @else {
+              <div
+                class="h-full rounded-full transition-[width] duration-500"
+                [class]="bar[tone(m)]"
+                [style.width.%]="p"
+              ></div>
+            }
+          </div>
+          <p class="mt-2 text-xs" [class]="tone(m) === 'danger' ? 'text-danger' : 'text-fg-muted'">
+            {{ hint(m) }}
+          </p>
+        </ui-card>
+      }
+    </div>
+  </section>
+
+  <!-- Plans -->
+  <section class="mt-8" aria-labelledby="plans-title">
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 id="plans-title" class="text-base font-semibold text-fg">Compare plans</h2>
+        <p class="text-sm text-fg-muted">
+          Every plan includes unlimited staff accounts and the parent app.
+        </p>
+      </div>
+      <div
+        class="inline-flex rounded-lg border border-border bg-surface-2 p-0.5"
+        role="radiogroup"
+        aria-label="Billing cycle"
+      >
+        @for (c of ['monthly', 'yearly']; track c) {
+          <button
+            type="button"
+            role="radio"
+            [attr.aria-checked]="shownCycle() === c"
+            class="rounded-md px-3 py-1.5 text-sm font-medium transition-colors"
+            [class]="
+              shownCycle() === c ? 'bg-surface text-fg shadow-xs' : 'text-fg-muted hover:text-fg'
+            "
+            (click)="cycle.set($any(c))"
+          >
+            {{ c === 'monthly' ? 'Monthly' : 'Yearly' }}
+            @if (c === 'yearly' && bestSaving()) {
+              <span
+                class="ml-1 rounded-full bg-success/15 px-1.5 py-0.5 text-[11px] font-semibold text-success"
+              >
+                Save {{ bestSaving() }}%
+              </span>
+            }
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="grid gap-4 md:grid-cols-3">
+      @for (p of s.plans; track p.code) {
+        <div
+          class="relative flex flex-col rounded-xl border bg-surface p-5 shadow-xs"
+          [class]="isCurrent(p) ? 'border-primary-500 ring-2 ring-primary-500/20' : 'border-border'"
+          [attr.data-testid]="'plan-' + p.code"
+        >
+          @if (isCurrent(p)) {
+            <span
+              class="absolute -top-2.5 left-5 rounded-full bg-primary-600 px-2.5 py-0.5 text-[11px] font-semibold text-white"
+            >
+              Current plan
+            </span>
+          }
+          <h3 class="text-sm font-semibold text-fg">{{ p.name }}</h3>
+          <div class="mt-3 min-h-16">
+            @if (custom(p)) {
+              <p class="text-2xl font-semibold tracking-tight text-fg">Custom</p>
+              <p class="mt-1 text-xs text-fg-muted">Priced for your group of schools</p>
+            } @else {
+              <p class="text-2xl font-semibold tracking-tight text-fg tabular-nums">
+                {{ perMonth(p) | money: { currency: p.currency } }}
+                <span class="text-sm font-medium text-fg-subtle">/ month</span>
+              </p>
+              <p class="mt-1 text-xs text-fg-muted">
+                @if (shownCycle() === 'yearly') {
+                  {{ p.price_yearly_minor | money: { currency: p.currency } }} billed yearly
+                  @if (saving(p)) {
+                    · <span class="font-medium text-success">save {{ saving(p) }}%</span>
+                  }
+                } @else {
+                  Billed monthly
+                }
+              </p>
+            }
+          </div>
+          <ul class="mt-4 space-y-2.5 border-t border-border pt-4 text-sm">
+            @for (k of limitRows; track k) {
+              <li class="flex items-center gap-2.5 text-fg-muted">
+                <ui-icon name="check" [size]="15" class="shrink-0 text-success" />
+                <span>
+                  <span class="font-medium text-fg">{{ limit(k, p.limits[k]) }}</span>
+                  {{ noun(k, p.limits[k]) }}
+                </span>
+              </li>
+            }
+            <li class="flex items-center gap-2.5 text-fg-muted">
+              <ui-icon name="check" [size]="15" class="shrink-0 text-success" />
+              <span>
+                <span class="font-medium text-fg">{{
+                  p.features.includes('*') ? 'Every' : modules(p)
+                }}</span>
+                {{ p.features.includes('*') ? 'module, plus priority support' : 'modules' }}
+              </span>
+            </li>
+          </ul>
+        </div>
+      }
+    </div>
+  </section>
+}

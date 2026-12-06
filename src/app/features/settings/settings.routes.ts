@@ -23,6 +23,13 @@ const routes: Routes = [
     loadComponent: () => import('./pages/school-profile.page').then((m) => m.SchoolProfilePage),
   },
   {
+    path: 'subscription',
+    title: 'Plan & billing',
+    canMatch: [permissionGuard],
+    data: { permissions: ['school.profile.update'] },
+    loadComponent: () => import('./pages/subscription.page').then((m) => m.SubscriptionPage),
+  },
+  {
     path: 'branches',
     title: 'Branches',
     canMatch: [permissionGuard],
