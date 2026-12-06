@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { storage } from '../../shared/utils/storage';
+import { AccountBanner } from './account-banner';
 import { Sidebar } from './sidebar';
 import { Topbar } from './topbar';
 
 /** Authenticated app layout: collapsible sidebar (desktop), drawer (mobile), sticky topbar. */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, Sidebar, Topbar],
+  imports: [AccountBanner, RouterOutlet, Sidebar, Topbar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'flex h-dvh overflow-hidden bg-bg print:block print:h-auto print:overflow-visible',
@@ -43,6 +44,7 @@ import { Topbar } from './topbar';
         (menu)="drawerOpen.set(true)"
         (collapse)="toggleCollapse()"
       />
+      <app-account-banner class="print:hidden" />
       <main id="main" class="flex-1 overflow-y-auto print:overflow-visible">
         <div
           class="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:p-0"

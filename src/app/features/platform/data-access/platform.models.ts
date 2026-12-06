@@ -113,7 +113,7 @@ export const STATUS_META: Record<TenantStatus, { label: string; tone: StatusTone
 
 /** Lifecycle moves the console may make (mirrors the backend's `transitions`). */
 export const TRANSITIONS: Partial<Record<TenantStatus, TenantStatus[]>> = {
-  trial: ['active', 'suspended', 'cancelled'],
+  trial: ['active', 'past_due', 'suspended', 'cancelled'],
   active: ['past_due', 'suspended', 'cancelled'],
   past_due: ['active', 'suspended', 'cancelled'],
   suspended: ['active', 'cancelled'],

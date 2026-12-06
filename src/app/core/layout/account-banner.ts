@@ -1,0 +1,62 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { UiButton } from '../../shared/ui/button/button';
+import { UiIcon } from '../../shared/ui/icon/icon';
+import { storage } from '../../shared/utils/storage';
+import { AuthService } from '../auth/auth.service';
+import { accountNotice } from './account-notice';
+
+/** The school account's trial / past-due notice above every page (D081). Dismissible per situation. */
+@Component({
+  selector: 'app-account-banner',
+  imports: [UiButton, UiIcon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (visible(); as n) {
+      <div
+        class="flex items-start gap-3 border-b px-4 py-2.5 text-sm sm:items-center sm:px-6"
+        [class]="
+          n.tone === 'warning'
+            ? 'border-warning/30 bg-warning-soft text-warning'
+            : 'border-info/30 bg-info-soft text-info'
+        "
+        role="status"
+        data-testid="account-banner"
+      >
+        <ui-icon
+          [name]="n.tone === 'warning' ? 'wallet' : 'sparkles'"
+          [size]="18"
+          class="mt-0.5 shrink-0 sm:mt-0"
+        />
+        <p class="min-w-0 flex-1">
+          <span class="font-semibold">{{ n.title }}.</span>
+          <span class="opacity-90"> {{ n.text }}</span>
+        </p>
+        <button
+          uiButton
+          variant="ghost"
+          size="icon"
+          icon="x"
+          class="-my-1 shrink-0"
+          aria-label="Dismiss"
+          (click)="dismiss(n.key)"
+        ></button>
+      </div>
+    }
+  `,
+})
+export class AccountBanner {
+  private readonly auth = inject(AuthService);
+  private readonly dismissed = signal(storage.get('account-notice'));
+
+  protected readonly visible = computed(() => {
+    const me = this.auth.me();
+    const n = accountNotice(me?.tenant ?? null, me?.user_type);
+    return n && this.dismissed() !== `${me?.tenant?.id}:${n.key}` ? n : null;
+  });
+
+  protected dismiss(key: string): void {
+    const id = `${this.auth.me()?.tenant?.id}:${key}`;
+    storage.set('account-notice', id);
+    this.dismissed.set(id);
+  }
+}

@@ -11,6 +11,8 @@ export interface TenantSummary {
   timezone: string;
   brand_hue?: number | null;
   status?: 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
+  /** When the trial ends (or ended); null for schools that never trialled. */
+  trial_ends_at?: string | null;
   logo_url?: string | null;
 }
 

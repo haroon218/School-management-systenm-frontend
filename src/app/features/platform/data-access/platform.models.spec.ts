@@ -149,7 +149,12 @@ describe('platform demo', () => {
 
   it('moves a school through its lifecycle and records it', () => {
     const t = demoTenants().find((x) => x.slug === 'city-gulberg')!;
-    expect(demoTenant(t.id)!.next_statuses).toEqual(['active', 'suspended', 'cancelled']);
+    expect(demoTenant(t.id)!.next_statuses).toEqual([
+      'active',
+      'past_due',
+      'suspended',
+      'cancelled',
+    ]);
     const before = demoAnalytics();
     const after = demoChangeStatus(t.id, 'active', '');
     expect(after.status).toBe('active');
