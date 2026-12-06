@@ -333,6 +333,20 @@ export const ADMIN_NAV: NavSection[] = [
         module: 'M19',
       },
       {
+        label: 'Library',
+        icon: 'library',
+        link: '/library/my',
+        userTypes: ['guardian'],
+        module: 'M16',
+      },
+      {
+        label: 'Transport',
+        icon: 'bus',
+        link: '/transport/my',
+        userTypes: ['guardian'],
+        module: 'M17',
+      },
+      {
         label: 'School store',
         icon: 'receipt',
         link: '/inventory/my',

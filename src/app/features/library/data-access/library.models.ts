@@ -278,3 +278,16 @@ export function dueLabel(i: Issue): string {
   if (i.overdue) return `${i.days_overdue} day${i.days_overdue === 1 ? '' : 's'} overdue`;
   return 'On loan';
 }
+
+/** A guardian's child (`GET /my/homework/children`). */
+export interface Child {
+  student_id: string;
+  full_name: string;
+}
+
+/** A child's library account for their family (`GET /my/library`). */
+export interface MyLibrary {
+  issues: Issue[];
+  history: Issue[];
+  reservations: Reservation[];
+}

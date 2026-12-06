@@ -18,6 +18,7 @@ import type {
   BookSummary,
   Borrower,
   BorrowerCard,
+  Child,
   CopiesInput,
   Copy,
   CopyInput,
@@ -26,6 +27,7 @@ import type {
   IssueInput,
   LibrarySummary,
   LoanTab,
+  MyLibrary,
   Popular,
   Reservation,
   ReservationInput,
@@ -183,5 +185,21 @@ export class LibraryApi {
 
   popular(): Observable<Popular[]> {
     return this.demo((d) => d.popular()) ?? this.req('GET', '/library/reports/popular');
+  }
+
+  // ── Families ──
+
+  myChildren(): Observable<Child[]> {
+    return (
+      this.demo((d) => d.myChildren()) ??
+      this.req<Child[]>('GET', '/my/homework/children').pipe(map((c) => c ?? []))
+    );
+  }
+
+  myLibrary(studentId: string): Observable<MyLibrary> {
+    return (
+      this.demo((d) => d.myLibrary(studentId)) ??
+      this.req('GET', '/my/library', undefined, { student_id: studentId })
+    );
   }
 }

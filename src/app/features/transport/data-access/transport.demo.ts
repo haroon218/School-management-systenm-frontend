@@ -13,6 +13,7 @@ import {
   type Crew,
   type CrewInput,
   type ExpiryState,
+  type MyTransport,
   type Person,
   type Route,
   type RouteInput,
@@ -939,5 +940,56 @@ export class TransportDemoBackend {
     trip.marked_at = new Date().toISOString();
     for (const r of input.records) trip.marks[r.student_id] = r.status;
     return this.boarding(routeId, input.date, input.direction);
+  }
+
+  // ── Families ──
+
+  myChildren(): { student_id: string; full_name: string }[] {
+    return [
+      { student_id: 'st-ali', full_name: 'Ali Raza' },
+      { student_id: 'st-sara', full_name: 'Sara Khan' },
+    ];
+  }
+
+  myTransport(studentId: string): MyTransport {
+    if (!this.myChildren().some((c) => c.student_id === studentId))
+      throw fail(404, 'not_found', 'Student not found.');
+    const phone = (id: string | null) => this.crew.find((c) => c.employee_id === id || c.id === id);
+    const rides = this.rides
+      .filter((a) => a.student_id === studentId && (a.to_date === null || a.to_date >= this.today))
+      .map((a) => {
+        const r = this.findRoute(a.route_id);
+        const st = r.stops.find((x) => x.id === a.stop_id)!;
+        const v = this.vehicles.find((x) => x.id === r.vehicle_id);
+        const driver = phone(v?.driver_id ?? null);
+        const conductor = phone(v?.conductor_id ?? null);
+        return {
+          route_name: r.name,
+          stop_name: st.name,
+          landmark: st.landmark,
+          pickup_time: st.pickup_time,
+          drop_time: st.drop_time,
+          direction: a.direction,
+          from_date: a.from_date,
+          to_date: a.to_date,
+          fee_minor: st.fee_minor,
+          vehicle_reg: v?.reg_no ?? '',
+          vehicle_type: v?.type ?? '',
+          driver_name: driver?.name ?? '',
+          driver_phone: driver?.phone ?? '',
+          conductor_name: conductor?.name ?? '',
+          conductor_phone: conductor?.phone ?? '',
+        };
+      });
+    const boarding = this.trips
+      .filter((t) => studentId in t.marks)
+      .map((t) => ({
+        date: t.date,
+        direction: t.direction,
+        status: t.marks[studentId],
+        route_name: this.findRoute(t.route_id).name,
+      }))
+      .sort((a, b) => b.date.localeCompare(a.date));
+    return { rides, boarding };
   }
 }

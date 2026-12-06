@@ -49,6 +49,12 @@ const routes: Routes = [
     data: { permissions: DESK },
     loadComponent: () => import('./pages/reservations.page').then((m) => m.ReservationsPage),
   },
+  // Families: the backend limits this to their own children; no permission needed.
+  {
+    path: 'my',
+    title: 'Library',
+    loadComponent: () => import('./pages/my-library.page').then((m) => m.MyLibraryPage),
+  },
 ];
 
 export default routes;

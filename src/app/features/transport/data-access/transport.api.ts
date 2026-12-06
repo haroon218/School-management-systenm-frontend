@@ -19,9 +19,11 @@ import type {
   Boarding,
   BoardingInput,
   ChangeInput,
+  Child,
   Crew,
   CrewInput,
   CrewRole,
+  MyTransport,
   Person,
   Route,
   RouteInput,
@@ -274,6 +276,22 @@ export class TransportApi {
     return (
       this.demo((d) => d.markBoarding(routeId, input)) ??
       this.req('PUT', `/transport/routes/${routeId}/boarding`, input)
+    );
+  }
+
+  // ── Families ──
+
+  myChildren(): Observable<Child[]> {
+    return (
+      this.demo((d) => d.myChildren()) ??
+      this.req<Child[]>('GET', '/my/homework/children').pipe(map((c) => c ?? []))
+    );
+  }
+
+  myTransport(studentId: string): Observable<MyTransport> {
+    return (
+      this.demo((d) => d.myTransport(studentId)) ??
+      this.req('GET', '/my/transport', undefined, { student_id: studentId })
     );
   }
 }

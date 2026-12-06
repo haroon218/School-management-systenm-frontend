@@ -60,3 +60,18 @@ test('run the library desk: return, lend, catalog, fines and reservations', asyn
   await openTab(page, 'Reservations');
   await expect(page.getByTestId('res-Sara Khan')).toContainText('Waiting · #1');
 });
+
+test('a family sees their child’s library books and reservations', async ({ page }) => {
+  await loginDemo(page);
+  await page.evaluate(() => {
+    history.pushState({}, '', '/library/my');
+    dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+  });
+  await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible();
+  await expect(page.getByTestId('my-loan-ACC-00001')).toContainText('Charlotte’s Web');
+  await expect(page.getByTestId('my-loan-ACC-00001')).toContainText('overdue');
+  await page.getByRole('combobox', { name: 'Child' }).selectOption({ label: 'Sara Khan' });
+  await expect(page.getByTestId('my-reservation')).toContainText('The Hobbit');
+  await expect(page.getByTestId('my-reservation')).toContainText('Number 1 in the queue');
+  await expect(page.getByText('No library books at home.')).toBeVisible();
+});

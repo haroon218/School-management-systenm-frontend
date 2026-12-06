@@ -40,7 +40,8 @@ test('reverse a payment from the payments log', async ({ page }) => {
   await loginDemo(page);
   await openSection(page, 'Fees');
   await openFeesTab(page, 'Payments');
-  await page.locator('tbody tr').first().click();
+  // Wait for a real receipt row: while the list loads the rows are skeletons with no click handler.
+  await page.locator('tbody tr', { hasText: 'RCT-' }).first().click();
   await page.getByRole('button', { name: 'Reverse' }).click();
   await page.getByLabel(/Why reverse/).fill('Cheque bounced');
   await page.getByRole('button', { name: 'Reverse payment' }).click();

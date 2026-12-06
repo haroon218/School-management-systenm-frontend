@@ -11,6 +11,7 @@ import type {
   CopyInput,
   CopyWithBook,
   Issue,
+  MyLibrary,
   IssueInput,
   LibrarySummary,
   LoanTab,
@@ -716,5 +717,31 @@ export class LibraryDemoBackend {
       })
       .sort((a, b) => b.issues - a.issues || a.title.localeCompare(b.title))
       .slice(0, 20);
+  }
+
+  // ── Families ──
+
+  myChildren(): { student_id: string; full_name: string }[] {
+    return [
+      { student_id: 'st-ali', full_name: 'Ali Raza' },
+      { student_id: 'st-sara', full_name: 'Sara Khan' },
+    ];
+  }
+
+  myLibrary(studentId: string): MyLibrary {
+    if (!this.myChildren().some((c) => c.student_id === studentId))
+      throw fail(404, 'not_found', 'Student not found.');
+    const mine = this.issues.filter((i) => i.student_id === studentId).map((i) => this.view(i));
+    return {
+      issues: mine.filter((i) => !i.returned_at).sort((a, b) => a.due_on.localeCompare(b.due_on)),
+      history: mine
+        .filter((i) => !!i.returned_at)
+        .sort((a, b) => b.returned_at!.localeCompare(a.returned_at!)),
+      reservations: this.res
+        .filter(
+          (r) => r.student_id === studentId && (r.status === 'waiting' || r.status === 'ready'),
+        )
+        .map((r) => this.resView(r)),
+    };
   }
 }

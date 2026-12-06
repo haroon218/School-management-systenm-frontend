@@ -117,4 +117,16 @@ describe('LibraryDemoBackend', () => {
     expect(code(() => d.cancelReservation(res.id))).toBe('reservation_closed');
     expect(d.listBooks('hobbit')[0].available).toBe(1);
   });
+
+  it('shows a family their child’s loans, reservations and returned books', () => {
+    expect(d.myChildren().map((c) => c.student_id)).toEqual(['st-ali', 'st-sara']);
+    const ali = d.myLibrary('st-ali');
+    expect(ali.issues.map((i) => i.title)).toEqual(['Charlotte’s Web']);
+    expect(ali.issues[0].overdue).toBe(true);
+    expect(ali.reservations).toEqual([]);
+    const sara = d.myLibrary('st-sara');
+    expect(sara.issues).toEqual([]);
+    expect(sara.reservations.map((r) => [r.title, r.queue_position])).toEqual([['The Hobbit', 1]]);
+    expect(code(() => d.myLibrary('st-hamza'))).toBe('not_found');
+  });
 });

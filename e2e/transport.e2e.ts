@@ -68,3 +68,17 @@ test('run transport: routes and stops, riders, boarding, vehicles and crew', asy
   await openTab(page, 'Crew');
   await expect(page.getByTestId('crew-Naveed Akhtar')).toContainText('Expired');
 });
+
+test('a family sees their child’s bus, stop and recent trips', async ({ page }) => {
+  await loginDemo(page);
+  await page.evaluate(() => {
+    history.pushState({}, '', '/transport/my');
+    dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+  });
+  await expect(page.getByRole('heading', { name: 'Transport', level: 1 })).toBeVisible();
+  await expect(page.getByTestId('my-ride')).toContainText('Route A — Gulberg');
+  await expect(page.getByTestId('my-ride')).toContainText('Driver');
+  await expect(page.getByText('On the bus')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Child' }).selectOption({ label: 'Sara Khan' });
+  await expect(page.getByText('Not on the bus')).toBeVisible();
+});

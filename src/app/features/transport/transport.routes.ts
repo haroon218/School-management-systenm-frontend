@@ -56,6 +56,12 @@ const routes: Routes = [
     data: { permissions: VIEW },
     loadComponent: () => import('./pages/crew.page').then((m) => m.CrewPage),
   },
+  // Families: the backend limits this to their own children; no permission needed.
+  {
+    path: 'my',
+    title: 'Transport',
+    loadComponent: () => import('./pages/my-transport.page').then((m) => m.MyTransportPage),
+  },
 ];
 
 export default routes;

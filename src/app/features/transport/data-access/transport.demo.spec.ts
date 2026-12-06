@@ -155,4 +155,21 @@ describe('TransportDemoBackend', () => {
       ['Route B — DHA', 2, 0],
     ]);
   });
+
+  it('gives a family their child’s ride, crew and recent boarding', () => {
+    const ali = d.myTransport('st-ali');
+    expect(ali.rides.length).toBe(1);
+    expect(ali.rides[0].route_name).toBe('Route A — Gulberg');
+    expect(ali.rides[0].driver_name).not.toBe('');
+    expect(ali.boarding).toEqual([
+      {
+        date: addDays(todayIso(), -1),
+        direction: 'pickup',
+        status: 'boarded',
+        route_name: 'Route A — Gulberg',
+      },
+    ]);
+    expect(d.myTransport('st-sara').boarding[0].status).toBe('absent');
+    expect(code(() => d.myTransport('st-hamza'))).toBe('not_found');
+  });
 });

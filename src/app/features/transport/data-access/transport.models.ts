@@ -311,3 +311,33 @@ export function trError(e: unknown, fallback = 'Something went wrong.'): string 
   const p = toProblem(e);
   return TR_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? fallback;
 }
+
+/** A guardian's child (`GET /my/homework/children`). */
+export interface Child {
+  student_id: string;
+  full_name: string;
+}
+
+/** A child's ride, with the bus and crew to call (`GET /my/transport`). */
+export interface MyRide {
+  route_name: string;
+  stop_name: string;
+  landmark: string | null;
+  pickup_time: string | null;
+  drop_time: string | null;
+  direction: Direction;
+  from_date: string;
+  to_date: string | null;
+  fee_minor: number;
+  vehicle_reg: string;
+  vehicle_type: string;
+  driver_name: string;
+  driver_phone: string;
+  conductor_name: string;
+  conductor_phone: string;
+}
+
+export interface MyTransport {
+  rides: MyRide[];
+  boarding: { date: string; direction: TripDirection; status: BoardStatus; route_name: string }[];
+}
