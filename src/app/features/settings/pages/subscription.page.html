@@ -1,6 +1,6 @@
 <ui-page-header
   title="Plan & billing"
-  description="Your Campus OS plan, what it includes, and how much of it you're using."
+  description="Your EDVORA plan, what it includes, and how much of it you're using."
 />
 
 @if (store.error()) {
@@ -134,7 +134,7 @@
         </div>
         <h3 class="mt-4 text-base font-semibold text-fg">Payment is due</h3>
         <p class="mt-1 text-sm text-fg-muted">
-          Everything keeps working for now. Settle the invoice with your Campus OS account manager
+          Everything keeps working for now. Settle the invoice with your EDVORA account manager
           to avoid a pause.
         </p>
       } @else if (s.status === 'suspended') {
@@ -177,7 +177,7 @@
         <p class="mt-1 text-sm text-fg-muted">
           {{
             s.status === 'trial'
-              ? 'Every module is open while you try Campus OS. Pick a plan below before the trial ends.'
+              ? 'Every module is open while you try EDVORA. Pick a plan below before the trial ends.'
               : 'Your plan has room to grow. Usage refreshes as you add students, files and messages.'
           }}
         </p>
@@ -186,7 +186,7 @@
         <div class="flex items-start gap-2.5 rounded-lg bg-surface-2 p-3 text-xs text-fg-muted">
           <ui-icon name="info" [size]="14" class="mt-0.5 shrink-0" />
           <p>
-            Online checkout is on the way. To change plan or billing cycle, contact your Campus OS
+            Online checkout is on the way. To change plan or billing cycle, contact your EDVORA
             account manager.
           </p>
         </div>

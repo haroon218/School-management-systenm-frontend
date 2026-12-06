@@ -11,7 +11,7 @@ export class AppTitleStrategy extends TitleStrategy {
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
     const page = this.buildTitle(snapshot);
-    const school = this.ctx.tenant()?.name ?? 'Campus OS';
+    const school = this.ctx.tenant()?.name ?? 'EDVORA';
     this.title.setTitle(page ? `${page} · ${school}` : school);
   }
 }

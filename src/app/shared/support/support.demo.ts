@@ -408,7 +408,7 @@ export function demoTriage(id: string, input: TriageInput): TicketThread {
   if (input.unassign) r.assignee = null;
   else if (input.assigned_to) {
     const a = AGENTS.find((x) => x.id === input.assigned_to);
-    if (!a) throw new Error('Tickets can only go to Campus OS staff.');
+    if (!a) throw new Error('Tickets can only go to EDVORA staff.');
     r.assignee = { id: a.id, name: a.name };
   }
   if (input.status && input.status !== r.status) {

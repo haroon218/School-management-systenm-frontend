@@ -20,18 +20,14 @@ import { ADMIN_NAV, navVisible } from '../nav/nav.config';
   host: { class: 'flex h-full flex-col border-r border-border bg-surface' },
   template: `
     <div class="flex h-16 shrink-0 items-center gap-3 px-4" [class.justify-center]="collapsed()">
-      <span
-        class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-600 text-white shadow-sm"
-      >
-        <ui-icon name="graduation-cap" [size]="20" />
-      </span>
+      <img src="brand/edvora-emblem-sm.png" alt="EDVORA" class="shrink-0" style="width: 2.75rem" />
       @if (!collapsed()) {
         <div class="min-w-0">
           @if (ctx.tenant(); as t) {
             <p class="truncate text-sm font-semibold text-fg">{{ t.name }}</p>
             <p class="truncate text-xs text-fg-subtle">{{ ctx.branch()?.name }}</p>
           } @else {
-            <p class="truncate text-sm font-semibold text-fg">Campus OS</p>
+            <p class="truncate text-sm font-semibold text-fg">EDVORA</p>
             <p class="truncate text-xs text-fg-subtle">Platform console</p>
           }
         </div>

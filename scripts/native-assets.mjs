@@ -1,7 +1,7 @@
-// Renders the parents' app icon and splash screens (brand gradient + mortarboard) into the native
+// Renders the parents' app icon and splash screens (brand gradient + the EDVORA mark) into the native
 // projects. Run after changing the brand look: `node scripts/native-assets.mjs`. Uses Playwright's Chromium.
 import { chromium } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const RES = 'projects/mobile/android/app/src/main/res';
@@ -11,13 +11,8 @@ const IOS = 'projects/mobile/ios/App/App/Assets.xcassets';
 const GRADIENT = `radial-gradient(120% 90% at 100% 0%, oklch(0.62 0.2 302) 0%, transparent 55%),
   linear-gradient(150deg, oklch(0.6 0.2 262) 0%, oklch(0.46 0.184 262) 55%, oklch(0.32 0.13 262) 100%)`;
 
-// A mortarboard with a tassel, drawn on a 100×100 box.
-const GLYPH = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" fill="none">
-  <path d="M50 18 6 38l44 20 44-20z" fill="#fff"/>
-  <path d="M24 47v17c0 7 12 14 26 14s26-7 26-14V47L50 59z" fill="#fff" fill-opacity=".82"/>
-  <path d="M86 41.5V64" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>
-  <circle cx="86" cy="67" r="5.5" fill="#ffd66b"/>
-</svg>`;
+// The EDVORA emblem (cap, open book and pupils) in white, from public/brand.
+const GLYPH = `<img alt="" src="data:image/png;base64,${readFileSync('public/brand/edvora-emblem-white.png').toString('base64')}">`;
 
 /** glyph: fraction of the shorter side; bg: paint the gradient; radius: corner radius as a fraction. */
 function page({ glyph = 0.6, bg = true, radius = 0, word = false }) {
@@ -26,11 +21,12 @@ function page({ glyph = 0.6, bg = true, radius = 0, word = false }) {
     .c{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;
        ${bg ? `background:${GRADIENT};` : ''}border-radius:${radius * 100}%}
     .g{width:${glyph * 100}vmin;height:${glyph * 100}vmin;display:flex;flex-direction:column;align-items:center}
+    .g img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1.2vmin 2.4vmin rgb(20 8 60 / .3))}
     .g svg{width:100%;height:100%;filter:drop-shadow(0 1.2vmin 2.4vmin rgb(20 8 60 / .3))}
     .w{position:fixed;left:0;right:0;bottom:9vmin;text-align:center;color:#fff;
        font:700 4.2vmin/1 system-ui,sans-serif;letter-spacing:.02em;opacity:.9}
   </style></head><body><div class="c"><div class="g">${GLYPH}</div></div>
-  ${word ? '<div class="w">Campus OS</div>' : ''}</body></html>`;
+  ${word ? '<div class="w">EDVORA</div>' : ''}</body></html>`;
 }
 
 const ANDROID_DENSITY = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };

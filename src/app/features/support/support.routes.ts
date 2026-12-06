@@ -3,7 +3,7 @@ import { permissionGuard } from '../../core/auth/guards';
 
 const CONTACT = { permissions: ['school.support.contact'] };
 
-/** `/support` — the school's help desk with Campus OS (5.11, D087). */
+/** `/support` — the school's help desk with EDVORA (5.11, D087). */
 const routes: Routes = [
   {
     path: '',

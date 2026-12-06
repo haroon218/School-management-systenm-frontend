@@ -52,7 +52,7 @@ import { Topbar } from './topbar';
         (collapse)="toggleCollapse()"
       />
       <app-account-banner class="print:hidden" />
-      <!-- Announcements from Campus OS (5.9), loaded after start-up (see constructor). -->
+      <!-- Announcements from EDVORA (5.9), loaded after start-up (see constructor). -->
       <ng-container #notices />
       <main id="main" class="flex-1 overflow-y-auto print:overflow-visible">
         <div

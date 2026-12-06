@@ -321,7 +321,7 @@
         subtitle="Read-only “View as” sessions, newest first. Each is also in the school’s audit log."
       />
       @if (!t.impersonations.length) {
-        <p class="py-2 text-sm text-fg-muted">No one from Campus OS has viewed this school.</p>
+        <p class="py-2 text-sm text-fg-muted">No one from EDVORA has viewed this school.</p>
       } @else {
         <ul class="divide-y divide-border">
           @for (e of t.impersonations; track e.id) {

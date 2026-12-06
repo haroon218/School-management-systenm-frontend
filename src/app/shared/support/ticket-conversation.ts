@@ -17,8 +17,8 @@ import { threadDays, type SupportSide, type TicketMessage } from './support.mode
 
 /**
  * A support ticket's conversation with its reply box. Messages from the reader's side (their school, or
- * the Campus OS team) sit on the right;
- * Campus OS messages carry a "Support" tag on the school's screen. Ctrl/⌘+Enter sends.
+ * the EDVORA team) sit on the right;
+ * EDVORA messages carry a "Support" tag on the school's screen. Ctrl/⌘+Enter sends.
  */
 @Component({
   selector: 'app-ticket-conversation',
@@ -50,7 +50,7 @@ import { threadDays, type SupportSide, type TicketMessage } from './support.mode
                   <span
                     class="absolute flex size-4 items-center justify-center rounded-full bg-primary-600 text-white ring-2 ring-surface"
                     style="right: -4px; bottom: -4px"
-                    title="Campus OS support"
+                    title="EDVORA support"
                   >
                     <ui-icon name="sparkles" [size]="9" />
                   </span>

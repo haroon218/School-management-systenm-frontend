@@ -26,13 +26,13 @@ export interface PlatformNotice {
   dismissible: boolean;
 }
 
-/** Demo: one heads-up from Campus OS. */
+/** Demo: one heads-up from EDVORA. */
 function demoNotices(now = new Date()): PlatformNotice[] {
   return [
     {
       id: 'ann-1',
       title: 'Scheduled maintenance on Sunday night',
-      body: 'Campus OS will be unavailable on Sunday from 01:00 to 02:00 PKT. Attendance taken offline syncs afterwards.',
+      body: 'EDVORA will be unavailable on Sunday from 01:00 to 02:00 PKT. Attendance taken offline syncs afterwards.',
       tone: 'warning',
       starts_at: new Date(now.getTime() - 6 * 3_600_000).toISOString(),
       ends_at: new Date(now.getTime() + 60 * 3_600_000).toISOString(),
@@ -48,7 +48,7 @@ const TONE = {
 } as const;
 
 /**
- * Announcements from Campus OS above every page for school staff (5.9). Loaded lazily from the shell
+ * Announcements from EDVORA above every page for school staff (5.9). Loaded lazily from the shell
  * (`@defer`), so it stays out of the initial bundle. Failures are silent: notices are never in the way.
  */
 @Component({

@@ -23,8 +23,10 @@ const ERRORS: Record<string, string> = {
     <ion-content [fullscreen]="true">
       <div class="page">
         <header class="m-hero brand">
-          <span class="logo"><ion-icon name="school-outline" aria-hidden="true" /></span>
-          <h1>Campus OS</h1>
+          <span class="logo"
+            ><img src="brand/edvora-emblem-white.png" alt="" style="width: 80%"
+          /></span>
+          <h1>EDVORA</h1>
           <p>Fees, attendance, homework and notices from your child’s school, in one place.</p>
           <ul class="perks" aria-hidden="true">
             <li><ion-icon name="wallet-outline" />Fees</li>

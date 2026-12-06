@@ -29,7 +29,7 @@ export function accountNotice(
       tone: 'danger',
       dismissible: false,
       title: 'Your school is read-only',
-      text: 'The account is suspended: you can look things up and export, but not make changes. Contact Campus OS to restore it.',
+      text: 'The account is suspended: you can look things up and export, but not make changes. Contact EDVORA to restore it.',
     };
   }
   if (tenant.status === 'past_due') {
@@ -39,7 +39,7 @@ export function accountNotice(
         tone: 'warning',
         dismissible: true,
         title: 'Your free trial has ended',
-        text: 'Everything keeps working for now. Choose a plan with Campus OS to keep your school on the platform.',
+        text: 'Everything keeps working for now. Choose a plan with EDVORA to keep your school on the platform.',
       };
     }
     return {
@@ -47,7 +47,7 @@ export function accountNotice(
       tone: 'warning',
       dismissible: true,
       title: 'A subscription payment is overdue',
-      text: 'Everything keeps working while billing follows up. Settle the invoice with Campus OS to avoid an interruption.',
+      text: 'Everything keeps working while billing follows up. Settle the invoice with EDVORA to avoid an interruption.',
     };
   }
   if (tenant.status === 'trial' && ends) {
@@ -59,7 +59,7 @@ export function accountNotice(
       tone: 'info',
       dismissible: true,
       title: `Your free trial ends ${when}`,
-      text: 'Choose a plan with Campus OS to keep your data and carry on without a break.',
+      text: 'Choose a plan with EDVORA to keep your data and carry on without a break.',
     };
   }
   return null;

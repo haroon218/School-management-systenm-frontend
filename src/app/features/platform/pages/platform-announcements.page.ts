@@ -33,7 +33,7 @@ const ACCENT: Record<AnnouncementTone, { bar: string; chip: string }> = {
   critical: { bar: 'bg-danger', chip: 'bg-danger-soft text-danger' },
 };
 
-/** `/platform/announcements` — notices from Campus OS to the staff of every school (5.9, D085). */
+/** `/platform/announcements` — notices from EDVORA to the staff of every school (5.9, D085). */
 @Component({
   selector: 'app-platform-announcements-page',
   imports: [

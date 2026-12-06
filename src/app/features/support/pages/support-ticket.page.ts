@@ -25,7 +25,7 @@ import {
 } from '../../../shared/ui';
 import { SupportTicketStore } from '../data-access/support.stores';
 
-/** `/support/:id` — one ticket: the conversation with Campus OS and its details. */
+/** `/support/:id` — one ticket: the conversation with EDVORA and its details. */
 @Component({
   selector: 'app-support-ticket-page',
   imports: [

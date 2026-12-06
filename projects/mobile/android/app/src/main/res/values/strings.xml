@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Campus OS</string>
-    <string name="title_activity_main">Campus OS</string>
+    <string name="app_name">EDVORA</string>
+    <string name="title_activity_main">EDVORA</string>
     <string name="package_name">app.campusos.family</string>
     <string name="custom_url_scheme">app.campusos.family</string>
 </resources>

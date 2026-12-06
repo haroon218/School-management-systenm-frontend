@@ -15,7 +15,7 @@ import type { NewTicket, Ticket, TicketThread } from '../../../shared/support/su
 
 const pause = (ms = 300) => new Promise((r) => setTimeout(r, ms));
 
-/** The school's side of Campus OS support (`/support/tickets`, 5.11), or the demo desk. */
+/** The school's side of EDVORA support (`/support/tickets`, 5.11), or the demo desk. */
 @Injectable({ providedIn: 'root' })
 export class SupportApi {
   private readonly http = inject(HttpClient);

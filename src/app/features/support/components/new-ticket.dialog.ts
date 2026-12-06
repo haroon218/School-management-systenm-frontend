@@ -17,7 +17,7 @@ import {
 } from '../../../shared/ui';
 import { SupportApi, errorText } from '../data-access/support.api';
 
-/** Raise a ticket with Campus OS. Closes with the new ticket. */
+/** Raise a ticket with EDVORA. Closes with the new ticket. */
 @Component({
   selector: 'app-new-ticket-dialog',
   imports: [UiButton, UiDialogShell, UiFormField, UiIcon, UiInput, UiSwitch],
@@ -26,7 +26,7 @@ import { SupportApi, errorText } from '../data-access/support.api';
   template: `
     <ui-dialog-shell
       title="Contact support"
-      description="A real person at Campus OS reads every ticket. You'll see replies here and under Help & support."
+      description="A real person at EDVORA reads every ticket. You'll see replies here and under Help & support."
     >
       <div class="flex flex-col gap-5">
         <fieldset>

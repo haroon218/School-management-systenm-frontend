@@ -25,13 +25,8 @@ import { UiIcon } from '../../shared/ui/icon/icon';
               radial-gradient(50% 40% at 90% 80%, var(--primary-500) 0%, transparent 70%);
           "
         ></div>
-        <div class="relative flex items-center gap-3">
-          <span
-            class="flex size-10 items-center justify-center rounded-xl bg-white/15 backdrop-blur"
-          >
-            <ui-icon name="graduation-cap" [size]="22" />
-          </span>
-          <span class="text-lg font-semibold">Campus OS</span>
+        <div class="relative">
+          <img src="brand/edvora-logo-white-sm.png" alt="EDVORA" style="height: 5.5rem" />
         </div>
         <div class="relative max-w-md">
           <h2 class="text-3xl leading-tight font-semibold tracking-tight">{{ headline() }}</h2>
@@ -49,17 +44,13 @@ import { UiIcon } from '../../shared/ui/icon/icon';
             }
           </ul>
         </div>
-        <p class="relative text-xs text-primary-200">© 2026 Campus OS</p>
+        <p class="relative text-xs text-primary-200">© 2026 EDVORA</p>
       </section>
 
       <main class="flex items-center justify-center bg-bg px-4 py-12 sm:px-8">
         <div class="w-full" [class]="wide() ? 'max-w-lg' : 'max-w-sm'">
           <div class="mb-8 lg:hidden">
-            <span
-              class="flex size-10 items-center justify-center rounded-xl bg-primary-600 text-white"
-            >
-              <ui-icon name="graduation-cap" [size]="22" />
-            </span>
+            <img src="brand/edvora-logo-compact-sm.png" alt="EDVORA" style="height: 3.5rem" />
           </div>
           <ng-content />
         </div>

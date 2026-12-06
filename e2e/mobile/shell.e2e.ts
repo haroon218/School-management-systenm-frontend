@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 /** The parents' app in demo mode: sign in, switch child, read and acknowledge a notice, sign out. */
 test('demo family: home, notices and sign out', async ({ page }) => {
   await page.goto('/login');
-  await expect(page.getByRole('heading', { name: 'Campus OS' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'EDVORA' })).toBeVisible();
 
   // Signing in needs both fields.
   await page.getByRole('button', { name: 'Sign in' }).click();

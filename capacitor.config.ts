@@ -9,7 +9,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  */
 const config: CapacitorConfig = {
   appId: 'app.campusos.family',
-  appName: 'Campus OS',
+  appName: 'EDVORA',
   webDir: 'dist/mobile/browser',
   backgroundColor: '#1043a5',
   android: { path: 'projects/mobile/android', allowMixedContent: false },

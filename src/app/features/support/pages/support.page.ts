@@ -24,7 +24,7 @@ import {
 import { NewTicketDialog } from '../components/new-ticket.dialog';
 import { SupportTicketsStore } from '../data-access/support.stores';
 
-/** `/support` — the school's tickets with Campus OS (5.11, D087). */
+/** `/support` — the school's tickets with EDVORA (5.11, D087). */
 @Component({
   selector: 'app-support-page',
   imports: [

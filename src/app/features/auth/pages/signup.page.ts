@@ -224,7 +224,7 @@ export class SignupPage {
         }),
       );
       await this.auth.startSession(res);
-      this.toast.success(`Welcome to Campus OS!`, `${res.tenant.name} is ready. Let's set it up.`);
+      this.toast.success(`Welcome to EDVORA!`, `${res.tenant.name} is ready. Let's set it up.`);
       await this.router.navigateByUrl('/dashboard');
     } catch (e) {
       this.handleError(e);

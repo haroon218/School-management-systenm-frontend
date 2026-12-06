@@ -48,7 +48,7 @@ export interface Me {
   permissions: string[];
   branches: BranchSummary[];
   academic_years: AcademicYearSummary[];
-  /** Set when Campus OS support is viewing the school as this user: read-only (D086). */
+  /** Set when EDVORA support is viewing the school as this user: read-only (D086). */
   impersonation?: { by: string; ends_at: string } | null;
 }
 

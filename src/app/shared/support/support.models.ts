@@ -1,7 +1,7 @@
 import type { BadgeTone } from '../ui/badge/badge';
 import type { IconName } from '../ui/icon/icons';
 
-/** Support tickets (5.11, D087): a school asks Campus OS for help; both sides reply in one thread. */
+/** Support tickets (5.11, D087): a school asks EDVORA for help; both sides reply in one thread. */
 export type TicketStatus = 'open' | 'answered' | 'resolved';
 export type TicketCategory = 'question' | 'problem' | 'billing' | 'data' | 'idea';
 export type TicketPriority = 'normal' | 'urgent';
@@ -82,16 +82,16 @@ export const CATEGORY_META: Record<
   },
   billing: { label: 'Plan & billing', icon: 'receipt', hint: 'Invoices, upgrades, limits' },
   data: { label: 'Data & imports', icon: 'upload', hint: 'Moving records in or out' },
-  idea: { label: 'Idea', icon: 'sparkles', hint: 'Something you wish Campus OS did' },
+  idea: { label: 'Idea', icon: 'sparkles', hint: 'Something you wish EDVORA did' },
 };
 
-/** Status as each side reads it: "open" means it's Campus OS's turn, "answered" the school's. */
+/** Status as each side reads it: "open" means it's EDVORA's turn, "answered" the school's. */
 export const STATUS_META: Record<
   SupportSide,
   Record<TicketStatus, { label: string; badge: BadgeTone; hint: string }>
 > = {
   school: {
-    open: { label: 'With support', badge: 'info', hint: 'Campus OS will reply here.' },
+    open: { label: 'With support', badge: 'info', hint: 'EDVORA will reply here.' },
     answered: {
       label: 'Support replied',
       badge: 'warning',
@@ -126,7 +126,7 @@ export function when(iso: string, now: Date = new Date()): string {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
-/** How long the ticket has been waiting on Campus OS — for the console's "waiting" chip. */
+/** How long the ticket has been waiting on EDVORA — for the console's "waiting" chip. */
 export function waiting(
   t: Pick<Ticket, 'status' | 'last_message_at'>,
   now: Date = new Date(),

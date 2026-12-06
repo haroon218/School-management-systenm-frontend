@@ -29,7 +29,7 @@ function seed(now: Date): Row[] {
     row({
       id: 'ann-1',
       title: 'Scheduled maintenance on Sunday night',
-      body: 'Campus OS will be unavailable on Sunday from 01:00 to 02:00 PKT while we upgrade our database. Attendance taken offline syncs afterwards.',
+      body: 'EDVORA will be unavailable on Sunday from 01:00 to 02:00 PKT while we upgrade our database. Attendance taken offline syncs afterwards.',
       tone: 'warning',
       starts_at: at(-6),
       ends_at: at(60),

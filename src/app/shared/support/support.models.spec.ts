@@ -109,7 +109,7 @@ describe('support demo desk', () => {
     expect(tri.priority).toBe('normal');
     expect(tri.assignee).toBeNull();
     expect(tri.resolved_at).not.toBeNull();
-    expect(() => demoTriage(t.id, { assigned_to: 'nobody' })).toThrow(/Campus OS staff/);
+    expect(() => demoTriage(t.id, { assigned_to: 'nobody' })).toThrow(/EDVORA staff/);
     inbox = demoSupportInbox();
     expect(inbox.counts.resolved).toBe(3);
   });
