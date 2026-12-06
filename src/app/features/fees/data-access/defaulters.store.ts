@@ -24,6 +24,17 @@ export interface DefaulterListFilters {
   min_days: number;
 }
 
+/** The list's query (filters, branch and year) without paging; the CSV export sends the same. */
+export function defaulterQuery(f: DefaulterListFilters, ctx: TenantContext) {
+  return {
+    q: f.q.trim() || undefined,
+    class_id: f.class_id || undefined,
+    section_id: f.section_id || undefined,
+    min_days: f.min_days || undefined,
+    branch_id: ctx.branchId() ?? undefined,
+  };
+}
+
 export const EMPTY_DEFAULTER_FILTERS: DefaulterListFilters = {
   q: '',
   class_id: '',
@@ -79,11 +90,7 @@ export const DefaultersStore = signalStore(
           const f = store.filters();
           const res = await firstValueFrom(
             api.defaulters({
-              q: f.q.trim() || undefined,
-              class_id: f.class_id || undefined,
-              section_id: f.section_id || undefined,
-              min_days: f.min_days || undefined,
-              branch_id: ctx.branchId() ?? undefined,
+              ...defaulterQuery(f, ctx),
               limit: 25,
               cursor: store.cursor(),
             }),

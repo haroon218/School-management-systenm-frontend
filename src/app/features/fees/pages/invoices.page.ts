@@ -4,7 +4,9 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { TenantContext } from '../../../core/auth/tenant-context';
 import { toProblem } from '../../../core/http/api.models';
+import { CsvExport } from '../../../shared/data/csv-export';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { csvMoney } from '../../../shared/utils/csv';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import {
   DialogService,
@@ -26,7 +28,7 @@ import {
 import { InvoiceDrawer, type InvoiceDrawerData } from '../components/invoice.drawer';
 import { FeesNav } from '../components/fees-nav';
 import { InvoicesApi } from '../data-access/invoices.api';
-import { InvoicesListStore } from '../data-access/invoices-list.store';
+import { InvoicesListStore, invoiceQuery } from '../data-access/invoices-list.store';
 import {
   INVOICE_STATUS,
   type Invoice,
@@ -66,6 +68,15 @@ import {
       description="Fee invoices for the selected year. Open one for its charges, fines and challan."
       [breadcrumbs]="[{ label: 'Fees', link: '/fees' }, { label: 'Invoices' }]"
     >
+      <button
+        uiButton
+        variant="outline"
+        icon="download"
+        [loading]="csv.busy() === '/invoices/export.csv'"
+        (click)="export()"
+      >
+        Export
+      </button>
       <ng-container *hasPermission="'fees.invoice.create'">
         <button uiButton variant="outline" icon="clock" [loading]="applying()" (click)="lateFees()">
           Apply late fees
@@ -241,6 +252,50 @@ import {
 })
 export class InvoicesPage {
   protected readonly store = inject(InvoicesListStore);
+  protected readonly csv = inject(CsvExport);
+
+  /** Every row matching the filters (not just this page) as CSV. */
+  protected export(): void {
+    void this.csv.download({
+      path: '/invoices/export.csv',
+      name: 'invoices',
+      params: invoiceQuery(this.store.filters(), this.ctx),
+      demo: () => [
+        [
+          'Invoice no',
+          'Admission no',
+          'Student',
+          'Period',
+          'Issued',
+          'Due',
+          'Gross',
+          'Discount',
+          'Fine',
+          'Net',
+          'Paid',
+          'Balance',
+          'Status',
+        ],
+        ...this.store
+          .items()
+          .map((i) => [
+            i.number,
+            i.admission_no,
+            i.student_name,
+            i.period_label,
+            i.issue_date,
+            i.due_date,
+            csvMoney(i.gross_minor),
+            csvMoney(i.discount_minor),
+            csvMoney(i.fine_minor),
+            csvMoney(i.net_minor),
+            csvMoney(i.paid_minor),
+            csvMoney(i.balance_minor),
+            i.status,
+          ]),
+      ],
+    });
+  }
   private readonly drawers = inject(DrawerService);
   private readonly dialogs = inject(DialogService);
   private readonly toast = inject(ToastService);

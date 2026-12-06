@@ -21,6 +21,18 @@ export interface PaymentListFilters {
   to: string | null;
 }
 
+/** The list's query (filters, branch and year) without paging; the CSV export sends the same. */
+export function paymentQuery(f: PaymentListFilters, ctx: TenantContext) {
+  return {
+    q: f.q.trim() || undefined,
+    mode: f.mode || undefined,
+    status: f.status || undefined,
+    from: f.from ?? undefined,
+    to: f.to ?? undefined,
+    branch_id: ctx.branchId() ?? undefined,
+  };
+}
+
 export const EMPTY_PAYMENT_FILTERS: PaymentListFilters = {
   q: '',
   mode: '',
@@ -73,12 +85,7 @@ export const PaymentsListStore = signalStore(
           const f = store.filters();
           const res = await firstValueFrom(
             api.list({
-              q: f.q.trim() || undefined,
-              mode: f.mode || undefined,
-              status: f.status || undefined,
-              from: f.from ?? undefined,
-              to: f.to ?? undefined,
-              branch_id: ctx.branchId() ?? undefined,
+              ...paymentQuery(f, ctx),
               limit: 25,
               cursor: store.cursor(),
             }),

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TenantContext } from '../../../core/auth/tenant-context';
+import { CsvExport } from '../../../shared/data/csv-export';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import {
   UiAvatar,
@@ -70,6 +71,16 @@ import {
       >
         Import
       </a>
+      <button
+        uiButton
+        variant="outline"
+        icon="download"
+        [loading]="csv.busy() === exportPath"
+        (click)="export()"
+        *hasPermission="'students.student.export'"
+      >
+        Export
+      </button>
       <a uiButton icon="plus" routerLink="/students/new" *hasPermission="'students.student.create'">
         Add student
       </a>
@@ -218,6 +229,8 @@ export class StudentsPage {
   protected readonly store = inject(StudentsListStore);
   protected readonly ctx = inject(TenantContext);
   private readonly router = inject(Router);
+  protected readonly csv = inject(CsvExport);
+  protected readonly exportPath = '/students/export.csv';
 
   protected readonly statusLabel = STATUS_LABEL;
   protected readonly statuses = Object.keys(STATUS_LABEL) as StudentStatus[];
@@ -242,6 +255,47 @@ export class StudentsPage {
 
   protected age(s: StudentSummary): number | null {
     return ageOn(s.dob, this.today);
+  }
+
+  /** Every student matching the filters (not just this page) as CSV. */
+  protected export(): void {
+    const f = this.store.filters();
+    void this.csv.download({
+      path: this.exportPath,
+      name: 'students',
+      params: {
+        q: f.q.trim(),
+        class_id: f.class_id,
+        section_id: f.section_id,
+        status: f.status,
+        branch_id: this.ctx.branchId(),
+        academic_year_id: this.ctx.academicYearId(),
+      },
+      demo: () => [
+        [
+          'Admission no',
+          'Name',
+          'Gender',
+          'Date of birth',
+          'Class',
+          'Section',
+          'Roll no',
+          'Status',
+        ],
+        ...this.store
+          .items()
+          .map((s) => [
+            s.admission_no,
+            s.full_name,
+            s.gender,
+            s.dob,
+            s.enrollment?.class_name,
+            s.enrollment?.section_name,
+            s.enrollment?.roll_no,
+            s.status,
+          ]),
+      ],
+    });
   }
 
   protected open(row: unknown): void {

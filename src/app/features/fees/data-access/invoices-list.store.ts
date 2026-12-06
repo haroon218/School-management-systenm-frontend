@@ -21,6 +21,21 @@ import {
   monthsBetween,
 } from './invoices.models';
 
+/** The list's query (filters, branch and year) without paging; the CSV export sends the same. */
+export function invoiceQuery(f: InvoiceListFilters, ctx: TenantContext) {
+  return {
+    q: f.q.trim() || undefined,
+    status: f.status || undefined,
+    period: f.period || undefined,
+    class_id: f.class_id || undefined,
+    section_id: f.section_id || undefined,
+    batch_id: f.batch_id || undefined,
+    overdue: f.overdue || undefined,
+    academic_year_id: ctx.academicYearId() ?? undefined,
+    branch_id: ctx.branchId() ?? undefined,
+  };
+}
+
 export const INVOICE_PAGE = 25;
 
 export interface InvoiceListFilters {
@@ -97,15 +112,7 @@ export const InvoicesListStore = signalStore(
           const f = store.filters();
           const res = await firstValueFrom(
             api.list({
-              q: f.q.trim() || undefined,
-              status: f.status || undefined,
-              period: f.period || undefined,
-              class_id: f.class_id || undefined,
-              section_id: f.section_id || undefined,
-              batch_id: f.batch_id || undefined,
-              overdue: f.overdue || undefined,
-              academic_year_id: ctx.academicYearId() ?? undefined,
-              branch_id: ctx.branchId() ?? undefined,
+              ...invoiceQuery(f, ctx),
               limit: INVOICE_PAGE,
               cursor: store.cursor(),
             }),

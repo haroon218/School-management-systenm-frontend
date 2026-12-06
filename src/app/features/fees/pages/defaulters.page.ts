@@ -2,7 +2,9 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TenantContext } from '../../../core/auth/tenant-context';
+import { CsvExport } from '../../../shared/data/csv-export';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { csvMoney } from '../../../shared/utils/csv';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import {
   UiBadge,
@@ -22,7 +24,7 @@ import {
 import { RemindersDialog, type RemindersDialogData } from '../components/reminders.dialog';
 import { PaymentsApi } from '../data-access/payments.api';
 import { FeesNav } from '../components/fees-nav';
-import { DefaultersStore } from '../data-access/defaulters.store';
+import { DefaultersStore, defaulterQuery } from '../data-access/defaulters.store';
 import {
   type Defaulter,
   OVERDUE_BUCKETS,
@@ -58,6 +60,15 @@ import {
       description="Students with unpaid invoices past their due date, longest overdue first."
       [breadcrumbs]="[{ label: 'Fees', link: '/fees' }, { label: 'Defaulters' }]"
     >
+      <button
+        uiButton
+        variant="outline"
+        icon="download"
+        [loading]="csv.busy() === '/fee-defaulters/export.csv'"
+        (click)="export()"
+      >
+        Export
+      </button>
       <button
         uiButton
         variant="outline"
@@ -232,6 +243,44 @@ import {
 })
 export class DefaultersPage {
   protected readonly store = inject(DefaultersStore);
+  protected readonly csv = inject(CsvExport);
+
+  /** Every row matching the filters (not just this page) as CSV. */
+  protected export(): void {
+    void this.csv.download({
+      path: '/fee-defaulters/export.csv',
+      name: 'fee-defaulters',
+      params: defaulterQuery(this.store.filters(), this.ctx),
+      demo: () => [
+        [
+          'Admission no',
+          'Student',
+          'Class',
+          'Section',
+          'Guardian',
+          'Guardian phone',
+          'Overdue',
+          'Oldest due',
+          'Days overdue',
+          'Invoices',
+        ],
+        ...this.store
+          .items()
+          .map((d) => [
+            d.admission_no,
+            d.full_name,
+            d.class_name,
+            d.section_name,
+            d.guardian_name,
+            d.guardian_phone,
+            csvMoney(d.overdue_minor),
+            d.oldest_due_date,
+            d.days_overdue,
+            d.invoices,
+          ]),
+      ],
+    });
+  }
   private readonly router = inject(Router);
   private readonly api = inject(PaymentsApi);
   private readonly ctx = inject(TenantContext);

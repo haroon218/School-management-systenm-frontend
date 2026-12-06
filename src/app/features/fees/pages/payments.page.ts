@@ -2,7 +2,10 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { TenantContext } from '../../../core/auth/tenant-context';
+import { CsvExport } from '../../../shared/data/csv-export';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { csvMoney } from '../../../shared/utils/csv';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import {
   DrawerService,
@@ -21,7 +24,7 @@ import {
 } from '../../../shared/ui';
 import { FeesNav } from '../components/fees-nav';
 import { PaymentDrawer, type PaymentDrawerData } from '../components/payment.drawer';
-import { PaymentsListStore } from '../data-access/payments-list.store';
+import { PaymentsListStore, paymentQuery } from '../data-access/payments-list.store';
 import {
   PAYMENT_MODES,
   PAYMENT_STATUS,
@@ -61,6 +64,15 @@ import {
       description="Every payment received at this branch. Open one to reprint its receipt or reverse it."
       [breadcrumbs]="[{ label: 'Fees', link: '/fees' }, { label: 'Payments' }]"
     >
+      <button
+        uiButton
+        variant="outline"
+        icon="download"
+        [loading]="csv.busy() === '/payments/export.csv'"
+        (click)="export()"
+      >
+        Export
+      </button>
       <a uiButton icon="wallet" routerLink="/fees/collect" *hasPermission="'fees.payment.create'"
         >Collect fees</a
       >
@@ -213,6 +225,41 @@ import {
 })
 export class PaymentsPage {
   protected readonly store = inject(PaymentsListStore);
+  protected readonly csv = inject(CsvExport);
+  private readonly ctx = inject(TenantContext);
+
+  /** Every row matching the filters (not just this page) as CSV. */
+  protected export(): void {
+    void this.csv.download({
+      path: '/payments/export.csv',
+      name: 'payments',
+      params: paymentQuery(this.store.filters(), this.ctx),
+      demo: () => [
+        [
+          'Receipt no',
+          'Paid at',
+          'Admission no',
+          'Student',
+          'Amount',
+          'Mode',
+          'Reference',
+          'Status',
+        ],
+        ...this.store
+          .items()
+          .map((p) => [
+            p.receipt_no,
+            p.paid_at,
+            p.admission_no,
+            p.student_name,
+            csvMoney(p.amount_minor),
+            p.mode,
+            p.reference,
+            p.status,
+          ]),
+      ],
+    });
+  }
   private readonly drawers = inject(DrawerService);
   protected readonly modes = PAYMENT_MODES;
   protected readonly statusMeta = PAYMENT_STATUS;
