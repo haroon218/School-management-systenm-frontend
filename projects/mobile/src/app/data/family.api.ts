@@ -10,6 +10,9 @@ import type {
   FileLink,
   Invoice,
   MyAttendance,
+  MyLibrary,
+  MyTransport,
+  StorePurchase,
   MyFees,
   MyHomework,
   MyHomeworkSummary,
@@ -239,5 +242,35 @@ export class FamilyApi {
 
   readAllNotifications(): Observable<void> {
     return this.demo((d) => d.readAll()) ?? this.post<void>('/my/notifications/read-all');
+  }
+
+  transport(studentId: string): Observable<MyTransport> {
+    return (
+      this.demo((d) => d.transport(studentId)) ??
+      this.get<MyTransport>('/my/transport', { student_id: studentId }).pipe(
+        map((t) => ({ rides: t?.rides ?? [], boarding: t?.boarding ?? [] })),
+      )
+    );
+  }
+
+  library(studentId: string): Observable<MyLibrary> {
+    return (
+      this.demo((d) => d.library(studentId)) ??
+      this.get<MyLibrary>('/my/library', { student_id: studentId }).pipe(
+        map((l) => ({
+          issues: l?.issues ?? [],
+          history: l?.history ?? [],
+          reservations: l?.reservations ?? [],
+        })),
+      )
+    );
+  }
+
+  /** Store purchases for all the family's children. */
+  purchases(): Observable<StorePurchase[]> {
+    return (
+      this.demo((d) => d.purchases()) ??
+      this.get<StorePurchase[]>('/my/store-purchases').pipe(map((p) => p ?? []))
+    );
   }
 }

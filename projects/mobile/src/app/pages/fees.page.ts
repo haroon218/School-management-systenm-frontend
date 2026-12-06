@@ -161,6 +161,19 @@ import { INVOICE_STATUS, PAY_MODE, invoiceState, todayISO } from '../data/labels
             <p class="none muted">No payments yet.</p>
           }
         </div>
+        <div class="m-section"><h3>More</h3></div>
+        <div class="m-stack">
+          <a class="m-card m-row" routerLink="/tabs/fees/purchases" data-testid="store-link">
+            <span class="m-chip tone-pink"
+              ><ion-icon name="bag-handle-outline" aria-hidden="true"
+            /></span>
+            <span class="m-main">
+              <strong>School store</strong>
+              <span class="m-sub">Books, uniform and supplies you bought</span>
+            </span>
+            <ion-icon class="m-go" name="chevron-forward" aria-hidden="true" />
+          </a>
+        </div>
         <div class="pad"></div>
       } @else if (children.list()?.length === 0) {
         <m-empty

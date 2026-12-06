@@ -61,8 +61,7 @@ import { OUTCOME } from '../data/labels';
         </section>
         <div class="stats m-rise" style="--i: 1">
           <div class="m-card">
-            <strong>{{ r.grade || '—' }}</strong
-            ><span>Grade</span>
+            <strong>{{ r.grade || '—' }}</strong><span>Grade</span>
           </div>
           <div class="m-card">
             <strong class="tabular">{{ r.total_obtained }}</strong><span>of {{ r.total_max }}</span>

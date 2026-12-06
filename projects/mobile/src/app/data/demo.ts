@@ -8,6 +8,9 @@ import type {
   Invoice,
   InvoiceSummary,
   MyAttendance,
+  MyLibrary,
+  MyTransport,
+  StorePurchase,
   FileLink,
   MyFees,
   MyHomework,
@@ -24,6 +27,7 @@ import type {
   Thread,
   ThreadSummary,
 } from './family.models';
+import { demoLibrary, demoPurchases, demoTransport } from './demo-campus';
 import { ymd } from './labels';
 
 export { DEMO_ME };
@@ -899,5 +903,19 @@ export class FamilyDemo {
 
   readAll(): void {
     for (const a of this.alerts) a.read_at ??= new Date().toISOString();
+  }
+
+  transport(studentId: string): MyTransport {
+    this.kid(studentId);
+    return demoTransport(studentId);
+  }
+
+  library(studentId: string): MyLibrary {
+    this.kid(studentId);
+    return demoLibrary(studentId);
+  }
+
+  purchases(): StorePurchase[] {
+    return demoPurchases();
   }
 }

@@ -320,3 +320,80 @@ export interface AppNotification {
   read_at: string | null;
   created_at: string;
 }
+
+/** A child's school transport (`/my/transport`). */
+export interface TransportRide {
+  route_name: string;
+  stop_name: string;
+  landmark: string | null;
+  pickup_time: string | null;
+  drop_time: string | null;
+  /** both | pickup | drop */
+  direction: string;
+  from_date: string;
+  to_date: string | null;
+  fee_minor: number;
+  vehicle_reg: string;
+  vehicle_type: string;
+  driver_name: string;
+  driver_phone: string;
+  conductor_name: string;
+  conductor_phone: string;
+}
+
+export interface Boarding {
+  date: string;
+  /** pickup | drop */
+  direction: string;
+  /** boarded | absent */
+  status: string;
+  route_name: string;
+}
+
+export interface MyTransport {
+  rides: TransportRide[];
+  boarding: Boarding[];
+}
+
+/** A library loan (`/my/library`). */
+export interface BookIssue {
+  id: string;
+  title: string;
+  accession_no: string;
+  issued_at: string;
+  due_on: string;
+  renewals: number;
+  returned_at: string | null;
+  fine_minor: number;
+  charge_minor: number;
+  fine_status: 'none' | 'invoiced' | 'due' | 'collected' | 'waived';
+  overdue: boolean;
+  days_overdue: number;
+}
+
+export interface BookReservation {
+  id: string;
+  title: string;
+  status: 'waiting' | 'ready' | 'fulfilled' | 'cancelled' | 'expired';
+  ready_until: string | null;
+  queue_position: number;
+  created_at: string;
+}
+
+export interface MyLibrary {
+  issues: BookIssue[];
+  history: BookIssue[];
+  reservations: BookReservation[];
+}
+
+/** A school-store sale to one of the family's children (`/my/store-purchases`). */
+export interface StorePurchase {
+  id: string;
+  sale_no: string;
+  student_id: string;
+  student_name: string;
+  sale_date: string;
+  payment: 'cash' | 'fee_ledger';
+  total_minor: number;
+  invoice_no: string;
+}
