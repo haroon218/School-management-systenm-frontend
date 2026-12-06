@@ -20,4 +20,12 @@ describe('navVisible', () => {
     expect(links).toContain('/dashboard');
     expect(links).not.toContain('/platform');
   });
+
+  it('hides modules outside the school plan, but never without a module list', () => {
+    const can = () => true;
+    const library = items.find((i) => i.link === '/library')!;
+    expect(navVisible(library, 'owner', can, ['M00', 'M16'])).toBe(true);
+    expect(navVisible(library, 'owner', can, ['M00', 'M07'])).toBe(false);
+    expect(navVisible(library, 'owner', can)).toBe(true);
+  });
 });

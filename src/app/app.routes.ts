@@ -66,7 +66,7 @@ function homeRedirect(): string {
   const auth = inject(AuthService);
   const type = auth.me()?.user_type;
   const first = ADMIN_NAV.flatMap((s) => s.items).find((i) =>
-    navVisible(i, type, (p) => auth.canAny(p)),
+    navVisible(i, type, (p) => auth.canAny(p), auth.me()?.tenant?.modules),
   );
   return first?.link ?? '/forbidden';
 }

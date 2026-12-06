@@ -20,6 +20,10 @@ test('plan & billing: current plan, usage meters and plan comparison', async ({ 
   );
   await expect(page.getByTestId('tight-meters')).toContainText('SMS this month');
 
+  await expect(page.getByTestId('modules')).toContainText('Attendance');
+  await expect(page.getByTestId('module-M16')).toContainText('Add-on');
+  await expect(page.getByTestId('module-M01')).toContainText('Core');
+
   await expect(page.getByTestId('plan-growth')).toContainText('Current plan');
   await expect(page.getByTestId('plan-enterprise')).toContainText('Custom');
   await expect(page.getByTestId('plan-starter')).toContainText('billed yearly');

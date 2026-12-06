@@ -16,6 +16,8 @@ export const DEMO_ME: Me = {
     locale: 'en-PK',
     timezone: 'Asia/Karachi',
     brand_hue: null,
+    // Growth plus the campus-life add-ons: every module (see the demo subscription).
+    modules: Array.from({ length: 25 }, (_, i) => `M${String(i).padStart(2, '0')}`),
   },
   tenants: [{ id: 'demo-tenant', slug: 'greenfield', name: 'Greenfield Grammar School' }],
   permissions: [

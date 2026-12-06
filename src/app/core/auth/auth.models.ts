@@ -13,6 +13,8 @@ export interface TenantSummary {
   status?: 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
   /** When the trial ends (or ended); null for schools that never trialled. */
   trial_ends_at?: string | null;
+  /** Product modules the school's plan enables (M00–M24, D084); absent = no gating. */
+  modules?: string[];
   logo_url?: string | null;
 }
 

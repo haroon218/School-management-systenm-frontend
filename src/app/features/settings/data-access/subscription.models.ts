@@ -19,6 +19,15 @@ export interface PlanOffer {
   features: string[];
 }
 
+/** One product module for this school (D084): an enabled module outside the plan is an add-on. */
+export interface SchoolModule {
+  code: string;
+  name: string;
+  core: boolean;
+  in_plan: boolean;
+  enabled: boolean;
+}
+
 export interface Subscription {
   status: 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
   trial_ends_at: string | null;
@@ -29,6 +38,15 @@ export interface Subscription {
   usage: UsageMeter[];
   staff: number;
   plans: PlanOffer[];
+  /** Absent from older API versions. */
+  modules?: SchoolModule[];
+}
+
+export type ModuleKind = 'plan' | 'addon' | 'off';
+
+/** In the plan, switched on as an add-on, or not available. */
+export function moduleKind(m: SchoolModule): ModuleKind {
+  return !m.enabled ? 'off' : m.in_plan ? 'plan' : 'addon';
 }
 
 export const USAGE_META: Record<

@@ -84,10 +84,12 @@ export class Sidebar {
 
   /** Hide items the user can't access; drop empty sections. */
   protected readonly sections = computed(() => {
-    const type = this.auth.me()?.user_type; // recompute when permissions change
+    const me = this.auth.me(); // recompute when permissions change
+    const type = me?.user_type;
+    const modules = me?.tenant?.modules;
     return ADMIN_NAV.map((s) => ({
       ...s,
-      items: s.items.filter((i) => navVisible(i, type, (p) => this.auth.canAny(p))),
+      items: s.items.filter((i) => navVisible(i, type, (p) => this.auth.canAny(p), modules)),
     })).filter((s) => s.items.length > 0);
   });
 }

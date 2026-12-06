@@ -42,9 +42,37 @@ export interface StatusEvent {
   created_at: string;
 }
 
+/** One product module for one school (5.8, D084). */
+export interface ModuleState {
+  code: string;
+  name: string;
+  core: boolean;
+  in_plan: boolean;
+  enabled: boolean;
+  /** The console's per-school switch; null when the plan decides. */
+  override: {
+    enabled: boolean;
+    reason: string | null;
+    set_by: string | null;
+    updated_at: string;
+  } | null;
+}
+
+/** Short state line for a module row. */
+export function moduleNote(m: ModuleState): string {
+  if (m.core) return 'Core · always on';
+  if (!m.override) return m.in_plan ? 'In plan' : 'Not in plan';
+  return (
+    m.override.reason ??
+    (m.override.enabled ? 'Switched on for this school' : 'Switched off for this school')
+  );
+}
+
 export interface PlatformTenantDetail extends PlatformTenant {
   history: StatusEvent[];
   next_statuses: TenantStatus[];
+  /** Absent from older API versions. */
+  modules?: ModuleState[];
 }
 
 export interface Plan {

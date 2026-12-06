@@ -8,6 +8,7 @@ import {
   DEMO_PLANS,
   demoAnalytics,
   demoChangePlan,
+  demoSetModule,
   demoChangeStatus,
   demoTenant,
   demoTenants,
@@ -86,6 +87,26 @@ export class PlatformApi {
         plan_code,
         billing_cycle,
       }),
+    );
+    return res.data;
+  }
+
+  /** Switches a module on/off for one school; null hands it back to the plan (5.8). */
+  async setModule(
+    id: string,
+    code: string,
+    enabled: boolean | null,
+    reason = '',
+  ): Promise<PlatformTenantDetail> {
+    if (this.auth.isDemo()) return pause(300).then(() => demoSetModule(id, code, enabled, reason));
+    const res = await firstValueFrom(
+      this.http.put<ItemResponse<PlatformTenantDetail>>(
+        `${this.base}/tenants/${id}/modules/${code}`,
+        {
+          enabled,
+          reason,
+        },
+      ),
     );
     return res.data;
   }

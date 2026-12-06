@@ -251,6 +251,74 @@
     </div>
   </section>
 
+  <!-- Modules -->
+  @if (s.modules?.length) {
+    @let g = moduleGroups();
+    <section class="mt-8" aria-labelledby="modules-title">
+      <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="modules-title" class="text-base font-semibold text-fg">What's included</h2>
+          <p class="text-sm text-fg-muted">
+            {{ g.plan.length + g.addon.length }} of {{ s.modules!.length }} modules switched on for
+            your school.
+          </p>
+        </div>
+        <ul class="flex flex-wrap items-center gap-3 text-xs text-fg-muted" aria-label="Legend">
+          <li class="flex items-center gap-1.5">
+            <span class="size-2 rounded-full bg-primary-600" aria-hidden="true"></span>In your plan
+          </li>
+          @if (g.addon.length) {
+            <li class="flex items-center gap-1.5">
+              <span class="size-2 rounded-full bg-success" aria-hidden="true"></span>Add-on
+            </li>
+          }
+          @if (g.off.length) {
+            <li class="flex items-center gap-1.5">
+              <span class="size-2 rounded-full bg-border-strong" aria-hidden="true"></span>Not
+              included
+            </li>
+          }
+        </ul>
+      </div>
+      <ui-card>
+        <ul class="grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3" data-testid="modules">
+          @for (m of g.plan.concat(g.addon, g.off); track trackModule(m)) {
+            @let k = kind(m);
+            <li
+              class="flex items-center gap-3 rounded-lg px-2 py-2"
+              [class.opacity-60]="k === 'off'"
+              [attr.data-testid]="'module-' + m.code"
+            >
+              <span
+                class="flex size-7 shrink-0 items-center justify-center rounded-md"
+                [class]="
+                  k === 'plan'
+                    ? 'bg-primary-600/10 text-primary-600'
+                    : k === 'addon'
+                      ? 'bg-success/15 text-success'
+                      : 'bg-surface-3 text-fg-subtle'
+                "
+              >
+                <ui-icon [name]="k === 'off' ? 'lock' : 'check'" [size]="14" />
+              </span>
+              <span
+                class="min-w-0 flex-1 truncate text-sm"
+                [class]="k === 'off' ? 'text-fg-muted' : 'text-fg'"
+              >
+                {{ m.name }}
+              </span>
+              @if (k === 'addon') {
+                <ui-badge tone="success">Add-on</ui-badge>
+              } @else if (m.core) {
+                <span class="text-[11px] font-medium text-fg-subtle">Core</span>
+              }
+            </li>
+          }
+        </ul>
+      </ui-card>
+    </section>
+  }
+
   <!-- Plans -->
   <section class="mt-8" aria-labelledby="plans-title">
     <div class="mb-4 flex flex-wrap items-end justify-between gap-3">

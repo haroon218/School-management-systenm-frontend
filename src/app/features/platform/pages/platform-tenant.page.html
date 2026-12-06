@@ -252,4 +252,61 @@
       }
     </ui-card>
   </section>
+
+  <!-- Modules (5.8) -->
+  @if (t.modules?.length) {
+    @let ms = moduleStats();
+    <ui-card class="mt-6" data-testid="modules">
+      <ui-card-header
+        title="Modules"
+        [subtitle]="
+          ms.on +
+          ' of ' +
+          ms.total +
+          ' on · ' +
+          t.plan.name +
+          ' plan' +
+          (ms.overridden ? ' · ' + ms.overridden + ' set for this school' : '')
+        "
+      />
+      <ul class="grid gap-x-8 gap-y-1 md:grid-cols-2 xl:grid-cols-3">
+        @for (m of t.modules!; track m.code) {
+          <li
+            class="flex items-start justify-between gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-surface-2"
+            [attr.data-testid]="'module-' + m.code"
+          >
+            <ui-switch
+              [checked]="m.enabled"
+              [disabled]="m.core || !canPlan() || switching() !== null"
+              [description]="moduleNote(m)"
+              (checkedChange)="setModule(m, $event)"
+              >{{ m.name }}</ui-switch
+            >
+            @if (m.override) {
+              <span
+                class="mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                [class]="
+                  m.override.enabled ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning'
+                "
+                [title]="
+                  (m.override.reason ? m.override.reason + ' · ' : '') +
+                  (m.override.set_by ?? '') +
+                  ' · ' +
+                  (m.override.updated_at | date: 'd MMM y')
+                "
+                >{{ m.override.enabled ? 'Add-on' : 'Off' }}</span
+              >
+            } @else if (m.core) {
+              <ui-icon name="lock" [size]="14" class="mt-1 shrink-0 text-fg-subtle" />
+            }
+          </li>
+        }
+      </ul>
+      <p class="mt-3 flex items-center gap-2 border-t border-border pt-3 text-xs text-fg-muted">
+        <ui-icon name="info" [size]="14" class="shrink-0" />
+        Changes reach signed-in staff within 15 minutes, when their session refreshes. Switching a
+        module back to its plan default clears the override.
+      </p>
+    </ui-card>
+  }
 }

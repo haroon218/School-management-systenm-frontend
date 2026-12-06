@@ -1,5 +1,13 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -15,6 +23,7 @@ import {
   UiIcon,
   UiSkeleton,
   UiStatCard,
+  UiSwitch,
 } from '../../../shared/ui';
 import { PlanDialog, type PlanDialogData } from '../components/plan.dialog';
 import { StatusDialog, type StatusDialogData } from '../components/status.dialog';
@@ -24,9 +33,12 @@ import {
   ago,
   daysUntil,
   dormant,
+  moduleNote,
+  type ModuleState,
   type PlatformTenantDetail,
   type TenantStatus,
 } from '../data-access/platform.models';
+import { PlatformApi, errorText } from '../data-access/platform.api';
 import { PlatformTenantStore } from '../data-access/platform.stores';
 
 /** `/platform/tenants/:id` — one school: usage, subscription, lifecycle history and the moves to make. */
@@ -44,6 +56,7 @@ import { PlatformTenantStore } from '../data-access/platform.stores';
     UiIcon,
     UiSkeleton,
     UiStatCard,
+    UiSwitch,
   ],
   providers: [PlatformTenantStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,7 +69,21 @@ export class PlatformTenantPage {
   private readonly dialogs = inject(DialogService);
   private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
+  private readonly api = inject(PlatformApi);
   protected readonly meta = STATUS_META;
+  protected readonly moduleNote = moduleNote;
+  /** Module code being switched. */
+  protected readonly switching = signal<string | null>(null);
+
+  /** Enabled modules out of all, and how many differ from the plan. */
+  protected readonly moduleStats = computed(() => {
+    const ms = this.store.tenant()?.modules ?? [];
+    return {
+      on: ms.filter((m) => m.enabled).length,
+      total: ms.length,
+      overridden: ms.filter((m) => m.override).length,
+    };
+  });
   protected readonly moves = MOVE_LABEL;
   protected readonly ago = ago;
   protected readonly dormant = dormant;
@@ -118,6 +145,27 @@ export class PlatformTenantPage {
     this.toast.success(
       `${updated.name} is on ${updated.plan.name}, billed ${updated.billing_cycle}.`,
     );
+  }
+
+  /** Switches a module; landing back on the plan's default clears the override. */
+  protected async setModule(m: ModuleState, enabled: boolean): Promise<void> {
+    const t = this.store.tenant();
+    if (!t || m.core || this.switching()) return;
+    this.switching.set(m.code);
+    try {
+      const updated = await this.api.setModule(
+        t.id,
+        m.code,
+        enabled === m.in_plan ? null : enabled,
+      );
+      this.store.set(updated);
+      this.toast.success(`${m.name} ${enabled ? 'switched on' : 'switched off'} for ${t.name}.`);
+    } catch (e) {
+      this.store.set(structuredClone(t)); // put the switch back
+      this.toast.error(errorText(e, `Could not switch ${m.name}`));
+    } finally {
+      this.switching.set(null);
+    }
   }
 
   protected initials(name: string): string {

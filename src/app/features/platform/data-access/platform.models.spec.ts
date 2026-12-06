@@ -3,6 +3,7 @@ import {
   demoAnalytics,
   demoChangePlan,
   demoChangeStatus,
+  demoSetModule,
   demoTenant,
   demoTenants,
   resetPlatformDemo,
@@ -13,6 +14,7 @@ import {
   daysUntil,
   dormant,
   matches,
+  moduleNote,
   monthlyMinor,
   type PlatformTenant,
   type StatusEvent,
@@ -172,5 +174,42 @@ describe('platform demo', () => {
     const after = demoChangePlan(t.id, 'growth', 'yearly');
     expect(after.plan).toEqual({ code: 'growth', name: 'Growth' });
     expect(after.mrr.amount_minor).toBe(monthlyMinor('yearly', 14900, 149000));
+  });
+
+  it('shows modules from the plan and switches them per school', () => {
+    const t = demoTenants().find((x) => x.slug === 'crescent')!;
+    const before = demoTenant(t.id)!.modules!;
+    expect(before).toHaveLength(25);
+    const lib = before.find((m) => m.code === 'M16')!;
+    expect(lib.enabled).toBe(lib.in_plan);
+    expect(moduleNote(before[0])).toBe('Core · always on');
+
+    const on = demoSetModule(t.id, 'M16', !lib.in_plan, 'Pilot');
+    const m = on.modules!.find((x) => x.code === 'M16')!;
+    expect(m.enabled).toBe(!lib.in_plan);
+    expect(m.override).toMatchObject({ reason: 'Pilot', set_by: 'Pat Platform' });
+    expect(moduleNote(m)).toBe('Pilot');
+    expect(moduleNote({ ...m, override: { ...m.override!, reason: null } })).toMatch(
+      /for this school/,
+    );
+
+    const back = demoSetModule(t.id, 'M16', null, '').modules!.find((x) => x.code === 'M16')!;
+    expect(back.override).toBeNull();
+    expect(() => demoSetModule(t.id, 'M04', false, '')).toThrow(/can't be switched off/);
+  });
+
+  it('runs Greenfield with campus-life add-ons', () => {
+    const g = demoTenants().find((x) => x.slug === 'greenfield')!;
+    const ms = demoTenant(g.id)!.modules!;
+    expect(ms.filter((m) => m.override?.enabled).map((m) => m.code)).toEqual([
+      'M15',
+      'M16',
+      'M17',
+      'M18',
+      'M19',
+      'M20',
+      'M21',
+    ]);
+    expect(ms.every((m) => m.enabled)).toBe(true);
   });
 });

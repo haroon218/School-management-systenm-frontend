@@ -1,3 +1,4 @@
+import { PRODUCT_MODULES, inPlan } from '../../../shared/data/modules';
 import type { PlanOffer, Subscription } from './subscription.models';
 
 const PLANS: PlanOffer[] = [
@@ -48,5 +49,10 @@ export function demoSubscription(now = new Date()): Subscription {
     ],
     staff: 86,
     plans: structuredClone(PLANS),
+    // Growth, plus the campus-life modules (M15–M21) switched on as add-ons.
+    modules: PRODUCT_MODULES.map((m) => {
+      const plan = !!m.core || inPlan(PLANS[1].features, m.code);
+      return { code: m.code, name: m.name, core: !!m.core, in_plan: plan, enabled: true };
+    }),
   };
 }

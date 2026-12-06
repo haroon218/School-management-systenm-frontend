@@ -7,6 +7,7 @@ import {
   meterHint,
   meterTone,
   moduleCount,
+  moduleKind,
   perMonthMinor,
   trialDaysLeft,
   usedPct,
@@ -68,5 +69,14 @@ describe('subscription models', () => {
     expect(s.usage.filter((m) => meterTone(m) !== 'primary').map((m) => m.key)).toEqual([
       'sms_credits',
     ]);
+  });
+
+  it('sorts modules into plan, add-on and off', () => {
+    const m = { code: 'M16', name: 'Library', core: false };
+    expect(moduleKind({ ...m, in_plan: true, enabled: true })).toBe('plan');
+    expect(moduleKind({ ...m, in_plan: false, enabled: true })).toBe('addon');
+    expect(moduleKind({ ...m, in_plan: true, enabled: false })).toBe('off');
+    const demo = demoSubscription(NOW).modules!;
+    expect(demo.filter((x) => moduleKind(x) === 'addon')).toHaveLength(7);
   });
 });

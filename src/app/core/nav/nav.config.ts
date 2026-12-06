@@ -7,7 +7,7 @@ export interface NavItem {
   link: string;
   /** Visible if the user holds ANY of these (empty = everyone). */
   permissions?: string[];
-  /** Product module code (docs/product/MODULES.md) — used for plan feature gating later. */
+  /** Product module code (docs/product/MODULES.md): hidden when the school's plan doesn't include it. */
   module?: string;
   /** Shown only to these account types (permissions are then ignored), e.g. the family portal. */
   userTypes?: UserType[];
@@ -18,11 +18,14 @@ export function navVisible(
   i: NavItem,
   userType: UserType | undefined,
   canAny: (p: string[]) => boolean,
+  modules?: string[],
 ): boolean {
   // Platform admins have no school: only the platform console's items apply.
   if (userType === 'platform_admin') {
     return (i.permissions ?? []).some((p) => p.startsWith('platform.')) && canAny(i.permissions!);
   }
+  // Modules outside the school's plan are hidden (the backend drops their permissions too; D084).
+  if (i.module && modules && !modules.includes(i.module)) return false;
   return i.userTypes ? !!userType && i.userTypes.includes(userType) : canAny(i.permissions ?? []);
 }
 

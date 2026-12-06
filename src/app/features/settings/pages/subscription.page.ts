@@ -19,12 +19,14 @@ import {
   meterHint,
   meterTone,
   moduleCount,
+  moduleKind,
   perMonthMinor,
   trialDaysLeft,
   usedPct,
   yearlySavingPct,
   type MeterTone,
   type PlanOffer,
+  type SchoolModule,
   type UsageKey,
   type UsageMeter,
 } from '../data-access/subscription.models';
@@ -87,6 +89,12 @@ export class SubscriptionPage {
   protected readonly tight = computed(() =>
     (this.sub()?.usage ?? []).filter((m) => meterTone(m) !== 'primary'),
   );
+  /** Modules grouped for the "What's included" grid: plan first, then add-ons, then the rest. */
+  protected readonly moduleGroups = computed(() => {
+    const ms = this.sub()?.modules ?? [];
+    const of = (k: string) => ms.filter((m) => moduleKind(m) === k);
+    return { plan: of('plan'), addon: of('addon'), off: of('off') };
+  });
   protected readonly bestSaving = computed(() =>
     Math.max(0, ...(this.sub()?.plans ?? []).map(yearlySavingPct)),
   );
@@ -106,6 +114,8 @@ export class SubscriptionPage {
     const one = limit === 1;
     return k === 'students' ? (one ? 'student' : 'students') : one ? 'branch' : 'branches';
   }
+  protected kind = moduleKind;
+  protected trackModule = (m: SchoolModule) => m.code;
   protected isCurrent = (p: PlanOffer) => p.code === this.sub()?.plan.code;
   protected meterLabel(m: UsageMeter): string {
     const lim = m.limit < 0 ? 'unlimited' : formatAmount(m.key, m.limit);

@@ -7,10 +7,12 @@ import {
   type PlatformAnalytics,
   type PlatformTenant,
   type PlatformTenantDetail,
+  type ModuleState,
   type StatusEvent,
   type TenantStatus,
   TRANSITIONS,
 } from './platform.models';
+import { PRODUCT_MODULES, inPlan } from '../../../shared/data/modules';
 
 /** Demo plans: the seeded USD plans plus a regional PKR plan, so MRR shows two currencies. */
 export const DEMO_PLANS: Plan[] = [
@@ -324,6 +326,33 @@ const PEOPLE = ['Pat Platform', 'Rehan Q.', 'Billing bot'];
 interface DemoState {
   tenants: PlatformTenant[];
   history: Record<string, StatusEvent[]>;
+  overrides: Record<string, Record<string, NonNullable<ModuleState['override']>>>;
+}
+
+/** Modules of each demo plan ("*" = all), mirroring the seeded plans. */
+const PLAN_FEATURES: Record<string, string[]> = {
+  trial: ['*'],
+  starter: ['M00', 'M01', 'M02', 'M03', 'M04', 'M06', 'M07', 'M08', 'M12', 'M23'],
+  growth: 'M00 M01 M02 M03 M04 M05 M06 M07 M08 M09 M10 M11 M12 M13 M14 M22 M23 M24'.split(' '),
+  enterprise: ['*'],
+};
+PLAN_FEATURES['starter-pk'] = PLAN_FEATURES['starter'];
+
+function modulesOf(t: PlatformTenant, over: DemoState['overrides'][string] = {}): ModuleState[] {
+  const plan = PLAN_FEATURES[t.plan.code] ?? ['*'];
+  return PRODUCT_MODULES.map((m) => {
+    const core = !!m.core;
+    const listed = core || inPlan(plan, m.code);
+    const o = core ? null : (over[m.code] ?? null);
+    return {
+      code: m.code,
+      name: m.name,
+      core,
+      in_plan: listed,
+      enabled: o ? o.enabled : listed,
+      override: o ? structuredClone(o) : null,
+    };
+  });
 }
 
 let state: DemoState | null = null;
@@ -366,7 +395,22 @@ function build(now: Date): DemoState {
   });
   tenants.forEach((t) => refresh(t, now));
   tenants.sort((x, y) => y.created_at.localeCompare(x.created_at));
-  return { tenants, history };
+  // Greenfield runs the campus-life modules as add-ons; one school has its library switched off.
+  const overrides: DemoState['overrides'] = {};
+  const by = (slug: string) => tenants.find((t) => t.slug === slug)?.id;
+  const green = by('greenfield');
+  if (green) {
+    overrides[green] = {};
+    for (const code of ['M15', 'M16', 'M17', 'M18', 'M19', 'M20', 'M21']) {
+      overrides[green][code] = {
+        enabled: true,
+        reason: 'Campus life bundle',
+        set_by: PEOPLE[0],
+        updated_at: new Date(now.getTime() - 40 * DAY).toISOString(),
+      };
+    }
+  }
+  return { tenants, history, overrides };
 }
 
 const SUB: Partial<Record<TenantStatus, string>> = {
@@ -417,7 +461,33 @@ export function demoTenant(id: string): PlatformTenantDetail | null {
     ...structuredClone(t),
     history: structuredClone(s.history[id] ?? []),
     next_statuses: TRANSITIONS[t.status] ?? [],
+    modules: modulesOf(t, s.overrides[id]),
   };
+}
+
+/** Switches a module for one school; enabled null hands it back to the plan. */
+export function demoSetModule(
+  id: string,
+  code: string,
+  enabled: boolean | null,
+  reason: string,
+  now = new Date(),
+): PlatformTenantDetail {
+  const s = demo(now);
+  if (!s.tenants.some((t) => t.id === id)) throw new Error('School not found.');
+  const m = PRODUCT_MODULES.find((x) => x.code === code);
+  if (!m) throw new Error('Unknown module.');
+  if (m.core) throw new Error(`${m.name} is part of every plan and can't be switched off.`);
+  const over = (s.overrides[id] ??= {});
+  if (enabled === null) delete over[code];
+  else
+    over[code] = {
+      enabled,
+      reason: reason.trim() || null,
+      set_by: 'Pat Platform',
+      updated_at: now.toISOString(),
+    };
+  return demoTenant(id)!;
 }
 
 export function demoAnalytics(now = new Date()): PlatformAnalytics {
