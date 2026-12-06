@@ -16,12 +16,12 @@ test('demo family: messages and notifications', async ({ page }) => {
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByTestId('message')).toHaveCount(4);
   await expect(page.getByTestId('message').last()).toContainText('green readers');
-  await page.locator('m-thread-page ion-back-button').click();
+  await page.locator('m-thread-page ion-back-button:not(.ion-cloned-element)').click();
   await expect(page.locator('m-thread-page')).toHaveCount(0);
 
   // A new message about Ayesha goes to her class teacher.
   await page.getByRole('link', { name: 'New message' }).click();
-  await page.locator('ion-segment-button:visible', { hasText: 'Ayesha' }).click();
+  await page.locator('m-child-switcher button:visible', { hasText: 'Ayesha' }).click();
   await expect(page.getByTestId('msg-to')).toContainText('Mr. Bilal Ahmed');
   await page.getByRole('textbox', { name: 'Subject (optional)' }).fill('Sports kit');
   await page.getByRole('textbox', { name: 'Message' }).fill('Does Ayesha need her kit on Friday?');

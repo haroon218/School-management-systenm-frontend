@@ -7,10 +7,31 @@
 @import '@ionic/angular/css/flex-utils.css';
 @import '@ionic/angular/css/display.css';
 @import '@ionic/angular/css/palettes/dark.system.css';
+@import '@fontsource-variable/plus-jakarta-sans/wght.css';
 @import '../../../src/styles/tokens.css';
 
+/* ── Foundation ─────────────────────────────────────────────────────────── */
 :root {
-  --ion-font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --m-font:
+    'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    sans-serif;
+  --ion-font-family: var(--m-font);
+
+  --m-radius: 20px;
+  --m-radius-sm: 14px;
+  --m-shadow:
+    0 1px 2px hsl(var(--shadow-color) / 0.06), 0 8px 24px -6px hsl(var(--shadow-color) / 0.12);
+  --m-shadow-lg:
+    0 2px 4px hsl(var(--shadow-color) / 0.08), 0 18px 40px -12px hsl(var(--shadow-color) / 0.28);
+  --m-hero:
+    radial-gradient(
+      120% 90% at 100% 0%,
+      oklch(0.62 0.2 calc(var(--brand-h) + 40)) 0%,
+      transparent 55%
+    ),
+    linear-gradient(150deg, var(--primary-500) 0%, var(--primary-700) 55%, var(--primary-900) 100%);
+  --m-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
   --ion-color-primary: var(--primary-600);
   --ion-color-primary-rgb: 91, 63, 209;
   --ion-color-primary-contrast: #fff;
@@ -18,28 +39,412 @@
   --ion-color-primary-shade: var(--primary-700);
   --ion-color-primary-tint: var(--primary-500);
   --ion-color-success: var(--success);
+  --ion-color-success-contrast: #fff;
   --ion-color-warning: var(--warning);
+  --ion-color-warning-contrast: #1c1405;
   --ion-color-danger: var(--danger);
+  --ion-color-danger-contrast: #fff;
   --ion-color-medium: var(--fg-muted);
+
+  --ion-background-color: var(--bg);
+  --ion-background-color-rgb: 248, 249, 252;
+  --ion-text-color: var(--fg);
+  --ion-text-color-rgb: 30, 33, 48;
+  --ion-item-background: var(--surface);
+  --ion-card-background: var(--surface);
+  --ion-toolbar-background: var(--bg);
+  --ion-toolbar-border-color: transparent;
+  --ion-tab-bar-background: color-mix(in oklch, var(--surface) 82%, transparent);
+  --ion-tab-bar-border-color: var(--border);
+  --ion-tab-bar-color: var(--fg-subtle);
+  --ion-tab-bar-color-selected: var(--primary-600);
+  --ion-border-color: var(--border);
+  --ion-item-border-color: var(--border);
+  --ion-placeholder-color: var(--fg-subtle);
 }
 
-/* Light surfaces follow the tokens; dark mode uses Ionic's system palette. */
-@media (prefers-color-scheme: light) {
-  :root {
+/* Dark mode: the same tokens' dark steps (tokens.css `.dark`), chosen by the system setting. */
+@media (prefers-color-scheme: dark) {
+  :root,
+  :root.ios,
+  :root.md {
     --ion-background-color: var(--bg);
     --ion-text-color: var(--fg);
     --ion-item-background: var(--surface);
     --ion-card-background: var(--surface);
-    --ion-toolbar-background: var(--surface);
-    --ion-tab-bar-background: var(--surface);
-    --ion-border-color: var(--border);
+    --ion-toolbar-background: var(--bg);
+    --ion-tab-bar-background: color-mix(in oklch, var(--surface) 82%, transparent);
+    --ion-color-success: var(--success);
+    --ion-color-warning: var(--warning);
+    --ion-color-danger: var(--danger);
+    --ion-color-medium: var(--fg-muted);
+    --bg: oklch(0.15 0.014 265);
+    --surface: oklch(0.205 0.016 265);
+    --surface-2: oklch(0.24 0.018 265);
+    --surface-3: oklch(0.29 0.02 265);
+    --fg: oklch(0.95 0.008 265);
+    --fg-muted: oklch(0.74 0.015 265);
+    --fg-subtle: oklch(0.6 0.015 265);
+    --border: oklch(0.3 0.016 265);
+    --border-strong: oklch(0.38 0.02 265);
+    --success-soft: oklch(0.32 0.07 155);
+    --warning-soft: oklch(0.34 0.07 75);
+    --danger-soft: oklch(0.32 0.09 25);
+    --info-soft: oklch(0.32 0.07 235);
+    --shadow-color: 265 40% 2%;
+    --ion-background-color-rgb: 20, 22, 32;
+    --ion-text-color-rgb: 236, 238, 245;
+    --ion-tab-bar-color-selected: var(--primary-300);
+    --ion-color-primary: var(--primary-400);
+    --ion-color-primary-shade: var(--primary-500);
+    --ion-color-primary-tint: var(--primary-300);
+    color-scheme: dark;
   }
 }
 
+body {
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.005em;
+}
+
+/* ── Ionic surfaces ─────────────────────────────────────────────────────── */
+ion-toolbar {
+  --padding-start: 8px;
+  --padding-end: 8px;
+}
+ion-title {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+ion-title[size='large'] {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+ion-tab-bar {
+  backdrop-filter: saturate(180%) blur(18px);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  padding-top: 4px;
+  height: 60px;
+}
+ion-tab-button {
+  --ripple-color: transparent;
+  font-weight: 600;
+}
+ion-tab-button ion-icon {
+  font-size: 23px;
+  transition: transform 0.25s var(--m-ease);
+}
+ion-tab-button.tab-selected ion-icon {
+  transform: translateY(-1px) scale(1.06);
+}
+ion-tab-button ion-label {
+  font-size: 11px;
+  letter-spacing: 0;
+}
+ion-list[inset],
+ion-list.list-inset {
+  border-radius: var(--m-radius);
+  box-shadow: var(--m-shadow);
+  margin-inline: 16px;
+}
+ion-list-header {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+ion-item {
+  --padding-start: 16px;
+  --inner-padding-end: 14px;
+  --min-height: 56px;
+  font-size: 15px;
+}
+ion-item h2 {
+  font-weight: 650;
+  font-size: 15.5px !important;
+}
+ion-card {
+  border-radius: var(--m-radius);
+  box-shadow: var(--m-shadow);
+  margin-inline: 16px;
+}
+ion-badge {
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+}
+ion-button {
+  --border-radius: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+ion-button[size='large'],
+ion-button.m-cta {
+  --padding-top: 16px;
+  --padding-bottom: 16px;
+  min-height: 52px;
+  font-size: 16px;
+}
+ion-segment {
+  --background: var(--surface-3);
+  border-radius: 12px;
+  padding: 2px;
+}
+ion-segment-button {
+  --indicator-color: var(--surface);
+  --indicator-box-shadow: var(--m-shadow);
+  --border-radius: 10px;
+  --color: var(--fg-muted);
+  --color-checked: var(--fg);
+  font-weight: 650;
+  text-transform: none;
+  letter-spacing: 0;
+  min-height: 34px;
+}
+ion-skeleton-text {
+  --background: var(--surface-3);
+  --background-rgb: 200, 204, 216;
+}
+
+/* ── Building blocks shared by the pages ────────────────────────────────── */
 .muted {
   color: var(--ion-color-medium);
 }
-
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* A soft card. */
+.m-card {
+  display: block;
+  background: var(--surface);
+  border-radius: var(--m-radius);
+  box-shadow: var(--m-shadow);
+  padding: 16px;
+  color: inherit;
+  text-decoration: none;
+}
+a.m-card,
+button.m-card {
+  transition:
+    transform 0.18s var(--m-ease),
+    box-shadow 0.18s var(--m-ease);
+  cursor: pointer;
+  border: 0;
+  font: inherit;
+  text-align: inherit;
+  width: 100%;
+}
+a.m-card:active,
+button.m-card:active {
+  transform: scale(0.98);
+}
+
+/* The branded gradient panel at the top of a screen. */
+.m-hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--m-hero);
+  color: #fff;
+  border-radius: 0 0 28px 28px;
+  padding: 8px 20px 24px;
+}
+.m-hero::after {
+  content: '';
+  position: absolute;
+  inset: auto -40px -70px auto;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  border: 28px solid rgb(255 255 255 / 0.07);
+  pointer-events: none;
+}
+.m-hero.m-card {
+  border-radius: var(--m-radius);
+  box-shadow: var(--m-shadow-lg);
+}
+.m-hero .m-kicker {
+  color: rgb(255 255 255 / 0.78);
+}
+
+/* Section heading above a group. */
+.m-section {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 24px 20px 10px;
+}
+.m-section h3 {
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+.m-section a,
+.m-section button {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ion-color-primary);
+  text-decoration: none;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+.m-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  margin: 0;
+}
+.m-figure {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0 0;
+}
+
+/* Rounded-square icon on a soft tone. */
+.m-chip {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  font-size: 20px;
+  background: var(--chip-bg, var(--primary-50));
+  color: var(--chip-fg, var(--primary-600));
+}
+.m-chip.sm {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  font-size: 18px;
+}
+ion-item .m-chip[slot='start'] {
+  margin-inline-end: 14px;
+}
+
+/* Status pill. */
+.m-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 6px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--chip-bg, var(--surface-3));
+  color: var(--chip-fg, var(--fg-muted));
+}
+.m-pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.m-pill.plain::before {
+  display: none;
+}
+
+/* Tones for .m-chip / .m-pill (status colours with their soft backgrounds). */
+.tone-primary {
+  --chip-bg: var(--primary-50);
+  --chip-fg: var(--primary-600);
+}
+.tone-success {
+  --chip-bg: var(--success-soft);
+  --chip-fg: oklch(0.5 0.14 155);
+}
+.tone-warning {
+  --chip-bg: var(--warning-soft);
+  --chip-fg: oklch(0.52 0.13 65);
+}
+.tone-danger {
+  --chip-bg: var(--danger-soft);
+  --chip-fg: var(--danger);
+}
+.tone-info {
+  --chip-bg: var(--info-soft);
+  --chip-fg: oklch(0.5 0.14 235);
+}
+.tone-medium {
+  --chip-bg: var(--surface-3);
+  --chip-fg: var(--fg-muted);
+}
+.tone-pink {
+  --chip-bg: oklch(0.95 0.04 350);
+  --chip-fg: oklch(0.55 0.18 350);
+}
+.tone-teal {
+  --chip-bg: oklch(0.95 0.04 190);
+  --chip-fg: oklch(0.5 0.1 190);
+}
+@media (prefers-color-scheme: dark) {
+  .tone-primary {
+    --chip-bg: oklch(0.32 0.08 var(--brand-h));
+    --chip-fg: var(--primary-200);
+  }
+  .tone-success {
+    --chip-fg: oklch(0.82 0.13 155);
+  }
+  .tone-warning {
+    --chip-fg: oklch(0.85 0.12 80);
+  }
+  .tone-danger {
+    --chip-fg: oklch(0.8 0.13 25);
+  }
+  .tone-info {
+    --chip-fg: oklch(0.82 0.1 235);
+  }
+  .tone-pink {
+    --chip-bg: oklch(0.32 0.08 350);
+    --chip-fg: oklch(0.85 0.1 350);
+  }
+  .tone-teal {
+    --chip-bg: oklch(0.32 0.06 190);
+    --chip-fg: oklch(0.85 0.08 190);
+  }
+}
+
+/* A thin progress bar. */
+.m-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.m-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--chip-fg, var(--primary-500));
+  transition: width 0.6s var(--m-ease);
+}
+
+/* Entrance: content rises in, staggered by --i. Off for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .m-rise {
+    animation: m-rise 0.45s var(--m-ease) both;
+    animation-delay: calc(var(--i, 0) * 45ms);
+  }
+}
+@keyframes m-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }

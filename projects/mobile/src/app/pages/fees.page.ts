@@ -2,16 +2,9 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  IonBadge,
-  IonCard,
-  IonCardContent,
   IonContent,
   IonHeader,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonListHeader,
-  IonNote,
+  IonIcon,
   IonRefresher,
   IonRefresherContent,
   IonTitle,
@@ -36,16 +29,9 @@ import { INVOICE_STATUS, PAY_MODE, invoiceState, todayISO } from '../data/labels
     DatePipe,
     EmptyState,
     ErrorState,
-    IonBadge,
-    IonCard,
-    IonCardContent,
     IonContent,
     IonHeader,
-    IonItem,
-    IonLabel,
-    IonList,
-    IonListHeader,
-    IonNote,
+    IonIcon,
     IonRefresher,
     IonRefresherContent,
     IonTitle,
@@ -56,93 +42,126 @@ import { INVOICE_STATUS, PAY_MODE, invoiceState, todayISO } from '../data/labels
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ion-header>
+    <ion-header class="ion-no-border" [translucent]="true">
       <ion-toolbar>
         <ion-title>Fees</ion-title>
       </ion-toolbar>
-      <ion-toolbar>
-        <m-child-switcher />
-      </ion-toolbar>
     </ion-header>
-    <ion-content>
+    <ion-content [fullscreen]="true">
+      <ion-header collapse="condense" class="ion-no-border">
+        <ion-toolbar>
+          <ion-title size="large">Fees</ion-title>
+        </ion-toolbar>
+      </ion-header>
       <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
         <ion-refresher-content />
       </ion-refresher>
+      <m-child-switcher />
       @if (error(); as err) {
         <m-error title="Couldn't load fees" [message]="err" (retry)="load()" />
       } @else if (fees(); as f) {
-        <ion-card data-testid="fee-summary">
-          <ion-card-content>
-            @if (f.balance_minor > 0) {
-              <p class="caption">To pay</p>
-              <p class="amount" data-testid="fee-balance">{{ f.balance_minor | money }}</p>
+        <section class="m-hero m-card balance m-rise" data-testid="fee-summary">
+          @if (f.balance_minor > 0) {
+            <p class="m-kicker">To pay</p>
+            <p class="m-figure big" data-testid="fee-balance">{{ f.balance_minor | money }}</p>
+            <div class="facts">
               @if (f.overdue_minor > 0) {
-                <p class="overdue" data-testid="fee-overdue">
+                <span class="fact hot" data-testid="fee-overdue">
                   {{ f.overdue_minor | money }} is overdue
-                </p>
+                </span>
               }
               @if (f.next_due) {
-                <p class="caption">Next due {{ f.next_due | date: 'd MMM y' }}</p>
+                <span class="fact">Next due {{ f.next_due | date: 'd MMM y' }}</span>
               }
-            } @else {
-              <p class="caption">All paid</p>
-              <p class="amount" data-testid="fee-balance">Nothing to pay</p>
-            }
-            @if (f.available_credit_minor > 0) {
-              <p class="caption" data-testid="fee-credit">
-                {{ f.available_credit_minor | money }} paid in advance{{
-                  f.balance_minor > 0 ? ' already taken off' : ''
-                }}
-              </p>
-            }
-          </ion-card-content>
-        </ion-card>
+            </div>
+          } @else {
+            <p class="m-kicker">All paid</p>
+            <p class="m-figure big" data-testid="fee-balance">Nothing to pay</p>
+          }
+          @if (paidShare(f); as share) {
+            <div class="progress">
+              <div class="track"><span [style.width.%]="share.pct"></span></div>
+              <div class="legend">
+                <span>{{ share.paid | money }} paid</span>
+                <span>{{ share.pct }}% of {{ share.total | money }}</span>
+              </div>
+            </div>
+          }
+          @if (f.available_credit_minor > 0) {
+            <p class="credit" data-testid="fee-credit">
+              {{ f.available_credit_minor | money }} paid in advance{{
+                f.balance_minor > 0 ? ' already taken off' : ''
+              }}
+            </p>
+          }
+        </section>
 
-        <ion-list>
-          <ion-list-header><ion-label>Invoices</ion-label></ion-list-header>
-          @for (i of f.invoices; track i.id) {
+        <div class="m-section">
+          <h3>Invoices</h3>
+          <span class="muted count">{{ f.invoices.length }}</span>
+        </div>
+        <div class="stack">
+          @for (i of f.invoices; track i.id; let n = $index) {
             @let st = state(i);
-            <ion-item
-              button
-              detail
+            <a
+              class="m-card row m-rise"
+              [style.--i]="n + 1"
               [routerLink]="['/tabs/fees/invoices', i.id]"
               [attr.data-testid]="'invoice-' + i.number"
             >
-              <ion-label>
-                <h2>{{ i.period_label }}</h2>
-                <p>{{ i.number }} · due {{ i.due_date | date: 'd MMM' }}</p>
-              </ion-label>
-              <div slot="end" class="end">
-                <span>{{ (i.balance_minor > 0 ? i.balance_minor : i.net_minor) | money }}</span>
-                <ion-badge [color]="status[st].tone">{{ status[st].label }}</ion-badge>
-              </div>
-            </ion-item>
+              <span class="m-chip" [class]="'tone-' + status[st].tone">
+                <ion-icon name="document-text-outline" aria-hidden="true" />
+              </span>
+              <span class="main">
+                <strong>{{ i.period_label }}</strong>
+                <span class="muted">{{ i.number }} · due {{ i.due_date | date: 'd MMM' }}</span>
+              </span>
+              <span class="end">
+                <strong class="tabular">{{
+                  (i.balance_minor > 0 ? i.balance_minor : i.net_minor) | money
+                }}</strong>
+                <span class="m-pill" [class]="'tone-' + status[st].tone">{{
+                  status[st].label
+                }}</span>
+              </span>
+            </a>
           } @empty {
-            <ion-item lines="none"><ion-note>No invoices yet.</ion-note></ion-item>
+            <p class="none muted">No invoices yet.</p>
           }
-        </ion-list>
+        </div>
 
-        <ion-list>
-          <ion-list-header><ion-label>Receipts</ion-label></ion-list-header>
+        <div class="m-section">
+          <h3>Receipts</h3>
+          <span class="muted count">{{ f.payments.length }}</span>
+        </div>
+        <div class="stack">
           @for (p of f.payments; track p.id) {
-            <ion-item
-              button
-              detail
+            <a
+              class="m-card row"
               [routerLink]="['/tabs/fees/receipts', p.id]"
               [attr.data-testid]="'receipt-' + p.receipt_no"
             >
-              <ion-label>
-                <h2>{{ p.amount_minor | money }}</h2>
-                <p>{{ p.receipt_no }} · {{ mode(p.mode) }} · {{ p.paid_at | date: 'd MMM y' }}</p>
-              </ion-label>
+              <span
+                class="m-chip"
+                [class]="p.status === 'reversed' ? 'tone-medium' : 'tone-success'"
+              >
+                <ion-icon name="checkmark-circle" aria-hidden="true" />
+              </span>
+              <span class="main">
+                <strong class="tabular">{{ p.amount_minor | money }}</strong>
+                <span class="muted">{{ mode(p.mode) }} · {{ p.paid_at | date: 'd MMM y' }}</span>
+              </span>
               @if (p.status === 'reversed') {
-                <ion-badge slot="end" color="medium">Reversed</ion-badge>
+                <span class="m-pill tone-medium">Reversed</span>
+              } @else {
+                <ion-icon class="go" name="chevron-forward" aria-hidden="true" />
               }
-            </ion-item>
+            </a>
           } @empty {
-            <ion-item lines="none"><ion-note>No payments yet.</ion-note></ion-item>
+            <p class="none muted">No payments yet.</p>
           }
-        </ion-list>
+        </div>
+        <div class="pad"></div>
       } @else if (children.list()?.length === 0) {
         <m-empty
           icon="person-circle-outline"
@@ -154,29 +173,7 @@ import { INVOICE_STATUS, PAY_MODE, invoiceState, todayISO } from '../data/labels
       }
     </ion-content>
   `,
-  styles: `
-    .caption {
-      color: var(--ion-color-medium);
-      margin: 0;
-    }
-    .amount {
-      font-size: 28px;
-      font-weight: 700;
-      color: var(--ion-text-color);
-      margin: 4px 0;
-    }
-    .overdue {
-      color: var(--ion-color-danger);
-      font-weight: 600;
-      margin: 0 0 4px;
-    }
-    .end {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 4px;
-    }
-  `,
+  styleUrl: './fees.page.css',
 })
 export class FeesPage {
   protected readonly children = inject(Children);
@@ -195,6 +192,15 @@ export class FeesPage {
 
   protected state(i: MyFees['invoices'][number]) {
     return invoiceState(i, this.today);
+  }
+
+  /** How much of the year's invoices (not cancelled) has been paid. */
+  protected paidShare(f: MyFees): { paid: number; total: number; pct: number } | null {
+    const live = f.invoices.filter((i) => i.status !== 'void' && i.status !== 'draft');
+    const total = live.reduce((t, i) => t + i.net_minor, 0);
+    if (total <= 0) return null;
+    const paid = live.reduce((t, i) => t + (i.net_minor - Math.max(0, i.balance_minor)), 0);
+    return { paid, total, pct: Math.round((paid / total) * 100) };
   }
 
   protected mode(m: string): string {

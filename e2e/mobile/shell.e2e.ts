@@ -15,7 +15,7 @@ test('demo family: home, notices and sign out', async ({ page }) => {
   await expect(page.getByTestId('child-card')).toContainText('Ahmed Khan');
 
   // Two children: switch to Ayesha.
-  await page.locator('ion-segment-button', { hasText: 'Ayesha' }).click();
+  await page.locator('m-child-switcher button:visible', { hasText: 'Ayesha' }).click();
   await expect(page.getByTestId('child-card')).toContainText('Class 4 B');
 
   // The choice survives a reload (demo session and child are remembered on the device).

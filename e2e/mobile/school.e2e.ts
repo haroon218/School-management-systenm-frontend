@@ -5,14 +5,15 @@ test('demo family: timetable and results', async ({ page }) => {
   await page.goto('/login');
   await page.getByRole('button', { name: 'Explore the demo' }).click();
   await expect(page).toHaveURL(/\/tabs\/home$/);
-  await page.locator('ion-segment-button', { hasText: 'Ahmed' }).click();
+  await page.locator('m-child-switcher button:visible', { hasText: 'Ahmed' }).click();
 
   // Timetable: pick Wednesday; five lessons.
   await page.getByText('Timetable', { exact: true }).click();
   await page.locator('ion-segment-button', { hasText: /^Wed/ }).click();
   await expect(page.locator('[data-testid^="lesson-"]')).toHaveCount(5);
   await expect(page.getByTestId('lesson-P1')).toContainText('08:00–08:40');
-  await page.locator('ion-back-button:visible').click();
+  await page.locator('m-timetable-page ion-back-button:not(.ion-cloned-element)').click();
+  await expect(page.locator('m-timetable-page')).toHaveCount(0);
 
   // Results: the mid-term with its subjects.
   await page.getByText('Results', { exact: true }).click();

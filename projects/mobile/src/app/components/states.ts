@@ -8,10 +8,12 @@ import { IonButton, IonIcon, IonSkeletonText } from '@ionic/angular';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="state" role="alert">
-      <ion-icon name="alert-circle-outline" color="danger" aria-hidden="true" />
+      <div class="halo tone-danger">
+        <ion-icon name="alert-circle-outline" aria-hidden="true" />
+      </div>
       <h2>{{ title() }}</h2>
       <p class="muted">{{ message() }}</p>
-      <ion-button fill="outline" size="small" (click)="retry.emit()">Try again</ion-button>
+      <ion-button fill="solid" size="small" (click)="retry.emit()">Try again</ion-button>
     </div>
   `,
   styleUrl: './states.css',
@@ -29,7 +31,7 @@ export class ErrorState {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="state">
-      <ion-icon [name]="icon()" color="medium" aria-hidden="true" />
+      <div class="halo tone-primary"><ion-icon [name]="icon()" aria-hidden="true" /></div>
       <h2>{{ title() }}</h2>
       @if (message()) {
         <p class="muted">{{ message() }}</p>
@@ -51,8 +53,15 @@ export class EmptyState {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="skeleton" aria-busy="true" aria-label="Loading">
+      <ion-skeleton-text animated class="hero" />
       @for (r of rows; track r) {
-        <ion-skeleton-text animated [style.width.%]="r" />
+        <div class="row">
+          <ion-skeleton-text animated class="dot" />
+          <div class="lines">
+            <ion-skeleton-text animated [style.width.%]="r" />
+            <ion-skeleton-text animated [style.width.%]="r - 30" />
+          </div>
+        </div>
       }
     </div>
   `,
@@ -61,9 +70,30 @@ export class EmptyState {
       padding: 16px;
     }
     ion-skeleton-text {
-      height: 18px;
-      margin-bottom: 14px;
-      border-radius: 6px;
+      height: 14px;
+      margin: 0 0 8px;
+      border-radius: 7px;
+    }
+    .hero {
+      height: 132px;
+      border-radius: 20px;
+      margin-bottom: 20px;
+    }
+    .row {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .dot {
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      flex: none;
+      margin: 0;
+    }
+    .lines {
+      flex: 1;
     }
   `,
 })

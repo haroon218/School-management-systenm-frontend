@@ -1,0 +1,234 @@
+.top {
+  padding-top: calc(env(safe-area-inset-top) + 12px);
+  padding-bottom: 64px;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.school {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 650;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+  font-size: 22px;
+}
+.dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--danger);
+  border: 2px solid var(--primary-700);
+  font-size: 11px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+h1 {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 4px 0 16px;
+}
+.child {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+  padding: 14px;
+  border-radius: 20px;
+  background: rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  backdrop-filter: blur(8px);
+}
+.who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.who strong {
+  font-size: 17px;
+  font-weight: 750;
+}
+.who span {
+  font-size: 13.5px;
+  color: rgb(255 255 255 / 0.75);
+}
+.today {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 750;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+  white-space: nowrap;
+}
+.today::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dot, rgb(255 255 255 / 0.6));
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--dot, #fff) 30%, transparent);
+}
+.is-success {
+  --dot: oklch(0.8 0.17 155);
+}
+.is-warning {
+  --dot: oklch(0.85 0.15 80);
+}
+.is-danger {
+  --dot: oklch(0.72 0.2 25);
+}
+
+.glance {
+  position: relative;
+  z-index: 1;
+  margin: -48px 16px 0;
+  display: grid;
+  gap: 12px;
+}
+.att {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: var(--m-shadow-lg);
+}
+.pct {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.att-text {
+  flex: 1;
+  min-width: 0;
+}
+.att-text h2 {
+  font-size: 17px;
+  font-weight: 750;
+  margin: 2px 0;
+}
+.att-text p.muted {
+  font-size: 13px;
+  margin: 0;
+}
+.go {
+  color: var(--fg-subtle);
+  font-size: 18px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 140px;
+}
+.tile .m-chip {
+  margin-bottom: 12px;
+}
+.val {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.val small {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--fg-muted);
+  letter-spacing: 0;
+}
+.sub {
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+.flag {
+  position: absolute;
+  top: 16px;
+  right: 14px;
+}
+.shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding: 0 16px;
+}
+.sc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 4px 12px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--m-shadow);
+  color: var(--fg);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 650;
+}
+.sc .m-chip {
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  font-size: 22px;
+}
+.notice {
+  width: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 16px;
+}
+.n-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.n-text strong {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.n-text span {
+  font-size: 13px;
+}
+.end {
+  height: 24px;
+}
