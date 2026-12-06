@@ -3,9 +3,13 @@ import {
   assignedTeacher,
   type BellSchedule,
   cellPeriod,
+  clashText,
+  type Conflict,
+  conflictText,
   conflictsByCell,
   gridDays,
   gridRowCount,
+  loadSummary,
   mainSchedule,
   scheduleErrors,
   slotKey,
@@ -99,5 +103,44 @@ describe('timetable models', () => {
     expect(errs).toContain('Pick at least one day.');
     expect(errs).toContain('P2 overlaps P1.');
     expect(errs).toContain('P3 must end after it starts.');
+  });
+});
+
+describe('teacher limits (5.12)', () => {
+  const base: Conflict = {
+    weekday: 1,
+    period_id: 'p',
+    kind: 'teacher',
+    other_section_id: 's2',
+    other_class_name: 'Grade 2',
+    other_section_name: 'B',
+    other_period_name: 'P3',
+  } as Conflict;
+
+  it('describes clashes and limit breaks', () => {
+    expect(conflictText(base)).toBe('Teacher is busy with Grade 2 · B (P3)');
+    expect(conflictText({ ...base, kind: 'room' })).toContain('Room is busy');
+    const lim = { ...base, kind: 'max_periods', other_section_id: null, detail: 'Over 4 a day.' };
+    expect(conflictText(lim as Conflict)).toBe('Over 4 a day.');
+    expect(conflictText({ ...lim, detail: undefined } as Conflict)).toContain('limit');
+  });
+
+  it('counts clashes by kind', () => {
+    expect(clashText([])).toBe('');
+    expect(clashText([base])).toBe('1 clash with other sections');
+    expect(clashText([base, base, { ...base, kind: 'unavailable' } as Conflict])).toBe(
+      '2 clashes with other sections · 1 teacher limit broken',
+    );
+  });
+
+  it('summarises a teacher’s week against their maximum', () => {
+    const load = [0, 4, 5, 3, 0, 2, 0];
+    expect(loadSummary({ load, max_periods_per_day: null })).toEqual({
+      week: 14,
+      peak: 5,
+      over: false,
+    });
+    expect(loadSummary({ load, max_periods_per_day: 4 }).over).toBe(true);
+    expect(loadSummary({ load, max_periods_per_day: 5 }).over).toBe(false);
   });
 });

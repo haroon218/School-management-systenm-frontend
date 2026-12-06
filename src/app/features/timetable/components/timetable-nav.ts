@@ -34,6 +34,7 @@ export class TimetableNav {
     { label: 'Sections', link: '/timetable', perm: VIEW, exact: true },
     { label: 'Teachers', link: '/timetable/teachers', perm: VIEW },
     { label: 'Rooms', link: '/timetable/rooms', perm: VIEW },
+    { label: 'Teacher limits', link: '/timetable/limits', perm: VIEW },
     { label: 'Substitutions', link: '/timetable/substitutions', perm: SUBS_VIEW },
     { label: 'Bell schedules', link: '/timetable/bell-schedules', perm: VIEW },
   ];

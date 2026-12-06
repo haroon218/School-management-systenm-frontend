@@ -26,6 +26,13 @@ const routes: Routes = [
     loadComponent: () => import('./pages/week.page').then((m) => m.WeekPage),
   },
   {
+    path: 'limits',
+    title: 'Teacher limits',
+    canMatch: [permissionGuard],
+    data: { permissions: VIEW },
+    loadComponent: () => import('./pages/teacher-limits.page').then((m) => m.TeacherLimitsPage),
+  },
+  {
     path: 'substitutions',
     title: 'Substitutions',
     canMatch: [permissionGuard],

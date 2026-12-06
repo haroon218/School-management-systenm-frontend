@@ -80,14 +80,85 @@ export interface TimetableVersion {
   slots?: Slot[];
 }
 
+/** A lesson breaking a hard rule: a clash with another section, or a teacher's limit (D088). */
 export interface Conflict {
   weekday: number;
   period_id: string;
-  kind: 'teacher' | 'room';
-  other_section_id: string;
+  kind: 'teacher' | 'room' | 'max_periods' | 'unavailable';
+  other_section_id: string | null;
   other_section_name: string;
   other_class_name: string;
   other_period_name: string;
+  /** Set for max_periods / unavailable. */
+  detail?: string;
+}
+
+/** One line explaining a clash. */
+export function conflictText(c: Conflict): string {
+  if (c.kind === 'max_periods' || c.kind === 'unavailable')
+    return c.detail ?? 'Breaks a teacher’s limit.';
+  return `${c.kind === 'teacher' ? 'Teacher' : 'Room'} is busy with ${c.other_class_name} · ${c.other_section_name} (${c.other_period_name})`;
+}
+
+/** "2 clashes with other sections · 1 teacher limit" — the clash count by kind. */
+export function clashText(cs: readonly Conflict[]): string {
+  const limits = cs.filter((c) => c.kind === 'max_periods' || c.kind === 'unavailable').length;
+  const clashes = cs.length - limits;
+  const parts: string[] = [];
+  if (clashes) parts.push(`${clashes} clash${clashes === 1 ? '' : 'es'} with other sections`);
+  if (limits) parts.push(`${limits} teacher limit${limits === 1 ? '' : 's'} broken`);
+  return parts.join(' · ');
+}
+
+// ── Teacher limits and generation (5.12, D088) ─────────────────────────
+
+export interface Unavailable {
+  weekday: number;
+  period_id: string;
+  period_name: string;
+  start_time: string;
+  end_time: string;
+}
+
+export interface TeacherConstraint {
+  employee_id: string;
+  full_name: string;
+  employee_code: string;
+  teaches: boolean;
+  max_periods_per_day: number | null;
+  note: string | null;
+  unavailable: Unavailable[];
+  /** Published lessons per weekday, index 0 = Sunday. */
+  load: number[];
+}
+
+export interface ConstraintInput {
+  academic_year_id: string;
+  max_periods_per_day: number | null;
+  note: string | null;
+  unavailable: { weekday: number; period_id: string }[];
+}
+
+export type GenerateMode = 'fill' | 'replace';
+
+export interface GenerateResult {
+  timetable: SectionTimetable;
+  placed: number;
+  unplaced: { subject_id: string; subject_name: string; missing: number; reason: string }[];
+  no_teacher: string[];
+  no_targets: boolean;
+  duration_ms: number;
+}
+
+/** The busiest day's lessons and whether any day goes over the limit. */
+export function loadSummary(c: Pick<TeacherConstraint, 'load' | 'max_periods_per_day'>): {
+  week: number;
+  peak: number;
+  over: boolean;
+} {
+  const week = c.load.reduce((a, b) => a + b, 0);
+  const peak = Math.max(0, ...c.load);
+  return { week, peak, over: c.max_periods_per_day != null && peak > c.max_periods_per_day };
 }
 
 export interface SubjectLoad {
@@ -217,7 +288,9 @@ export const TIMETABLE_ERRORS: Record<string, string> = {
   period_in_use: 'A period you removed or turned into a break has lessons or attendance registers.',
   schedule_in_use: 'Timetables or attendance registers use this schedule.',
   name_taken: 'A schedule with this name already exists.',
-  timetable_conflicts: 'Some lessons clash with other sections. Resolve the clashes first.',
+  timetable_conflicts:
+    'Some lessons clash with other sections or break a teacher’s limits. Resolve them first.',
+  no_bell_schedule: 'Set up a bell schedule for this branch and year first.',
   timetable_empty: 'Add lessons before publishing.',
   no_draft: 'There is no draft to publish.',
   academic_year_closed: 'This academic year is closed.',

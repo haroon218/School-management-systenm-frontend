@@ -10,7 +10,7 @@ import type {
   SlotInput,
   SubjectLoad,
 } from '../data-access/timetable.models';
-import { WEEKDAY_NAMES } from '../data-access/timetable.models';
+import { WEEKDAY_NAMES, conflictText } from '../data-access/timetable.models';
 
 export interface CellDrawerData {
   day: number;
@@ -45,8 +45,7 @@ export type CellDrawerResult = SlotInput | 'clear' | undefined;
           @for (c of data.conflicts; track $index) {
             <li class="flex gap-2">
               <ui-icon name="circle-alert" [size]="16" class="mt-0.5 shrink-0" />
-              {{ c.kind === 'teacher' ? 'Teacher' : 'Room' }} is busy with
-              {{ c.other_class_name }} · {{ c.other_section_name }} ({{ c.other_period_name }})
+              {{ text(c) }}
             </li>
           }
         </ul>
@@ -125,6 +124,7 @@ export class CellDrawer {
   protected readonly data = inject<CellDrawerData>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<CellDrawerResult>>(DialogRef);
   protected readonly names = WEEKDAY_NAMES;
+  protected readonly text = conflictText;
   protected readonly subject = signal(this.data.value?.subject_id ?? '');
   protected readonly teacher = signal(this.data.value?.employee_id ?? '');
   protected readonly room = signal(this.data.value?.room_id ?? '');

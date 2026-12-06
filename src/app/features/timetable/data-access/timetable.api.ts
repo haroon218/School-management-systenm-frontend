@@ -9,6 +9,10 @@ import { TimetableDemoBackend } from './timetable.demo';
 import type {
   BellSchedule,
   Candidate,
+  ConstraintInput,
+  GenerateMode,
+  GenerateResult,
+  TeacherConstraint,
   Lookups,
   ScheduleInput,
   SectionTimetable,
@@ -155,6 +159,32 @@ export class TimetableApi {
     return (
       this.demo((d) => d.removeSubstitution(id)) ??
       this.req<SubstitutionDay>('DELETE', `/timetable/substitutions/${id}`)
+    );
+  }
+
+  // ── Teacher limits and generation (5.12) ──────────────────────────────
+
+  teacherConstraints(branchId: string, yearId: string): Observable<TeacherConstraint[]> {
+    return (
+      this.demo((d) => d.teacherConstraints(branchId, yearId)) ??
+      this.req<TeacherConstraint[]>('GET', '/timetable/teacher-constraints', undefined, {
+        branch_id: branchId,
+        academic_year_id: yearId,
+      })
+    );
+  }
+
+  setTeacherConstraint(employeeId: string, input: ConstraintInput): Observable<TeacherConstraint> {
+    return (
+      this.demo((d) => d.setTeacherConstraint(employeeId, input)) ??
+      this.req<TeacherConstraint>('PUT', `/timetable/teacher-constraints/${employeeId}`, input)
+    );
+  }
+
+  generate(sectionId: string, mode: GenerateMode): Observable<GenerateResult> {
+    return (
+      this.demo((d) => d.generate(sectionId, mode)) ??
+      this.req<GenerateResult>('POST', `/timetable/sections/${sectionId}/generate`, { mode })
     );
   }
 }

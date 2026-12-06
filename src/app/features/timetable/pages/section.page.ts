@@ -31,13 +31,17 @@ import {
   todayIso,
 } from '../../../shared/ui';
 import { CellDrawer, type CellDrawerData, type CellDrawerResult } from '../components/cell.drawer';
+import { GenerateDialog, type GenerateDialogData } from '../components/generate.dialog';
 import { PublishDialog, type PublishDialogData } from '../components/publish.dialog';
 import { MANAGE, TimetableNav } from '../components/timetable-nav';
 import { WeekGrid, type WeekCell } from '../components/week-grid';
 import { TimetableApi } from '../data-access/timetable.api';
 import {
   assignedTeacher,
+  clashText,
   conflictsByCell,
+  type GenerateMode,
+  type GenerateResult,
   type Lookups,
   type SectionTimetable,
   type SlotInput,
@@ -94,6 +98,17 @@ import {
               Cancel
             </button>
           }
+          <button
+            uiButton
+            variant="outline"
+            icon="sparkles"
+            [disabled]="dirty() || !!busy()"
+            [loading]="busy() === 'generate'"
+            [attr.title]="dirty() ? 'Save or discard your changes first' : null"
+            (click)="generate()"
+          >
+            Generate
+          </button>
           <button
             uiButton
             variant="outline"
@@ -181,10 +196,7 @@ import {
             @if (dirty()) {
               <span>Unsaved changes — save to check clashes.</span>
             } @else if (d.conflicts.length) {
-              <span class="text-danger"
-                >{{ d.conflicts.length }} clash{{ d.conflicts.length === 1 ? '' : 'es' }} with other
-                sections</span
-              >
+              <span class="text-danger">{{ clashSummary() }}</span>
             } @else if (d.draft) {
               <span>No clashes · saved {{ d.draft.updated_at | date: 'MMM d, h:mm a' }}</span>
             }
@@ -244,6 +256,83 @@ import {
               >
                 <ui-icon name="x" [size]="14" /> Clear cells
               </button>
+            </div>
+          </ui-card>
+        }
+
+        @if (report(); as r) {
+          <ui-card class="mb-4" data-testid="generate-report">
+            <div class="flex items-start gap-3">
+              <span
+                class="flex size-9 shrink-0 items-center justify-center rounded-lg"
+                [class]="
+                  r.no_targets
+                    ? 'bg-warning-soft text-warning'
+                    : r.unplaced.length
+                      ? 'bg-warning-soft text-warning'
+                      : 'bg-success-soft text-success'
+                "
+              >
+                <ui-icon
+                  [name]="r.no_targets || r.unplaced.length ? 'warning' : 'sparkles'"
+                  [size]="18"
+                />
+              </span>
+              <div class="min-w-0 flex-1">
+                @if (r.no_targets) {
+                  <h2 class="text-sm font-semibold text-fg">Nothing to generate</h2>
+                  <p class="mt-0.5 text-sm text-fg-muted">
+                    No subject of this class has its periods a week set. Add them to the class’s
+                    subjects, then try again.
+                  </p>
+                } @else {
+                  <h2 class="text-sm font-semibold text-fg">
+                    @if (r.unplaced.length) {
+                      Placed {{ r.placed }} lesson{{ r.placed === 1 ? '' : 's' }} ·
+                      {{ missingTotal() }} couldn’t fit
+                    } @else if (r.placed) {
+                      All {{ r.placed }} lesson{{ r.placed === 1 ? '' : 's' }} placed
+                    } @else {
+                      The week was already complete
+                    }
+                  </h2>
+                  <p class="mt-0.5 text-sm text-fg-muted">
+                    Saved as a draft in {{ r.duration_ms }} ms. Review the week, adjust any cell,
+                    then publish.
+                  </p>
+                  @if (r.unplaced.length) {
+                    <ul class="mt-3 divide-y divide-border rounded-lg border border-border">
+                      @for (u of r.unplaced; track u.subject_id) {
+                        <li class="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-sm">
+                          <span
+                            class="size-2.5 shrink-0 rounded-full"
+                            [class]="tone(u.subject_id)"
+                            aria-hidden="true"
+                          ></span>
+                          <span class="font-medium text-fg">{{ u.subject_name }}</span>
+                          <ui-badge tone="warning">{{ u.missing }} missing</ui-badge>
+                          <span class="basis-full text-xs text-fg-muted">{{ u.reason }}</span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                  @if (r.no_teacher.length) {
+                    <p class="mt-3 flex gap-1.5 text-xs text-fg-muted">
+                      <ui-icon name="info" [size]="14" class="mt-px shrink-0" />
+                      No teacher assigned yet: {{ r.no_teacher.join(', ') }}. Their lessons were
+                      placed without one.
+                    </p>
+                  }
+                }
+              </div>
+              <button
+                uiButton
+                variant="ghost"
+                size="icon"
+                icon="x"
+                aria-label="Dismiss"
+                (click)="report.set(null)"
+              ></button>
             </div>
           </ui-card>
         }
@@ -366,7 +455,8 @@ export class SectionTimetablePage {
   protected readonly working = signal(new Map<string, SlotInput>());
   protected readonly dirty = signal(false);
   protected readonly brush = signal<string | null>(null);
-  protected readonly busy = signal<'save' | 'publish' | 'discard' | null>(null);
+  protected readonly busy = signal<'save' | 'publish' | 'discard' | 'generate' | null>(null);
+  protected readonly report = signal<GenerateResult | null>(null);
   private seq = 0;
 
   protected readonly canEdit = computed(
@@ -386,6 +476,10 @@ export class SectionTimetablePage {
     this.editing() ? this.working() : toInputs(this.data()?.published?.slots ?? []),
   );
   protected readonly counts = computed(() => subjectCounts(this.working().values()));
+  protected readonly clashSummary = computed(() => clashText(this.data()?.conflicts ?? []));
+  protected readonly missingTotal = computed(() =>
+    (this.report()?.unplaced ?? []).reduce((n, u) => n + u.missing, 0),
+  );
   protected readonly clashes = computed(() => conflictsByCell(this.data()?.conflicts ?? []));
 
   constructor() {
@@ -415,6 +509,7 @@ export class SectionTimetablePage {
     this.editing.set(false);
     this.dirty.set(false);
     this.brush.set(null);
+    this.report.set(null);
     if (!id) return;
     try {
       const d = await firstValueFrom(this.api.section(id));
@@ -535,12 +630,44 @@ export class SectionTimetablePage {
       this.toast.success(
         'Draft saved',
         d.conflicts.length
-          ? `${d.conflicts.length} clash${d.conflicts.length === 1 ? '' : 'es'} to resolve before publishing`
-          : 'No clashes with other sections',
+          ? `${clashText(d.conflicts)} to resolve before publishing`
+          : 'No clashes with other sections or teacher limits',
       );
     } catch (e) {
       const p = toProblem(e);
       this.toast.error("Couldn't save the draft", TIMETABLE_ERRORS[p.code] ?? p.detail);
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  protected generate(): void {
+    const d = this.data();
+    if (!d || this.dirty()) return;
+    const target = d.subject_load.reduce((n, s) => n + (s.periods_per_week ?? 0), 0);
+    this.dialogs
+      .open<GenerateMode, GenerateDialogData, GenerateDialog>(GenerateDialog, {
+        sectionLabel: `${d.section.class_name} · ${d.section.name}`,
+        filled: this.working().size,
+        target,
+      })
+      .closed.subscribe((mode) => mode && void this.doGenerate(mode));
+  }
+
+  private async doGenerate(mode: GenerateMode): Promise<void> {
+    const id = this.section();
+    if (!id) return;
+    this.busy.set('generate');
+    this.report.set(null);
+    try {
+      const r = await firstValueFrom(this.api.generate(id, mode));
+      this.data.set(r.timetable);
+      this.edit(r.timetable);
+      this.brush.set(null);
+      this.report.set(r);
+    } catch (e) {
+      const p = toProblem(e);
+      this.toast.error("Couldn't generate the timetable", TIMETABLE_ERRORS[p.code] ?? p.detail);
     } finally {
       this.busy.set(null);
     }

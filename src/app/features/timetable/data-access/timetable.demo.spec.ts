@@ -101,4 +101,46 @@ describe('TimetableDemoBackend', () => {
     ).toBeNull();
     expect(d.substitutionDay('b-main', '2026-12-06').closed_reason).toBe('weekly_off');
   });
+
+  it('keeps teacher limits and flags lessons that break them', () => {
+    const d = new TimetableDemoBackend(TODAY);
+    const pt = d.teacherConstraints('b-main', 'y-2627').find((t) => t.employee_id === 'emp-t4');
+    expect(pt?.max_periods_per_day).not.toBeNull();
+    expect(pt?.unavailable.length).toBeGreaterThan(0);
+    const busiest = pt!.load.indexOf(Math.max(...pt!.load));
+    const saved = d.setTeacherConstraint('emp-t4', {
+      academic_year_id: 'y-2627',
+      max_periods_per_day: 1,
+      note: '  ',
+      unavailable: [],
+    });
+    expect(saved.note).toBeNull();
+    expect(saved.unavailable).toEqual([]);
+    expect(saved.load[busiest]).toBeGreaterThan(1);
+    expect(() =>
+      d.setTeacherConstraint('emp-t4', { ...saved, academic_year_id: 'y', max_periods_per_day: 0 }),
+    ).toThrow();
+  });
+
+  it('generates a clash-free draft from scratch and fills gaps', () => {
+    const d = new TimetableDemoBackend(TODAY);
+    const id = d.sections[0].id;
+    const r = d.generate(id, 'replace');
+    expect(r.placed).toBeGreaterThan(0);
+    expect(r.timetable.draft).not.toBeNull();
+    expect(r.timetable.conflicts).toEqual([]);
+    const slots = r.timetable.draft!.slots!;
+    const keys = new Set(slots.map((s) => `${s.weekday}|${s.period_id}`));
+    expect(keys.size).toBe(slots.length);
+    for (const load of r.timetable.subject_load) {
+      if (load.periods_per_week == null) continue;
+      const missing = r.unplaced.find((u) => u.subject_id === load.subject_id)?.missing ?? 0;
+      expect(slots.filter((s) => s.subject_id === load.subject_id).length + missing).toBe(
+        load.periods_per_week,
+      );
+    }
+    const again = d.generate(id, 'fill');
+    expect(again.placed).toBe(0);
+    expect(again.timetable.draft!.slots!.length).toBe(slots.length);
+  });
 });
