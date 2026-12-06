@@ -1,5 +1,13 @@
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { UiButton } from '../../shared/ui/button/button';
@@ -48,6 +56,33 @@ const TONE = {
   imports: [UiButton, UiIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (imp(); as i) {
+      <div
+        class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-primary-800 bg-primary-700 px-4 py-2 text-sm text-white sm:px-6 dark:bg-primary-900"
+        role="status"
+        data-testid="impersonation-banner"
+      >
+        <ui-icon name="shield" [size]="18" class="shrink-0" />
+        <p class="min-w-0 flex-1">
+          <span class="font-semibold">Support view</span>
+          <span class="text-white/85">
+            · {{ i.by }} is viewing {{ i.school }} as {{ i.as }}. Read-only.</span
+          >
+        </p>
+        <span class="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold tabular-nums"
+          >{{ i.left }} left</span
+        >
+        <button
+          uiButton
+          size="sm"
+          variant="outline"
+          class="border-white/40! bg-transparent! text-white! hover:bg-white/10!"
+          (click)="end()"
+        >
+          End session
+        </button>
+      </div>
+    }
     @for (n of notices(); track n.id) {
       <div
         class="flex items-start gap-3 border-b px-4 py-2.5 text-sm sm:px-6"
@@ -60,7 +95,7 @@ const TONE = {
           <span class="font-semibold">{{ n.title }}</span>
           <span class="opacity-90"> · {{ n.body }}</span>
         </p>
-        @if (n.dismissible) {
+        @if (n.dismissible && !imp()) {
           <button
             uiButton
             variant="ghost"
@@ -81,8 +116,32 @@ export class PlatformNotices {
   private readonly base = `${environment.apiUrl}/platform-announcements`;
   protected readonly tone = TONE;
   protected readonly notices = signal<PlatformNotice[]>([]);
+  private readonly now = signal(Date.now());
+
+  /** The support session, if this is one (D086), with the time left. */
+  protected readonly imp = computed(() => {
+    const me = this.auth.me();
+    const i = me?.impersonation;
+    if (!i) return null;
+    const ms = new Date(i.ends_at).getTime() - this.now();
+    const mins = Math.max(0, Math.ceil(ms / 60_000));
+    return {
+      by: i.by,
+      as: me!.full_name,
+      school: me!.tenant?.name ?? 'the school',
+      ms,
+      left: mins >= 60 ? '1 h' : `${mins} min`,
+    };
+  });
 
   constructor() {
+    const tick = setInterval(() => {
+      this.now.set(Date.now());
+      const i = this.imp();
+      if (i && i.ms <= 0) void this.auth.logout(); // the time box is up
+    }, 15_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(tick));
+
     // Reload when the user or school changes; families and the console get none.
     effect(() => {
       const me = this.auth.me();
@@ -100,6 +159,10 @@ export class PlatformNotices {
     } catch {
       this.notices.set([]);
     }
+  }
+
+  protected end(): void {
+    void this.auth.logout();
   }
 
   protected async dismiss(n: PlatformNotice): Promise<void> {

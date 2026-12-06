@@ -55,6 +55,9 @@
       </p>
     </div>
     <div class="flex flex-wrap gap-2">
+      @if (canImpersonate() && t.status !== 'cancelled' && t.status !== 'purged') {
+        <button uiButton variant="outline" icon="eye" (click)="viewAs()">View as…</button>
+      }
       @if (canPlan()) {
         <button uiButton variant="outline" icon="wallet" (click)="changePlan()">Change plan</button>
       }
@@ -307,6 +310,54 @@
         Changes reach signed-in staff within 15 minutes, when their session refreshes. Switching a
         module back to its plan default clears the override.
       </p>
+    </ui-card>
+  }
+
+  <!-- Support sessions (5.10) -->
+  @if (t.impersonations) {
+    <ui-card class="mt-6" data-testid="support-sessions">
+      <ui-card-header
+        title="Support sessions"
+        subtitle="Read-only “View as” sessions, newest first. Each is also in the school’s audit log."
+      />
+      @if (!t.impersonations.length) {
+        <p class="py-2 text-sm text-fg-muted">No one from Campus OS has viewed this school.</p>
+      } @else {
+        <ul class="divide-y divide-border">
+          @for (e of t.impersonations; track e.id) {
+            @let st = sessionState(e);
+            <li class="flex flex-wrap items-start gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
+              <span
+                class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg"
+                [class]="
+                  st === 'Live' ? 'bg-success/15 text-success' : 'bg-surface-2 text-fg-muted'
+                "
+              >
+                <ui-icon name="eye" [size]="15" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm text-fg">
+                  <span class="font-medium">{{ e.by }}</span>
+                  <span class="text-fg-muted"> viewed as </span>
+                  <span class="font-medium">{{ e.as }}</span>
+                </p>
+                <p class="mt-0.5 text-sm text-fg-muted">{{ e.reason }}</p>
+              </div>
+              <div class="shrink-0 text-right">
+                <p
+                  class="text-xs font-semibold"
+                  [class]="st === 'Live' ? 'text-success' : 'text-fg-muted'"
+                >
+                  {{ st }}
+                </p>
+                <p class="mt-0.5 text-xs text-fg-subtle">
+                  {{ e.created_at | date: 'd MMM y, HH:mm' }} · {{ e.minutes }} min
+                </p>
+              </div>
+            </li>
+          }
+        </ul>
+      }
     </ui-card>
   }
 }

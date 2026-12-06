@@ -68,11 +68,49 @@ export function moduleNote(m: ModuleState): string {
   );
 }
 
+/** A staff member or owner the console may view a school as (5.10, D086). */
+export interface SchoolMember {
+  membership_id: string;
+  name: string;
+  email: string | null;
+  user_type: 'owner' | 'staff';
+}
+
+/** A one-time code for the support tab (works once, for two minutes). */
+export interface ImpersonateCode {
+  code: string;
+  code_expires_at: string;
+  user_name: string;
+  minutes: number;
+}
+
+/** One support session in a school's history. */
+export interface ImpersonationEvent {
+  id: string;
+  by: string;
+  as: string;
+  reason: string;
+  minutes: number;
+  started_at: string | null;
+  expires_at: string | null;
+  ended_at: string | null;
+  created_at: string;
+}
+
+/** "Ended early", "Ran 30 min", "Live", "Link not used". */
+export function sessionState(e: ImpersonationEvent, now = new Date()): string {
+  if (!e.started_at) return 'Link not used';
+  if (e.ended_at) return 'Ended early';
+  if (e.expires_at && new Date(e.expires_at) > now) return 'Live';
+  return `Ran ${e.minutes} min`;
+}
+
 export interface PlatformTenantDetail extends PlatformTenant {
   history: StatusEvent[];
   next_statuses: TenantStatus[];
   /** Absent from older API versions. */
   modules?: ModuleState[];
+  impersonations?: ImpersonationEvent[];
 }
 
 export interface Plan {

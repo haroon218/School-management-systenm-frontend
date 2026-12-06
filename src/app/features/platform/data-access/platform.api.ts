@@ -14,6 +14,8 @@ import {
   DEMO_PLANS,
   demoAnalytics,
   demoChangePlan,
+  demoImpersonate,
+  demoMembers,
   demoSetModule,
   demoChangeStatus,
   demoTenant,
@@ -21,10 +23,12 @@ import {
 } from './platform.demo';
 import type {
   BillingCycle,
+  ImpersonateCode,
   Plan,
   PlatformAnalytics,
   PlatformTenant,
   PlatformTenantDetail,
+  SchoolMember,
   TenantStatus,
 } from './platform.models';
 
@@ -135,6 +139,28 @@ export class PlatformApi {
     if (this.auth.isDemo()) return pause(250).then(() => demoArchiveAnnouncement(id));
     const res = await firstValueFrom(
       this.http.post<ItemResponse<Announcement>>(`${this.base}/announcements/${id}/archive`, {}),
+    );
+    return res.data;
+  }
+
+  // ── Impersonation (5.10) ──────────────────────────────────────────────
+
+  async members(id: string): Promise<SchoolMember[]> {
+    if (this.auth.isDemo()) return pause(200).then(() => demoMembers(id));
+    return this.get(`/tenants/${id}/members`);
+  }
+
+  async impersonate(
+    id: string,
+    body: { membership_id: string | null; reason: string; minutes: number },
+  ): Promise<ImpersonateCode> {
+    if (this.auth.isDemo()) {
+      return pause(300).then(() =>
+        demoImpersonate(id, body.membership_id, body.reason, body.minutes),
+      );
+    }
+    const res = await firstValueFrom(
+      this.http.post<ItemResponse<ImpersonateCode>>(`${this.base}/tenants/${id}/impersonate`, body),
     );
     return res.data;
   }

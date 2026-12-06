@@ -28,6 +28,8 @@ export class AuthService {
   readonly me = signal<Me | null>(null);
   readonly isAuthenticated = computed(() => this.me() !== null);
   readonly isDemo = signal(false);
+  /** A read-only support session (D086): no refresh, and signing out only ends it. */
+  readonly impersonating = computed(() => !!this.me()?.impersonation);
   private readonly permissionSet = computed(() => new Set(this.me()?.permissions ?? []));
 
   get token(): string | null {
@@ -69,6 +71,8 @@ export class AuthService {
 
   /** Called once at startup: try to restore the session from the refresh cookie. */
   async restore(): Promise<void> {
+    // A support tab redeems its own one-time code; the browser's cookie is the admin's, not the school's.
+    if (location.pathname.startsWith('/impersonate')) return;
     if (await this.refresh()) {
       await this.loadMe().catch(() => this.clear());
     }
@@ -76,6 +80,7 @@ export class AuthService {
 
   /** Rotates the refresh cookie and gets a new access token. De-duplicates concurrent calls. */
   refresh(): Promise<boolean> {
+    if (this.impersonating()) return Promise.resolve(false);
     if (this.isDemo()) return Promise.resolve(true);
     this.refreshInFlight ??= firstValueFrom(
       this.http.post<{ data: TokenResponse }>(
@@ -97,6 +102,15 @@ export class AuthService {
   }
 
   async logout(): Promise<void> {
+    if (this.impersonating()) {
+      // Never /auth/logout here: that would revoke the support admin's own refresh cookie.
+      if (!this.isDemo()) {
+        await firstValueFrom(this.http.post(`${this.api}/impersonation/end`, {})).catch(() => null);
+      }
+      this.clear();
+      await this.router.navigateByUrl('/impersonate/ended');
+      return;
+    }
     if (!this.isDemo()) {
       await firstValueFrom(
         this.http.post(`${this.api}/auth/logout`, {}, { withCredentials: true }),

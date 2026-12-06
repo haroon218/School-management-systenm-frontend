@@ -7,7 +7,10 @@ import {
   type PlatformAnalytics,
   type PlatformTenant,
   type PlatformTenantDetail,
+  type ImpersonateCode,
+  type ImpersonationEvent,
   type ModuleState,
+  type SchoolMember,
   type StatusEvent,
   type TenantStatus,
   TRANSITIONS,
@@ -327,6 +330,7 @@ interface DemoState {
   tenants: PlatformTenant[];
   history: Record<string, StatusEvent[]>;
   overrides: Record<string, Record<string, NonNullable<ModuleState['override']>>>;
+  impersonations: Record<string, ImpersonationEvent[]>;
 }
 
 /** Modules of each demo plan ("*" = all), mirroring the seeded plans. */
@@ -410,7 +414,24 @@ function build(now: Date): DemoState {
       };
     }
   }
-  return { tenants, history, overrides };
+  const impersonations: DemoState['impersonations'] = {};
+  if (green) {
+    const t = (d: number, m = 0) => new Date(now.getTime() - d * DAY + m * 60_000).toISOString();
+    impersonations[green] = [
+      {
+        id: 'imp-1',
+        by: 'Rehan Q.',
+        as: 'Sana Malik',
+        reason: 'Ticket 4411: fee report totals differ from the ledger',
+        minutes: 30,
+        started_at: t(3),
+        expires_at: t(3, 30),
+        ended_at: t(3, 12),
+        created_at: t(3),
+      },
+    ];
+  }
+  return { tenants, history, overrides, impersonations };
 }
 
 const SUB: Partial<Record<TenantStatus, string>> = {
@@ -462,6 +483,57 @@ export function demoTenant(id: string): PlatformTenantDetail | null {
     history: structuredClone(s.history[id] ?? []),
     next_statuses: TRANSITIONS[t.status] ?? [],
     modules: modulesOf(t, s.overrides[id]),
+    impersonations: structuredClone(s.impersonations[id] ?? []),
+  };
+}
+
+/** Owners and staff of a demo school. */
+export function demoMembers(id: string): SchoolMember[] {
+  const t = demo().tenants.find((x) => x.id === id);
+  if (!t) throw new Error('School not found.');
+  const owner = t.slug === 'greenfield' ? 'Sana Malik' : `Owner of ${t.name.split(' ')[0]}`;
+  return [
+    { membership_id: `${id}-m1`, name: owner, email: `owner@${t.slug}.edu`, user_type: 'owner' },
+    {
+      membership_id: `${id}-m2`,
+      name: 'Bilal Ahmed',
+      email: `bilal@${t.slug}.edu`,
+      user_type: 'staff',
+    },
+    { membership_id: `${id}-m3`, name: 'Hina Raza', email: null, user_type: 'staff' },
+  ];
+}
+
+/** Starts a demo support session: the code opens the demo school in a new tab. */
+export function demoImpersonate(
+  id: string,
+  membershipId: string | null,
+  reason: string,
+  minutes: number,
+  now = new Date(),
+): ImpersonateCode {
+  if (!reason.trim()) throw new Error('Say why you need to view the school.');
+  const s = demo(now);
+  const m = demoMembers(id).find((x) =>
+    membershipId ? x.membership_id === membershipId : x.user_type === 'owner',
+  );
+  if (!m) throw new Error('Pick an active staff member of this school.');
+  (s.impersonations[id] ??= []).unshift({
+    id: `imp-${now.getTime()}`,
+    by: 'Pat Platform',
+    as: m.name,
+    reason: reason.trim(),
+    minutes,
+    started_at: now.toISOString(),
+    expires_at: new Date(now.getTime() + minutes * 60_000).toISOString(),
+    ended_at: null,
+    created_at: now.toISOString(),
+  });
+  return {
+    code: `demo-${minutes}-${now.getTime()}`,
+    code_expires_at: new Date(now.getTime() + 120_000).toISOString(),
+    user_name: m.name,
+    minutes,
   };
 }
 

@@ -3,6 +3,8 @@ import {
   demoAnalytics,
   demoChangePlan,
   demoChangeStatus,
+  demoImpersonate,
+  demoMembers,
   demoSetModule,
   demoTenant,
   demoTenants,
@@ -16,6 +18,8 @@ import {
   matches,
   moduleNote,
   monthlyMinor,
+  sessionState,
+  type ImpersonationEvent,
   type PlatformTenant,
   type StatusEvent,
 } from './platform.models';
@@ -211,5 +215,39 @@ describe('platform demo', () => {
       'M21',
     ]);
     expect(ms.every((m) => m.enabled)).toBe(true);
+  });
+
+  it('starts a support session as the owner by default and records it', () => {
+    const g = demoTenants().find((x) => x.slug === 'greenfield')!;
+    expect(demoMembers(g.id).map((m) => m.user_type)).toEqual(['owner', 'staff', 'staff']);
+    const before = demoTenant(g.id)!.impersonations!.length;
+    const c = demoImpersonate(g.id, null, 'Ticket 9', 15, NOW);
+    expect(c).toMatchObject({ user_name: 'Sana Malik', minutes: 15 });
+    expect(c.code).toMatch(/^demo-15-/);
+    const h = demoTenant(g.id)!.impersonations!;
+    expect(h).toHaveLength(before + 1);
+    expect(h[0]).toMatchObject({ by: 'Pat Platform', as: 'Sana Malik', reason: 'Ticket 9' });
+    expect(() => demoImpersonate(g.id, null, ' ', 15, NOW)).toThrow(/Say why/);
+  });
+});
+
+describe('support sessions', () => {
+  const e = (p: Partial<ImpersonationEvent>): ImpersonationEvent => ({
+    id: 'i',
+    by: 'Pat',
+    as: 'Sana',
+    reason: 'x',
+    minutes: 30,
+    started_at: iso(0),
+    expires_at: new Date(NOW.getTime() + 10 * 60_000).toISOString(),
+    ended_at: null,
+    created_at: iso(0),
+    ...p,
+  });
+  it('describes each session', () => {
+    expect(sessionState(e({}), NOW)).toBe('Live');
+    expect(sessionState(e({ ended_at: iso(0) }), NOW)).toBe('Ended early');
+    expect(sessionState(e({ expires_at: iso(1) }), NOW)).toBe('Ran 30 min');
+    expect(sessionState(e({ started_at: null }), NOW)).toBe('Link not used');
   });
 });

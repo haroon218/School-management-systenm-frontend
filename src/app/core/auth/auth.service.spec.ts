@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { AuthService } from './auth.service';
 import { DEMO_ME } from './demo-session';
 import { TenantContext } from './tenant-context';
@@ -56,5 +56,32 @@ describe('AuthService', () => {
     expect(auth.token).toBe('signup-tok');
     expect(auth.isAuthenticated()).toBe(true);
     expect(TestBed.inject(TenantContext).tenant()).toBeNull();
+  });
+
+  it('a support session never refreshes and ends without signing the admin out', async () => {
+    TestBed.inject(Router).resetConfig([{ path: '**', children: [] }]);
+    const auth = TestBed.inject(AuthService);
+    const http = TestBed.inject(HttpTestingController);
+    const done = auth.startSession({ access_token: 'imp-tok', expires_in: 900 });
+    http
+      .expectOne((r) => r.url.endsWith('/me'))
+      .flush({
+        data: {
+          ...DEMO_ME,
+          impersonation: { by: 'Pat Platform', ends_at: '2026-12-06T12:00:00Z' },
+        },
+      });
+    await done;
+    expect(auth.impersonating()).toBe(true);
+    expect(await auth.refresh()).toBe(false);
+    http.expectNone((r) => r.url.endsWith('/auth/refresh'));
+
+    const out = auth.logout();
+    http
+      .expectOne((r) => r.url.endsWith('/impersonation/end'))
+      .flush(null, { status: 204, statusText: '' });
+    await out;
+    http.expectNone((r) => r.url.endsWith('/auth/logout'));
+    expect(auth.isAuthenticated()).toBe(false);
   });
 });

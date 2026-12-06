@@ -25,6 +25,7 @@ import {
   UiStatCard,
   UiSwitch,
 } from '../../../shared/ui';
+import { ImpersonateDialog, type ImpersonateDialogData } from '../components/impersonate.dialog';
 import { PlanDialog, type PlanDialogData } from '../components/plan.dialog';
 import { StatusDialog, type StatusDialogData } from '../components/status.dialog';
 import {
@@ -34,6 +35,7 @@ import {
   daysUntil,
   dormant,
   moduleNote,
+  sessionState,
   type ModuleState,
   type PlatformTenantDetail,
   type TenantStatus,
@@ -72,6 +74,7 @@ export class PlatformTenantPage {
   private readonly api = inject(PlatformApi);
   protected readonly meta = STATUS_META;
   protected readonly moduleNote = moduleNote;
+  protected readonly sessionState = sessionState;
   /** Module code being switched. */
   protected readonly switching = signal<string | null>(null);
 
@@ -91,6 +94,7 @@ export class PlatformTenantPage {
 
   protected readonly canManage = computed(() => this.auth.can('platform.tenant.manage'));
   protected readonly canPlan = computed(() => this.auth.can('platform.plan.manage'));
+  protected readonly canImpersonate = computed(() => this.auth.can('platform.impersonate'));
 
   constructor() {
     effect(() => void this.store.load(this.id()));
@@ -145,6 +149,19 @@ export class PlatformTenantPage {
     this.toast.success(
       `${updated.name} is on ${updated.plan.name}, billed ${updated.billing_cycle}.`,
     );
+  }
+
+  /** "View as" a staff member in a new, read-only tab (5.10). */
+  protected async viewAs(): Promise<void> {
+    const tenant = this.store.tenant();
+    if (!tenant) return;
+    const ref = this.dialogs.open<boolean, ImpersonateDialogData, ImpersonateDialog>(
+      ImpersonateDialog,
+      { tenant },
+    );
+    if (await firstValueFrom(ref.closed)) {
+      this.store.set(await this.api.tenant(tenant.id));
+    }
   }
 
   /** Switches a module; landing back on the plan's default clears the override. */

@@ -92,6 +92,21 @@ export const routes: Routes = [
       import('./features/auth/pages/forgot-password.page').then((m) => m.ForgotPasswordPage),
   },
   {
+    // Public: the platform console's support tab (5.10, D086). Never guarded: it must not reuse the
+    // browser's (the admin's) session.
+    path: 'impersonate',
+    title: 'Support view',
+    loadComponent: () =>
+      import('./features/auth/pages/impersonate.page').then((m) => m.ImpersonatePage),
+  },
+  {
+    path: 'impersonate/ended',
+    title: 'Support view ended',
+    data: { ended: true },
+    loadComponent: () =>
+      import('./features/auth/pages/impersonate.page').then((m) => m.ImpersonatePage),
+  },
+  {
     // Public on purpose (no guestGuard): the emailed link must work even inside a signed-in browser.
     path: 'reset-password',
     title: 'Reset password',
