@@ -1,6 +1,7 @@
 import { addIcons } from 'ionicons';
 import {
   alertCircleOutline,
+  bookOutline,
   calendarOutline,
   checkmarkCircle,
   chevronBack,
@@ -8,9 +9,11 @@ import {
   documentTextOutline,
   ellipsisHorizontal,
   homeOutline,
+  linkOutline,
   logOutOutline,
   megaphoneOutline,
   personCircleOutline,
+  readerOutline,
   ribbonOutline,
   schoolOutline,
   timeOutline,
@@ -21,6 +24,7 @@ import {
 export function registerIcons(): void {
   addIcons({
     alertCircleOutline,
+    bookOutline,
     calendarOutline,
     checkmarkCircle,
     chevronBack,
@@ -28,9 +32,11 @@ export function registerIcons(): void {
     documentTextOutline,
     ellipsisHorizontal,
     homeOutline,
+    linkOutline,
     logOutOutline,
     megaphoneOutline,
     personCircleOutline,
+    readerOutline,
     ribbonOutline,
     schoolOutline,
     timeOutline,

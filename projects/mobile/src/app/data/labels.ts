@@ -1,4 +1,4 @@
-import type { AttendanceStatus, InvoiceStatus, ResultOutcome } from './family.models';
+import type { AttendanceStatus, InvoiceStatus, ResultOutcome, WorkStatus } from './family.models';
 
 /** Ionic colour names used for status badges. */
 export type Tone = 'success' | 'warning' | 'danger' | 'medium' | 'primary';
@@ -76,4 +76,13 @@ export const OUTCOME: Record<ResultOutcome, { label: string; tone: Tone }> = {
   fail: { label: 'Not passed', tone: 'danger' },
   compartment: { label: 'Re-sit', tone: 'warning' },
   withheld: { label: 'Withheld', tone: 'medium' },
+};
+
+export const WORK_STATUS: Record<WorkStatus, { label: string; tone: Tone }> = {
+  pending: { label: 'To do', tone: 'primary' },
+  missing: { label: 'Missing', tone: 'danger' },
+  submitted: { label: 'Handed in', tone: 'success' },
+  late: { label: 'Handed in late', tone: 'warning' },
+  graded: { label: 'Marked', tone: 'success' },
+  returned: { label: 'Returned', tone: 'warning' },
 };

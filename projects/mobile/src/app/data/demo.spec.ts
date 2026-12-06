@@ -84,4 +84,23 @@ describe('FamilyDemo', () => {
     expect(r.total_obtained).toBe(82 + 91 + 68 + 73);
     expect(code(() => d.result('nope'))).toBe('not_found');
   });
+
+  it('lists homework and hands in an answer once, not after marking', () => {
+    const d = new FamilyDemo();
+    const list = d.homeworkList('stu-1');
+    expect(list.map((h) => h.status)).toContain('graded');
+    expect(list.find((h) => h.id === 'hw-1')?.attachment_count).toBe(1);
+    const done = d.submit('hw-2', 'stu-1', 'We went to the zoo.');
+    expect(done.submission.status).toBe('submitted');
+    expect(done.submission.content).toBe('We went to the zoo.');
+    expect(code(() => d.submit('hw-3', 'stu-1', 'again'))).toBe('already_graded');
+    expect(code(() => d.homework('hw-4', 'stu-1'))).toBe('not_found');
+  });
+
+  it('shares materials and refuses demo files', () => {
+    const d = new FamilyDemo();
+    expect(d.materials('stu-1').map((m) => m.kind)).toEqual(['file', 'link', 'note']);
+    expect(d.materials('stu-5')).toEqual([]);
+    expect(code(() => d.fileLink('f-m-1'))).toBe('demo_file');
+  });
 });

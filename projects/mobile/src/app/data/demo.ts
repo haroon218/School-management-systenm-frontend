@@ -7,7 +7,11 @@ import type {
   Invoice,
   InvoiceSummary,
   MyAttendance,
+  FileLink,
   MyFees,
+  MyHomework,
+  MyHomeworkSummary,
+  MyMaterial,
   MyResult,
   MyTimetable,
   Notice,
@@ -510,5 +514,201 @@ export class FamilyDemo {
     const r = this.resultList.find((x) => x.id === id);
     if (!r) throw fail(404, 'not_found', 'Result not found.');
     return r.detail;
+  }
+
+  private readonly hw: (MyHomework & { student_id: string })[] = [
+    this.makeHomework(
+      'hw-1',
+      'stu-1',
+      'Maths',
+      'Number bonds to 20',
+      2,
+      'Complete page 14 of the workbook. Show your working.',
+      10,
+    ),
+    this.makeHomework(
+      'hw-2',
+      'stu-1',
+      'English',
+      'My weekend — a short paragraph',
+      1,
+      'Write five sentences about your weekend.',
+      null,
+    ),
+    this.makeHomework(
+      'hw-3',
+      'stu-1',
+      'Science',
+      'Parts of a plant',
+      -3,
+      'Label the drawing and colour it.',
+      10,
+      {
+        status: 'graded',
+        content: 'Done in the notebook.',
+        marks: 9,
+        feedback: 'Neat labels — well done!',
+      },
+    ),
+    this.makeHomework(
+      'hw-4',
+      'stu-5',
+      'Maths',
+      'Fractions worksheet',
+      3,
+      'Questions 1–12 on the sheet.',
+      20,
+    ),
+  ];
+
+  private makeHomework(
+    id: string,
+    studentId: string,
+    subject: string,
+    title: string,
+    dueDays: number,
+    description: string,
+    maxMarks: number | null,
+    done?: { status: 'graded'; content: string; marks: number; feedback: string },
+  ): MyHomework & { student_id: string } {
+    const k = this.kids.find((c) => c.student_id === studentId)!;
+    const due = new Date();
+    due.setDate(due.getDate() + dueDays);
+    due.setHours(20, 0, 0, 0);
+    return {
+      id,
+      student_id: studentId,
+      subject_name: subject,
+      section_name: k.section_name ?? '',
+      class_name: k.class_name ?? '',
+      title,
+      description,
+      assigned_on: day(Math.min(dueDays, 0) - 3),
+      due_at: due.toISOString(),
+      max_marks: maxMarks,
+      allow_late: false,
+      attachments:
+        id === 'hw-1'
+          ? [
+              {
+                id: 'f-hw-1',
+                file_name: 'number-bonds.pdf',
+                mime: 'application/pdf',
+                size_bytes: 182000,
+              },
+            ]
+          : [],
+      submission: {
+        status: done?.status ?? 'pending',
+        submitted_at: done ? iso(4, 18) : null,
+        late: false,
+        content: done?.content ?? null,
+        attachments: [],
+        marks: done?.marks ?? null,
+        feedback: done?.feedback ?? null,
+        graded_at: done ? iso(2, 12) : null,
+      },
+      can_submit: !done && dueDays >= 0,
+    };
+  }
+
+  homeworkList(studentId: string): MyHomeworkSummary[] {
+    this.kid(studentId);
+    return this.hw
+      .filter((h) => h.student_id === studentId)
+      .sort((a, b) => b.due_at.localeCompare(a.due_at))
+      .map((h) => ({
+        id: h.id,
+        subject_name: h.subject_name,
+        title: h.title,
+        assigned_on: h.assigned_on,
+        due_at: h.due_at,
+        max_marks: h.max_marks,
+        allow_late: h.allow_late,
+        attachment_count: h.attachments.length,
+        status: h.submission.status,
+        submitted_at: h.submission.submitted_at,
+        marks: h.submission.marks,
+      }));
+  }
+
+  homework(id: string, studentId: string): MyHomework {
+    const h = this.hw.find((x) => x.id === id && x.student_id === studentId);
+    if (!h) throw fail(404, 'not_found', 'Homework not found.');
+    const { student_id: _s, ...rest } = h;
+    return rest;
+  }
+
+  submit(id: string, studentId: string, content: string): MyHomework {
+    const h = this.hw.find((x) => x.id === id && x.student_id === studentId);
+    if (!h) throw fail(404, 'not_found', 'Homework not found.');
+    if (h.submission.status === 'graded')
+      throw fail(409, 'already_graded', 'This work has been graded; it can’t be changed now.');
+    if (!h.can_submit)
+      throw fail(422, 'past_due', 'The due time has passed and late work isn’t accepted.');
+    h.submission = {
+      ...h.submission,
+      status: 'submitted',
+      submitted_at: new Date().toISOString(),
+      content: content || null,
+    };
+    return this.homework(id, studentId);
+  }
+
+  private readonly mats: (MyMaterial & { student_id: string })[] = [
+    {
+      id: 'm-1',
+      student_id: 'stu-1',
+      subject_id: 'sub-maths',
+      subject_name: 'Maths',
+      title: 'Counting to 100 chart',
+      description: 'Print and stick it in the notebook.',
+      kind: 'file',
+      file: {
+        id: 'f-m-1',
+        file_name: 'hundred-chart.pdf',
+        mime: 'application/pdf',
+        size_bytes: 96000,
+      },
+      url: null,
+      body: null,
+      created_at: iso(6),
+    },
+    {
+      id: 'm-2',
+      student_id: 'stu-1',
+      subject_id: 'sub-eng',
+      subject_name: 'English',
+      title: 'Phonics songs',
+      description: null,
+      kind: 'link',
+      file: null,
+      url: 'https://example.com/phonics',
+      body: null,
+      created_at: iso(10),
+    },
+    {
+      id: 'm-3',
+      student_id: 'stu-1',
+      subject_id: 'sub-sci',
+      subject_name: 'Science',
+      title: 'Plant words to learn',
+      description: null,
+      kind: 'note',
+      file: null,
+      url: null,
+      body: 'Root, stem, leaf, flower, seed. Roots drink water; leaves make food from sunlight.',
+      created_at: iso(12),
+    },
+  ];
+
+  materials(studentId: string): MyMaterial[] {
+    this.kid(studentId);
+    return this.mats.filter((m) => m.student_id === studentId).map(({ student_id: _s, ...m }) => m);
+  }
+
+  /** Demo files have no real content. */
+  fileLink(id: string): FileLink {
+    throw fail(409, 'demo_file', `Files can’t be opened in the demo (${id}).`);
   }
 }

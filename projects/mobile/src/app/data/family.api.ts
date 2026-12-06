@@ -6,9 +6,13 @@ import type { Child } from '../core/models';
 import { Session } from '../core/session';
 import type { FamilyDemo } from './demo';
 import type {
+  FileLink,
   Invoice,
   MyAttendance,
   MyFees,
+  MyHomework,
+  MyHomeworkSummary,
+  MyMaterial,
   MyResult,
   MyTimetable,
   Notice,
@@ -117,5 +121,61 @@ export class FamilyApi {
   /** The report card PDF (not in demo mode). */
   reportCardPdf(id: string): Observable<Blob> {
     return this.http.get(`${this.api}/my/results/${id}/report-card.pdf`, { responseType: 'blob' });
+  }
+
+  homework(studentId: string): Observable<MyHomeworkSummary[]> {
+    return (
+      this.demo((d) => d.homeworkList(studentId)) ??
+      this.get<MyHomeworkSummary[]>('/my/homework', { student_id: studentId, limit: '100' }).pipe(
+        map((h) => h ?? []),
+      )
+    );
+  }
+
+  homeworkItem(id: string, studentId: string): Observable<MyHomework> {
+    return (
+      this.demo((d) => d.homework(id, studentId)) ??
+      this.get<MyHomework>(`/my/homework/${id}`, { student_id: studentId })
+    );
+  }
+
+  /** Hands in a written answer, keeping files already handed in (new files are added from the web portal). */
+  submitHomework(
+    id: string,
+    studentId: string,
+    content: string,
+    attachments: string[],
+  ): Observable<MyHomework> {
+    return (
+      this.demo((d) => d.submit(id, studentId, content)) ??
+      this.post<MyHomework>(`/my/homework/${id}/submission`, {
+        student_id: studentId,
+        content,
+        attachments,
+      })
+    );
+  }
+
+  homeworkFile(id: string, studentId: string, fileId: string): Observable<FileLink> {
+    return (
+      this.demo((d) => d.fileLink(fileId)) ??
+      this.get<FileLink>(`/my/homework/${id}/files/${fileId}`, { student_id: studentId })
+    );
+  }
+
+  materials(studentId: string): Observable<MyMaterial[]> {
+    return (
+      this.demo((d) => d.materials(studentId)) ??
+      this.get<MyMaterial[]>('/my/materials', { student_id: studentId, limit: '100' }).pipe(
+        map((m) => m ?? []),
+      )
+    );
+  }
+
+  materialFile(id: string, studentId: string): Observable<FileLink> {
+    return (
+      this.demo((d) => d.fileLink(id)) ??
+      this.get<FileLink>(`/my/materials/${id}/file`, { student_id: studentId })
+    );
   }
 }

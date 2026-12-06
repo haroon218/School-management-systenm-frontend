@@ -204,3 +204,67 @@ export interface StudentResult {
   published_at: string | null;
   subjects: ResultSubject[];
 }
+
+export type WorkStatus = 'pending' | 'missing' | 'submitted' | 'late' | 'graded' | 'returned';
+
+/** Homework as a family lists it (`/my/homework`). */
+export interface MyHomeworkSummary {
+  id: string;
+  subject_name: string;
+  title: string;
+  assigned_on: string;
+  due_at: string;
+  max_marks: number | null;
+  allow_late: boolean;
+  attachment_count: number;
+  status: WorkStatus;
+  submitted_at: string | null;
+  marks: number | null;
+}
+
+/** One homework with the child's submission (`/my/homework/{id}`). */
+export interface MyHomework {
+  id: string;
+  subject_name: string;
+  section_name: string;
+  class_name: string;
+  title: string;
+  description: string | null;
+  assigned_on: string;
+  due_at: string;
+  max_marks: number | null;
+  allow_late: boolean;
+  attachments: Attachment[];
+  submission: {
+    status: WorkStatus;
+    submitted_at: string | null;
+    late: boolean;
+    content: string | null;
+    attachments: Attachment[];
+    marks: number | null;
+    feedback: string | null;
+    graded_at: string | null;
+  };
+  can_submit: boolean;
+}
+
+/** A short-lived download link. */
+export interface FileLink {
+  file_name: string;
+  url: string;
+  expires_at: string;
+}
+
+/** A study material shared with the child's class (`/my/materials`). */
+export interface MyMaterial {
+  id: string;
+  subject_id: string;
+  subject_name: string;
+  title: string;
+  description: string | null;
+  kind: 'file' | 'link' | 'note';
+  file: Attachment | null;
+  url: string | null;
+  body: string | null;
+  created_at: string;
+}

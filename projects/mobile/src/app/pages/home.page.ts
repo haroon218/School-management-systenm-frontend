@@ -34,13 +34,14 @@ import { Children } from '../core/children';
 import { MoneyPipe } from '../core/money';
 import { Session } from '../core/session';
 import { FamilyApi } from '../data/family.api';
-import type { MyAttendance, MyFees, Notice } from '../data/family.models';
+import type { MyAttendance, MyFees, MyHomeworkSummary, Notice } from '../data/family.models';
 import { ATTENDANCE } from '../data/labels';
 
 interface Glance {
   attendance: MyAttendance | null;
   fees: MyFees | null;
   notice: Notice | null;
+  homework: MyHomeworkSummary[] | null;
 }
 
 /** The family's home: who the app is showing and where to go next. */
@@ -162,6 +163,18 @@ interface Glance {
               <ion-badge slot="end" color="danger">Overdue</ion-badge>
             }
           </ion-item>
+          <ion-item button detail routerLink="/tabs/home/homework" data-testid="glance-homework">
+            <ion-icon slot="start" name="book-outline" aria-hidden="true" />
+            <ion-label>
+              <h2>Homework</h2>
+              @if (g.homework; as hw) {
+                <p>{{ todo(hw) ? todo(hw) + ' to do' : 'Nothing to do' }}</p>
+              }
+            </ion-label>
+            @if (g.homework && todo(g.homework)) {
+              <ion-badge slot="end" color="primary">{{ todo(g.homework) }}</ion-badge>
+            }
+          </ion-item>
           <ion-item button detail routerLink="/tabs/home/timetable">
             <ion-icon slot="start" name="time-outline" aria-hidden="true" />
             <ion-label>Timetable</ion-label>
@@ -169,6 +182,10 @@ interface Glance {
           <ion-item button detail routerLink="/tabs/home/results">
             <ion-icon slot="start" name="ribbon-outline" aria-hidden="true" />
             <ion-label>Results</ion-label>
+          </ion-item>
+          <ion-item button detail routerLink="/tabs/home/materials">
+            <ion-icon slot="start" name="reader-outline" aria-hidden="true" />
+            <ion-label>Study materials</ion-label>
           </ion-item>
           <ion-item button detail routerLink="/tabs/notices" data-testid="glance-notice">
             <ion-icon slot="start" name="megaphone-outline" aria-hidden="true" />
@@ -202,7 +219,12 @@ export class HomePage {
   private readonly api = inject(FamilyApi);
   protected readonly att = ATTENDANCE;
   /** Today's mark, dues and the latest notice; each part shows when it arrives (a failed part stays blank). */
-  protected readonly glance = signal<Glance>({ attendance: null, fees: null, notice: null });
+  protected readonly glance = signal<Glance>({
+    attendance: null,
+    fees: null,
+    notice: null,
+    homework: null,
+  });
 
   constructor() {
     void this.children.load();
@@ -212,8 +234,12 @@ export class HomePage {
     });
   }
 
+  protected todo(hw: MyHomeworkSummary[]): number {
+    return hw.filter((h) => h.status === 'pending' || h.status === 'returned').length;
+  }
+
   private async loadGlance(studentId: string): Promise<void> {
-    this.glance.set({ attendance: null, fees: null, notice: null });
+    this.glance.set({ attendance: null, fees: null, notice: null, homework: null });
     const part = async <K extends keyof Glance>(key: K, p: Promise<Glance[K]>) => {
       try {
         const v = await p;
@@ -230,6 +256,7 @@ export class HomePage {
         'notice',
         firstValueFrom(this.api.notices()).then((n) => n[0] ?? null),
       ),
+      part('homework', firstValueFrom(this.api.homework(studentId))),
     ]);
   }
 
