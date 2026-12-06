@@ -41,6 +41,13 @@ export const ADMIN_NAV: NavSection[] = [
         link: '/dashboard',
         permissions: ['reports.dashboard.view'],
       },
+      {
+        label: 'My day',
+        icon: 'calendar-check',
+        link: '/today',
+        permissions: ['reports.dashboard.teacher'],
+        module: 'M23',
+      },
     ],
   },
   {

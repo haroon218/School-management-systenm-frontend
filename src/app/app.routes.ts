@@ -8,6 +8,7 @@ import { ADMIN_NAV, navVisible } from './core/nav/nav.config';
 /** Every nav item without a real route yet gets a lazy "coming soon" page, so navigation always works. */
 const IMPLEMENTED = new Set([
   '/dashboard',
+  '/today',
   '/settings',
   '/settings/users',
   '/academics',
@@ -130,6 +131,14 @@ export const routes: Routes = [
           import('./features/dashboard/pages/admin-dashboard.page').then(
             (m) => m.AdminDashboardPage,
           ),
+      },
+      {
+        path: 'today',
+        title: 'My day',
+        canMatch: [permissionGuard],
+        data: { permissions: ['reports.dashboard.teacher'] },
+        loadComponent: () =>
+          import('./features/dashboard/pages/teacher-day.page').then((m) => m.TeacherDayPage),
       },
       // Two lazy /settings entries: school setup (M02) first, then users/roles/audit (M01). A URL the first
       // one's children don't match falls through to the second.

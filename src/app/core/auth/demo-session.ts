@@ -20,6 +20,7 @@ export const DEMO_ME: Me = {
   tenants: [{ id: 'demo-tenant', slug: 'greenfield', name: 'Greenfield Grammar School' }],
   permissions: [
     'reports.dashboard.view',
+    'reports.dashboard.teacher',
     'students.student.view',
     'students.student.create',
     'students.student.update',
