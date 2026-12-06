@@ -36,6 +36,21 @@ const routes: Routes = [
     loadComponent: () =>
       import('./pages/platform-announcements.page').then((m) => m.PlatformAnnouncementsPage),
   },
+  {
+    path: 'support',
+    title: 'Support inbox',
+    canMatch: [permissionGuard],
+    data: { permissions: ['platform.support.manage'] },
+    loadComponent: () => import('./pages/platform-support.page').then((m) => m.PlatformSupportPage),
+  },
+  {
+    path: 'support/:id',
+    title: 'Support ticket',
+    canMatch: [permissionGuard],
+    data: { permissions: ['platform.support.manage'] },
+    loadComponent: () =>
+      import('./pages/platform-support-ticket.page').then((m) => m.PlatformSupportTicketPage),
+  },
 ];
 
 export default routes;

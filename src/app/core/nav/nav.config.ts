@@ -64,6 +64,13 @@ export const ADMIN_NAV: NavSection[] = [
         permissions: ['platform.announcement.manage'],
         module: 'M00',
       },
+      {
+        label: 'Support',
+        icon: 'inbox',
+        link: '/platform/support',
+        permissions: ['platform.support.manage'],
+        module: 'M00',
+      },
     ],
   },
   {
@@ -494,6 +501,13 @@ export const ADMIN_NAV: NavSection[] = [
           'school.subscription.view',
         ],
         module: 'M02',
+      },
+      {
+        label: 'Help & support',
+        icon: 'message-square',
+        link: '/support',
+        permissions: ['school.support.contact'],
+        module: 'M00',
       },
     ],
   },

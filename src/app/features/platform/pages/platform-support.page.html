@@ -1,0 +1,187 @@
+<ui-page-header
+  title="Support inbox"
+  description="Tickets from every school. Needs reply means a school is waiting on us."
+/>
+
+@if (store.error()) {
+  <ui-card>
+    <ui-empty-state
+      icon="circle-alert"
+      title="Couldn't load the inbox"
+      [description]="store.error()!"
+    >
+      <button uiButton variant="outline" (click)="store.load()">Try again</button>
+    </ui-empty-state>
+  </ui-card>
+} @else {
+  @let c = store.inbox()?.counts;
+  <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Summary">
+    <ui-stat-card
+      label="Needs reply"
+      icon="inbox"
+      tone="danger"
+      [value]="c ? c.open : '—'"
+      [loading]="!c"
+      [hint]="c && c.unread ? c.unread + ' unread' : 'All caught up'"
+    />
+    <ui-stat-card
+      label="Urgent"
+      icon="warning"
+      tone="warning"
+      [value]="c ? c.urgent : '—'"
+      [loading]="!c"
+      hint="Open urgent tickets"
+    />
+    <ui-stat-card
+      label="Waiting on schools"
+      icon="clock"
+      tone="info"
+      [value]="c ? c.answered : '—'"
+      [loading]="!c"
+      hint="We've replied"
+    />
+    <ui-stat-card
+      label="Resolved"
+      icon="circle-check"
+      tone="success"
+      [value]="c ? c.resolved : '—'"
+      [loading]="!c"
+      hint="All time"
+    />
+  </section>
+
+  <ui-card class="mt-6" flush>
+    <div
+      class="flex flex-col gap-3 border-b border-border px-4 pt-2 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <ui-tabs [tabs]="tabs()" [active]="store.view()" (activeChange)="setView($event)" />
+      <label class="relative mb-2 block w-full max-w-xs">
+        <span class="sr-only">Search tickets</span>
+        <ui-icon
+          name="search"
+          [size]="15"
+          class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-subtle"
+        />
+        <input
+          uiInput
+          type="search"
+          class="pl-9"
+          placeholder="Subject, school or #number"
+          [value]="store.q()"
+          (input)="store.setQuery($any($event.target).value)"
+          data-testid="inbox-search"
+        />
+      </label>
+    </div>
+
+    @if (!store.inbox()) {
+      <div class="flex flex-col gap-3 p-4">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <ui-skeleton class="h-20 rounded-lg" />
+        }
+      </div>
+    } @else if (!store.visible().length) {
+      <ui-empty-state
+        icon="inbox"
+        [title]="
+          store.q() ? 'No tickets match' : store.view() === 'open' ? 'Inbox zero' : 'Nothing here'
+        "
+        [description]="
+          store.q()
+            ? 'Try a school name, part of the subject, or a ticket number.'
+            : store.view() === 'open'
+              ? 'No school is waiting on us right now.'
+              : 'Tickets show here as schools raise them.'
+        "
+      />
+    } @else {
+      <ul class="divide-y divide-border" data-testid="inbox">
+        @for (t of store.visible(); track t.id) {
+          @let late = overdue(t);
+          <li>
+            <a
+              class="group relative flex items-center gap-4 py-4 pr-4 pl-5 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none"
+              [routerLink]="['/platform/support', t.id]"
+              [attr.data-testid]="'inbox-' + t.number"
+            >
+              @if (t.priority === 'urgent' && t.status !== 'resolved') {
+                <span
+                  class="absolute inset-y-3 left-0 w-1 rounded-r-full bg-danger"
+                  aria-hidden="true"
+                ></span>
+              }
+              <span class="relative">
+                <ui-avatar [name]="t.school?.name ?? ''" [size]="40" />
+                @if (t.unread) {
+                  <span
+                    class="absolute size-3 rounded-full bg-primary-600 ring-2 ring-surface"
+                    style="top: -2px; right: -2px"
+                    aria-label="Unread"
+                  ></span>
+                }
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="flex items-center gap-2">
+                  <span
+                    class="truncate text-sm text-fg"
+                    [class.font-semibold]="t.unread"
+                    [class.font-medium]="!t.unread"
+                  >
+                    {{ t.subject }}
+                  </span>
+                  @if (t.priority === 'urgent' && t.status !== 'resolved') {
+                    <ui-badge tone="danger">Urgent</ui-badge>
+                  }
+                </p>
+                <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-subtle">
+                  <span class="font-mono tabular-nums">{{ ref(t) }}</span>
+                  <span class="font-medium text-fg-muted">{{ t.school?.name }}</span>
+                  <span class="flex items-center gap-1"
+                    ><ui-icon [name]="category[t.category].icon" [size]="12" />
+                    {{ category[t.category].label }}</span
+                  >
+                  <span>{{ t.opened_by }}</span>
+                  <span class="flex items-center gap-1"
+                    ><ui-icon name="message-square" [size]="12" /> {{ t.messages }}</span
+                  >
+                </p>
+              </div>
+              <div class="hidden shrink-0 items-center gap-4 lg:flex">
+                @if (waiting(t); as w) {
+                  <span
+                    class="flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums"
+                    [class]="late ? 'bg-danger-soft text-danger' : 'bg-surface-2 text-fg-muted'"
+                    [title]="late ? 'Waiting more than a working day' : 'Waiting on us'"
+                  >
+                    <ui-icon name="clock" [size]="12" /> {{ w }}
+                  </span>
+                }
+                @if (t.assignee) {
+                  <ui-avatar [name]="t.assignee.name" [size]="28" [attr.title]="t.assignee.name" />
+                } @else {
+                  <span
+                    class="flex size-7 items-center justify-center rounded-full border border-dashed border-border-strong text-fg-subtle"
+                    title="Unassigned"
+                  >
+                    <ui-icon name="user-plus" [size]="12" />
+                  </span>
+                }
+                <div class="flex w-36 flex-col items-end gap-1">
+                  <ui-badge [tone]="status[t.status].badge" [dot]="t.status === 'open'">{{
+                    status[t.status].label
+                  }}</ui-badge>
+                  <span class="text-xs text-fg-subtle">{{ when(t.last_message_at) }}</span>
+                </div>
+              </div>
+              <ui-icon
+                name="chevron-right"
+                [size]="16"
+                class="shrink-0 text-fg-subtle transition-transform group-hover:translate-x-0.5"
+              />
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </ui-card>
+}

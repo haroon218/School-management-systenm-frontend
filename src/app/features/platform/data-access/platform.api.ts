@@ -11,6 +11,17 @@ import {
 } from './announcements.demo';
 import type { Announcement, AnnouncementInput } from './announcements.models';
 import {
+  demoSupportInbox,
+  demoSupportReply,
+  demoSupportTicket,
+  demoTriage,
+} from '../../../shared/support/support.demo';
+import type {
+  SupportInbox,
+  TicketThread,
+  TriageInput,
+} from '../../../shared/support/support.models';
+import {
   DEMO_PLANS,
   demoAnalytics,
   demoChangePlan,
@@ -161,6 +172,36 @@ export class PlatformApi {
     }
     const res = await firstValueFrom(
       this.http.post<ItemResponse<ImpersonateCode>>(`${this.base}/tenants/${id}/impersonate`, body),
+    );
+    return res.data;
+  }
+
+  // ── Support tickets (5.11) ────────────────────────────────────────────
+
+  async supportInbox(): Promise<SupportInbox> {
+    if (this.auth.isDemo()) return pause().then(() => demoSupportInbox());
+    return this.get('/support/tickets', { status: 'all' });
+  }
+
+  async supportTicket(id: string): Promise<TicketThread> {
+    if (this.auth.isDemo()) return pause().then(() => demoSupportTicket(id));
+    return this.get(`/support/tickets/${id}`);
+  }
+
+  async supportReply(id: string, body: string): Promise<TicketThread> {
+    if (this.auth.isDemo()) return pause(300).then(() => demoSupportReply(id, body));
+    const res = await firstValueFrom(
+      this.http.post<ItemResponse<TicketThread>>(`${this.base}/support/tickets/${id}/messages`, {
+        body,
+      }),
+    );
+    return res.data;
+  }
+
+  async triage(id: string, body: TriageInput): Promise<TicketThread> {
+    if (this.auth.isDemo()) return pause(250).then(() => demoTriage(id, body));
+    const res = await firstValueFrom(
+      this.http.put<ItemResponse<TicketThread>>(`${this.base}/support/tickets/${id}`, body),
     );
     return res.data;
   }

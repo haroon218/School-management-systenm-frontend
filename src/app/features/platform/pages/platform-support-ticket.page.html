@@ -1,0 +1,241 @@
+<a
+  routerLink="/platform/support"
+  class="mb-4 inline-flex items-center gap-1.5 text-sm text-fg-muted transition-colors hover:text-fg"
+>
+  <ui-icon name="arrow-left" [size]="15" /> Support inbox
+</a>
+
+@if (store.error()) {
+  <ui-card>
+    <ui-empty-state
+      icon="circle-alert"
+      title="Couldn't load this ticket"
+      [description]="store.error()!"
+    >
+      <button uiButton variant="outline" (click)="store.load(id())">Try again</button>
+    </ui-empty-state>
+  </ui-card>
+} @else if (!store.ticket()) {
+  <ui-skeleton class="h-8 w-2/3 rounded-lg" />
+  <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <ui-skeleton class="h-96 rounded-xl" />
+    <ui-skeleton class="h-96 rounded-xl" />
+  </div>
+} @else {
+  @let t = store.ticket()!;
+  <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div class="min-w-0">
+      <p class="flex flex-wrap items-center gap-2 text-sm text-fg-subtle">
+        <span class="font-mono tabular-nums">{{ ref(t) }}</span>
+        <span aria-hidden="true">·</span>
+        <span class="font-medium text-fg-muted">{{ t.school?.name }}</span>
+        <span aria-hidden="true">·</span>
+        <span class="flex items-center gap-1.5"
+          ><ui-icon [name]="category[t.category].icon" [size]="14" />
+          {{ category[t.category].label }}</span
+        >
+      </p>
+      <h1 class="mt-1 text-2xl font-semibold tracking-tight text-fg" data-testid="ticket-subject">
+        {{ t.subject }}
+      </h1>
+    </div>
+    <div class="flex shrink-0 items-center gap-2">
+      @if (waiting(t); as w) {
+        <span
+          class="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-fg-muted tabular-nums"
+        >
+          <ui-icon name="clock" [size]="12" /> Waiting {{ w }}
+        </span>
+      }
+      @if (t.priority === 'urgent') {
+        <ui-badge tone="danger">Urgent</ui-badge>
+      }
+      <ui-badge
+        [tone]="status[t.status].badge"
+        [dot]="t.status === 'open'"
+        data-testid="ticket-status"
+      >
+        {{ status[t.status].label }}
+      </ui-badge>
+    </div>
+  </header>
+
+  <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <ui-card flush class="overflow-hidden">
+      <app-ticket-conversation
+        side="platform"
+        [me]="meName()"
+        [thread]="t.thread"
+        [sending]="store.sending()"
+        [(draft)]="draft"
+        [notice]="
+          t.status === 'resolved' ? 'Resolved. Replying moves it to “Waiting on school”.' : null
+        "
+        [placeholder]="'Reply to ' + (t.school?.name ?? 'the school') + '…'"
+        (send)="send($event)"
+      />
+      <div
+        class="flex flex-wrap items-center gap-2 border-t border-border bg-surface-2 px-4 py-3 sm:px-6"
+      >
+        <span class="text-xs font-medium text-fg-subtle">Quick start:</span>
+        @for (s of snippets; track s.label) {
+          <button
+            type="button"
+            class="rounded-full border border-border bg-surface px-3 py-1 text-xs text-fg-muted transition-colors hover:border-primary-500 hover:text-fg"
+            (click)="useSnippet(s.text)"
+          >
+            {{ s.label }}
+          </button>
+        }
+      </div>
+    </ui-card>
+
+    <aside class="flex flex-col gap-4 sticky" style="top: 5rem">
+      <ui-card>
+        <div class="flex items-center gap-3">
+          <ui-avatar [name]="t.school?.name ?? ''" [size]="44" />
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-semibold text-fg">{{ t.school?.name }}</p>
+            <p class="truncate text-xs text-fg-subtle">{{ t.school?.slug }}</p>
+          </div>
+          <a
+            uiButton
+            variant="ghost"
+            size="sm"
+            icon="arrow-right"
+            [attr.aria-label]="'Open ' + t.school?.name"
+            [routerLink]="['/platform/tenants', t.school?.id]"
+          ></a>
+        </div>
+        <dl class="mt-4 grid gap-2.5 border-t border-border pt-4 text-sm">
+          <div class="flex justify-between gap-3">
+            <dt class="text-fg-muted">Opened by</dt>
+            <dd class="text-right text-fg">{{ t.opened_by }}</dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-fg-muted">Opened</dt>
+            <dd class="text-fg">{{ t.created_at | date: 'd MMM y, h:mm a' }}</dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-fg-muted">Messages</dt>
+            <dd class="text-fg tabular-nums">{{ t.thread.length }}</dd>
+          </div>
+        </dl>
+      </ui-card>
+
+      <ui-card>
+        <h2 class="text-sm font-semibold text-fg">Triage</h2>
+
+        <p
+          class="mt-4 mb-2 text-xs font-medium tracking-wide text-fg-subtle uppercase"
+          id="tri-status"
+        >
+          Status
+        </p>
+        <div
+          class="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1"
+          role="radiogroup"
+          aria-labelledby="tri-status"
+          data-testid="triage-status"
+        >
+          @for (s of statuses; track s) {
+            <button
+              type="button"
+              role="radio"
+              class="rounded-lg px-2 py-1.5 text-xs font-medium transition-colors disabled:opacity-60"
+              [class]="
+                t.status === s ? 'bg-surface text-fg shadow-xs' : 'text-fg-muted hover:text-fg'
+              "
+              [attr.aria-checked]="t.status === s"
+              [disabled]="store.saving()"
+              (click)="setStatus(s)"
+            >
+              {{ short[s] }}
+            </button>
+          }
+        </div>
+
+        <p
+          class="mt-4 mb-2 text-xs font-medium tracking-wide text-fg-subtle uppercase"
+          id="tri-priority"
+        >
+          Priority
+        </p>
+        <div
+          class="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1"
+          role="radiogroup"
+          aria-labelledby="tri-priority"
+          data-testid="triage-priority"
+        >
+          @for (p of priorities; track p) {
+            <button
+              type="button"
+              role="radio"
+              class="flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors disabled:opacity-60"
+              [class]="
+                t.priority === p
+                  ? p === 'urgent'
+                    ? 'bg-danger-soft text-danger shadow-xs'
+                    : 'bg-surface text-fg shadow-xs'
+                  : 'text-fg-muted hover:text-fg'
+              "
+              [attr.aria-checked]="t.priority === p"
+              [disabled]="store.saving()"
+              (click)="setPriority(p)"
+            >
+              @if (p === 'urgent') {
+                <ui-icon name="warning" [size]="12" />
+              }
+              {{ p === 'urgent' ? 'Urgent' : 'Normal' }}
+            </button>
+          }
+        </div>
+
+        <div class="mt-4 mb-2 flex items-center justify-between">
+          <label
+            for="tri-assignee"
+            class="text-xs font-medium tracking-wide text-fg-subtle uppercase"
+            >Assignee</label
+          >
+          @if (meId() && t.assignee?.id !== meId()) {
+            <button
+              type="button"
+              class="text-xs font-medium text-primary-600 hover:underline"
+              [disabled]="store.saving()"
+              (click)="assign(meId()!)"
+            >
+              Assign to me
+            </button>
+          }
+        </div>
+        <div class="flex items-center gap-2.5">
+          @if (t.assignee) {
+            <ui-avatar [name]="t.assignee.name" [size]="32" />
+          } @else {
+            <span
+              class="flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed border-border-strong text-fg-subtle"
+            >
+              <ui-icon name="user-plus" [size]="14" />
+            </span>
+          }
+          <select
+            uiSelect
+            id="tri-assignee"
+            class="flex-1"
+            [disabled]="store.saving()"
+            (change)="assign($any($event.target).value)"
+            data-testid="triage-assignee"
+          >
+            <option value="" [selected]="!t.assignee">Unassigned</option>
+            @for (a of store.agents(); track a.id) {
+              <option [value]="a.id" [selected]="t.assignee?.id === a.id">
+                {{ a.name }}{{ a.id === meId() ? ' (you)' : '' }}
+              </option>
+            }
+          </select>
+        </div>
+        <p class="mt-3 text-xs text-fg-muted">{{ status[t.status].hint }}</p>
+      </ui-card>
+    </aside>
+  </div>
+}

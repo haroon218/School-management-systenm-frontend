@@ -1,0 +1,182 @@
+<a
+  routerLink="/support"
+  class="mb-4 inline-flex items-center gap-1.5 text-sm text-fg-muted transition-colors hover:text-fg"
+>
+  <ui-icon name="arrow-left" [size]="15" /> Help & support
+</a>
+
+@if (store.error()) {
+  <ui-card>
+    <ui-empty-state
+      icon="circle-alert"
+      title="Couldn't load this ticket"
+      [description]="store.error()!"
+    >
+      <button uiButton variant="outline" (click)="store.load(id())">Try again</button>
+    </ui-empty-state>
+  </ui-card>
+} @else if (!store.ticket()) {
+  <ui-skeleton class="h-8 w-2/3 rounded-lg" />
+  <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <ui-skeleton class="h-96 rounded-xl" />
+    <ui-skeleton class="h-72 rounded-xl" />
+  </div>
+} @else {
+  @let t = store.ticket()!;
+  <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div class="min-w-0">
+      <p class="flex flex-wrap items-center gap-2 text-sm text-fg-subtle">
+        <span class="font-mono tabular-nums">{{ ref(t) }}</span>
+        <span aria-hidden="true">·</span>
+        <span class="flex items-center gap-1.5"
+          ><ui-icon [name]="category[t.category].icon" [size]="14" />
+          {{ category[t.category].label }}</span
+        >
+      </p>
+      <h1 class="mt-1 text-2xl font-semibold tracking-tight text-fg" data-testid="ticket-subject">
+        {{ t.subject }}
+      </h1>
+    </div>
+    <div class="flex shrink-0 items-center gap-2">
+      @if (t.priority === 'urgent' && t.status !== 'resolved') {
+        <ui-badge tone="danger">Urgent</ui-badge>
+      }
+      <ui-badge
+        [tone]="status[t.status].badge"
+        [dot]="t.status !== 'resolved'"
+        data-testid="ticket-status"
+      >
+        {{ status[t.status].label }}
+      </ui-badge>
+    </div>
+  </header>
+
+  <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div class="flex flex-col gap-4">
+      @if (t.status === 'answered') {
+        <div
+          class="flex flex-col gap-3 rounded-xl border border-warning/30 bg-warning-soft px-5 py-4 sm:flex-row sm:items-center"
+          data-testid="answered-callout"
+        >
+          <span
+            class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-warning shadow-xs"
+          >
+            <ui-icon name="message-square" [size]="17" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-semibold text-fg">Support replied. Did that sort it out?</p>
+            <p class="text-xs text-fg-muted">
+              Mark it resolved, or reply below if you still need help.
+            </p>
+          </div>
+          <div class="flex shrink-0 gap-2">
+            <button uiButton variant="outline" size="sm" (click)="replyFocus()">Reply</button>
+            <button uiButton size="sm" icon="check" [loading]="resolving()" (click)="resolve()">
+              Yes, resolved
+            </button>
+          </div>
+        </div>
+      }
+
+      <ui-card flush class="overflow-hidden">
+        <app-ticket-conversation
+          side="school"
+          [me]="meName()"
+          [thread]="t.thread"
+          [sending]="store.sending()"
+          [notice]="notice()"
+          [(draft)]="draft"
+          [sendLabel]="t.status === 'resolved' ? 'Reply & reopen' : 'Send reply'"
+          placeholder="Write to Campus OS support…"
+          (send)="send($event)"
+        />
+      </ui-card>
+    </div>
+
+    <aside class="flex flex-col gap-4 sticky" style="top: 5rem">
+      <ui-card>
+        <p class="text-xs font-medium tracking-wide text-fg-subtle uppercase">Status</p>
+        <p class="mt-2 flex items-center gap-2 text-base font-semibold text-fg">
+          <span
+            class="size-2.5 rounded-full"
+            [class]="
+              t.status === 'answered'
+                ? 'bg-warning'
+                : t.status === 'resolved'
+                  ? 'bg-success'
+                  : 'bg-info'
+            "
+            aria-hidden="true"
+          ></span>
+          {{ status[t.status].label }}
+        </p>
+        <p class="mt-1 text-sm text-fg-muted">{{ status[t.status].hint }}</p>
+
+        <dl class="mt-5 grid gap-3 border-t border-border pt-4 text-sm">
+          <div class="flex justify-between gap-3">
+            <dt class="text-fg-muted">Ticket</dt>
+            <dd class="font-mono text-fg tabular-nums">{{ ref(t) }}</dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-fg-muted">Priority</dt>
+            <dd class="text-fg">{{ t.priority === 'urgent' ? 'Urgent' : 'Normal' }}</dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-fg-muted">Opened by</dt>
+            <dd class="text-right text-fg">{{ t.opened_by }}</dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-fg-muted">Opened</dt>
+            <dd class="text-fg">{{ t.created_at | date: 'd MMM y, h:mm a' }}</dd>
+          </div>
+          @if (t.resolved_at) {
+            <div class="flex justify-between gap-3">
+              <dt class="text-fg-muted">Resolved</dt>
+              <dd class="text-fg">{{ t.resolved_at | date: 'd MMM y' }}</dd>
+            </div>
+          }
+        </dl>
+
+        <div class="mt-5 border-t border-border pt-4">
+          <p class="text-xs font-medium tracking-wide text-fg-subtle uppercase">Handled by</p>
+          @if (t.assignee) {
+            <p class="mt-2 flex items-center gap-2.5 text-sm font-medium text-fg">
+              <ui-avatar [name]="t.assignee.name" [size]="28" /> {{ t.assignee.name }}
+            </p>
+          } @else {
+            <p class="mt-2 flex items-center gap-2 text-sm text-fg-muted">
+              <ui-icon name="clock" [size]="15" /> Waiting for the team to pick it up
+            </p>
+          }
+        </div>
+
+        @if (t.status !== 'resolved') {
+          <button
+            uiButton
+            variant="outline"
+            icon="circle-check"
+            block
+            class="mt-5"
+            data-testid="resolve"
+            [loading]="resolving()"
+            (click)="resolve()"
+          >
+            Mark as resolved
+          </button>
+        }
+      </ui-card>
+
+      <div
+        class="rounded-xl border border-dashed border-border px-4 py-4 text-xs leading-relaxed text-fg-muted"
+      >
+        <p class="flex items-center gap-1.5 font-medium text-fg">
+          <ui-icon name="shield" [size]="14" /> Need us to look at your screen?
+        </p>
+        <p class="mt-1">
+          Support may open a short, read-only view of your school to investigate. It's time-limited
+          and recorded in your audit log.
+        </p>
+      </div>
+    </aside>
+  </div>
+}

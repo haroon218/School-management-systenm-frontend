@@ -1,0 +1,182 @@
+<ui-page-header
+  title="Help & support"
+  description="Questions, problems and ideas go straight to the Campus OS team."
+>
+  <button uiButton icon="plus" (click)="newTicket()">New ticket</button>
+</ui-page-header>
+
+<section
+  class="relative overflow-hidden rounded-xl px-6 py-8 text-white shadow-md sm:px-8"
+  style="
+    background: linear-gradient(
+      135deg,
+      var(--color-primary-600),
+      var(--color-primary-800) 60%,
+      var(--color-primary-900)
+    );
+  "
+  aria-labelledby="support-hero"
+>
+  <div
+    style="top: -4rem; right: -2.5rem"
+    class="pointer-events-none absolute size-56 rounded-full bg-white/10 blur-2xl"
+    aria-hidden="true"
+  ></div>
+  <div
+    style="bottom: -5rem; left: 33%"
+    class="pointer-events-none absolute size-48 rounded-full bg-white/10 blur-2xl"
+    aria-hidden="true"
+  ></div>
+  <div class="relative grid gap-6 lg:grid-cols-3">
+    <div class="max-w-xl lg:col-span-2">
+      <p
+        class="flex items-center gap-2 text-xs font-semibold tracking-widest text-white/70 uppercase"
+      >
+        <ui-icon name="sparkles" [size]="14" /> Campus OS support
+      </p>
+      <h2 id="support-hero" class="mt-2 text-2xl font-semibold tracking-tight">
+        How can we help today?
+      </h2>
+      <p class="mt-2 text-sm text-white/80">
+        Tell us what's going on and a real person will pick it up. Urgent tickets go to the front of
+        the queue.
+      </p>
+      <button
+        uiButton
+        variant="secondary"
+        icon="message-square"
+        class="mt-5"
+        data-testid="hero-new-ticket"
+        (click)="newTicket()"
+      >
+        Start a conversation
+      </button>
+    </div>
+    <dl class="grid grid-cols-3 gap-3 self-center">
+      <div class="rounded-xl bg-white/10 px-4 py-3 backdrop-blur-sm">
+        <dt class="text-xs text-white/70">Open</dt>
+        <dd class="mt-1 text-2xl font-semibold tabular-nums">
+          {{ store.loaded() ? store.active().length : '—' }}
+        </dd>
+      </div>
+      <div class="rounded-xl bg-white/10 px-4 py-3 backdrop-blur-sm">
+        <dt class="text-xs text-white/70">New replies</dt>
+        <dd class="mt-1 flex items-center gap-2 text-2xl font-semibold tabular-nums">
+          {{ store.loaded() ? store.replies() : '—' }}
+          @if (store.replies()) {
+            <span class="size-2 animate-pulse rounded-full bg-warning" aria-hidden="true"></span>
+          }
+        </dd>
+      </div>
+      <div class="rounded-xl bg-white/10 px-4 py-3 backdrop-blur-sm">
+        <dt class="text-xs text-white/70">Replies within</dt>
+        <dd class="mt-1 text-2xl font-semibold whitespace-nowrap">1 day</dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+@if (store.error()) {
+  <ui-card class="mt-6">
+    <ui-empty-state
+      icon="circle-alert"
+      title="Couldn't load your tickets"
+      [description]="store.error()!"
+    >
+      <button uiButton variant="outline" (click)="store.load()">Try again</button>
+    </ui-empty-state>
+  </ui-card>
+} @else {
+  <ui-card class="mt-6" flush>
+    <div class="border-b border-border px-4 pt-2">
+      <ui-tabs [tabs]="tabs()" [active]="tab()" (activeChange)="setTab($event)" />
+    </div>
+
+    @if (!store.loaded()) {
+      <div class="flex flex-col gap-3 p-4">
+        @for (i of [1, 2, 3]; track i) {
+          <ui-skeleton class="h-20 rounded-lg" />
+        }
+      </div>
+    } @else if (!shown().length) {
+      <ui-empty-state
+        icon="message-square"
+        [title]="tab() === 'active' ? 'No open tickets' : 'Nothing resolved yet'"
+        [description]="
+          tab() === 'active'
+            ? 'Stuck on something, or found a bug? Send us a ticket and we’ll reply here.'
+            : 'Tickets move here once they’re sorted.'
+        "
+      >
+        @if (tab() === 'active') {
+          <button uiButton icon="plus" (click)="newTicket()">New ticket</button>
+        }
+      </ui-empty-state>
+    } @else {
+      <ul class="divide-y divide-border" data-testid="tickets">
+        @for (t of shown(); track t.id) {
+          <li>
+            <a
+              class="group flex items-center gap-4 px-4 py-4 transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none sm:px-5"
+              [routerLink]="['/support', t.id]"
+              [attr.data-testid]="'ticket-' + t.number"
+            >
+              <span
+                class="relative flex size-10 shrink-0 items-center justify-center rounded-xl"
+                [class]="
+                  t.status === 'answered'
+                    ? 'bg-warning-soft text-warning'
+                    : t.status === 'resolved'
+                      ? 'bg-success-soft text-success'
+                      : 'bg-info-soft text-info'
+                "
+              >
+                <ui-icon [name]="category[t.category].icon" [size]="18" />
+                @if (t.unread) {
+                  <span
+                    class="absolute size-3 rounded-full bg-danger ring-2 ring-surface"
+                    style="top: -2px; right: -2px"
+                    aria-hidden="true"
+                  ></span>
+                }
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="flex items-center gap-2">
+                  <span
+                    class="truncate text-sm text-fg"
+                    [class.font-semibold]="t.unread"
+                    [class.font-medium]="!t.unread"
+                  >
+                    {{ t.subject }}
+                  </span>
+                  @if (t.priority === 'urgent' && t.status !== 'resolved') {
+                    <ui-badge tone="danger">Urgent</ui-badge>
+                  }
+                </p>
+                <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-subtle">
+                  <span class="font-mono tabular-nums">{{ ref(t) }}</span>
+                  <span>{{ category[t.category].label }}</span>
+                  <span>Opened by {{ t.opened_by }}</span>
+                  <span class="flex items-center gap-1"
+                    ><ui-icon name="message-square" [size]="12" /> {{ t.messages }}</span
+                  >
+                </p>
+              </div>
+              <div class="hidden shrink-0 flex-col items-end gap-1.5 sm:flex">
+                <ui-badge [tone]="status[t.status].badge" [dot]="t.status === 'answered'">
+                  {{ t.unread ? 'New reply' : status[t.status].label }}
+                </ui-badge>
+                <span class="text-xs text-fg-subtle">{{ when(t.last_message_at) }}</span>
+              </div>
+              <ui-icon
+                name="chevron-right"
+                [size]="16"
+                class="shrink-0 text-fg-subtle transition-transform group-hover:translate-x-0.5"
+              />
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </ui-card>
+}

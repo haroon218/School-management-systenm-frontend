@@ -78,7 +78,8 @@ export class ImpersonatePage implements OnInit {
   /** Trades the one-time code for a read-only support session (no refresh token). */
   private async redeem(code: string): Promise<void> {
     if (environment.demoMode && code.startsWith('demo-')) {
-      this.auth.loginDemo('school');
+      const { DEMO_ME } = await import('../../../core/auth/demo-session');
+      this.auth.loginDemo(DEMO_ME);
       const ends = new Date(Date.now() + (Number(code.split('-')[1]) || 30) * 60_000);
       this.auth.me.update(
         (m) => m && { ...m, impersonation: { by: 'Pat Platform', ends_at: ends.toISOString() } },

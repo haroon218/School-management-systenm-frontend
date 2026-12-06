@@ -68,7 +68,9 @@ export class LoginPage {
   }
 
   protected async demo(as: 'school' | 'platform' = 'school'): Promise<void> {
-    this.auth.loginDemo(as);
+    // The demo session lives in this lazy chunk, not the initial bundle.
+    const { DEMO_ME, DEMO_PLATFORM_ME } = await import('../../../core/auth/demo-session');
+    this.auth.loginDemo(as === 'platform' ? DEMO_PLATFORM_ME : DEMO_ME);
     await this.goNext();
   }
 

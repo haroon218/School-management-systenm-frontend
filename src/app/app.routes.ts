@@ -192,6 +192,10 @@ export const routes: Routes = [
         loadChildren: () => import('./features/platform/platform.routes'),
       },
       {
+        path: 'support',
+        loadChildren: () => import('./features/support/support.routes'),
+      },
+      {
         path: 'accounts',
         loadChildren: () => import('./features/accounts/accounts.routes'),
       },

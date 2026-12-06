@@ -7,6 +7,12 @@ import {
   withMethods,
   withState,
 } from '@ngrx/signals';
+import { AuthService } from '../../../core/auth/auth.service';
+import type {
+  SupportInbox,
+  TicketThread,
+  TriageInput,
+} from '../../../shared/support/support.models';
 import type { Announcement } from './announcements.models';
 import { PlatformApi, errorText } from './platform.api';
 import {
@@ -138,4 +144,102 @@ export const AnnouncementsStore = signalStore(
     },
   })),
   withHooks({ onInit: (store) => void store.load() }),
+);
+
+export type InboxView = 'active' | 'open' | 'answered' | 'mine' | 'resolved';
+
+/** `/platform/support` — every school's tickets; filtered in the browser (the inbox is small). */
+export const SupportInboxStore = signalStore(
+  withState<{ inbox: SupportInbox | null; error: string | null; view: InboxView; q: string }>({
+    inbox: null,
+    error: null,
+    view: 'active',
+    q: '',
+  }),
+  withComputed((store, auth = inject(AuthService)) => ({
+    visible: computed(() => {
+      const inbox = store.inbox();
+      if (!inbox) return [];
+      const q = store.q().trim().toLowerCase().replace(/^#/, '');
+      const me = auth.me()?.id;
+      return inbox.items.filter((t) => {
+        const v = store.view();
+        if (v === 'active' && t.status === 'resolved') return false;
+        if ((v === 'open' || v === 'answered' || v === 'resolved') && t.status !== v) return false;
+        if (v === 'mine' && (t.status === 'resolved' || t.assignee?.id !== me)) return false;
+        return (
+          !q ||
+          t.subject.toLowerCase().includes(q) ||
+          !!t.school?.name.toLowerCase().includes(q) ||
+          String(t.number) === q
+        );
+      });
+    }),
+  })),
+  withMethods((store, api = inject(PlatformApi)) => ({
+    async load(): Promise<void> {
+      patchState(store, { error: null });
+      try {
+        patchState(store, { inbox: await api.supportInbox() });
+      } catch (e) {
+        patchState(store, { error: errorText(e, 'Could not load the support inbox') });
+      }
+    },
+    setView(view: InboxView): void {
+      patchState(store, { view });
+    },
+    setQuery(q: string): void {
+      patchState(store, { q });
+    },
+  })),
+  withHooks({ onInit: (store) => void store.load() }),
+);
+
+/** `/platform/support/:id` — one ticket, its thread and triage. */
+export const SupportDeskTicketStore = signalStore(
+  withState<{
+    ticket: TicketThread | null;
+    agents: SupportInbox['agents'];
+    error: string | null;
+    sending: boolean;
+    saving: boolean;
+  }>({ ticket: null, agents: [], error: null, sending: false, saving: false }),
+  withMethods((store, api = inject(PlatformApi)) => ({
+    async load(id: string): Promise<void> {
+      patchState(store, { error: null, ticket: null });
+      try {
+        const [ticket, inbox] = await Promise.all([api.supportTicket(id), api.supportInbox()]);
+        patchState(store, { ticket, agents: inbox.agents });
+      } catch (e) {
+        patchState(store, { error: errorText(e, 'Could not load this ticket') });
+      }
+    },
+    /** Resolves to an error message, or null when the reply went. */
+    async reply(body: string): Promise<string | null> {
+      const t = store.ticket();
+      if (!t) return null;
+      patchState(store, { sending: true });
+      try {
+        patchState(store, { ticket: await api.supportReply(t.id, body) });
+        return null;
+      } catch (e) {
+        return errorText(e, 'Could not send the reply');
+      } finally {
+        patchState(store, { sending: false });
+      }
+    },
+    async triage(input: TriageInput): Promise<string | null> {
+      const t = store.ticket();
+      if (!t) return null;
+      patchState(store, { saving: true });
+      try {
+        patchState(store, { ticket: await api.triage(t.id, input) });
+        return null;
+      } catch (e) {
+        return errorText(e, 'Could not update the ticket');
+      } finally {
+        patchState(store, { saving: false });
+      }
+    },
+  })),
 );
