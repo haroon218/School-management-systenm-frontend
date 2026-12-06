@@ -41,6 +41,14 @@ describe('accountNotice', () => {
     ).toBe('past-due');
   });
 
+  it('keeps a suspended school on a read-only notice that cannot be dismissed', () => {
+    expect(accountNotice(school({ status: 'suspended' }), 'staff', NOW)).toMatchObject({
+      tone: 'danger',
+      dismissible: false,
+      title: 'Your school is read-only',
+    });
+  });
+
   it('stays quiet for active schools, families and the platform console', () => {
     expect(accountNotice(school({}), 'owner', NOW)).toBeNull();
     expect(accountNotice(school({ status: 'past_due' }), 'guardian', NOW)).toBeNull();

@@ -15,15 +15,17 @@ import { accountNotice } from './account-notice';
       <div
         class="flex items-start gap-3 border-b px-4 py-2.5 text-sm sm:items-center sm:px-6"
         [class]="
-          n.tone === 'warning'
-            ? 'border-warning/30 bg-warning-soft text-warning'
-            : 'border-info/30 bg-info-soft text-info'
+          n.tone === 'danger'
+            ? 'border-danger/30 bg-danger-soft text-danger'
+            : n.tone === 'warning'
+              ? 'border-warning/30 bg-warning-soft text-warning'
+              : 'border-info/30 bg-info-soft text-info'
         "
         role="status"
         data-testid="account-banner"
       >
         <ui-icon
-          [name]="n.tone === 'warning' ? 'wallet' : 'sparkles'"
+          [name]="n.tone === 'danger' ? 'lock' : n.tone === 'warning' ? 'wallet' : 'sparkles'"
           [size]="18"
           class="mt-0.5 shrink-0 sm:mt-0"
         />
@@ -31,15 +33,17 @@ import { accountNotice } from './account-notice';
           <span class="font-semibold">{{ n.title }}.</span>
           <span class="opacity-90"> {{ n.text }}</span>
         </p>
-        <button
-          uiButton
-          variant="ghost"
-          size="icon"
-          icon="x"
-          class="-my-1 shrink-0"
-          aria-label="Dismiss"
-          (click)="dismiss(n.key)"
-        ></button>
+        @if (n.dismissible) {
+          <button
+            uiButton
+            variant="ghost"
+            size="icon"
+            icon="x"
+            class="-my-1 shrink-0"
+            aria-label="Dismiss"
+            (click)="dismiss(n.key)"
+          ></button>
+        }
       </div>
     }
   `,
