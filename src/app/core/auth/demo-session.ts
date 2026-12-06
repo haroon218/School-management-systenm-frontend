@@ -62,6 +62,7 @@ export const DEMO_ME: Me = {
     'fees.discount.approve',
     'school.settings.manage',
     'school.profile.update',
+    'school.subscription.view',
     'school.branch.view',
     'school.branch.manage',
     'school.academic_year.view',

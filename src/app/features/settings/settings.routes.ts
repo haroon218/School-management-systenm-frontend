@@ -26,7 +26,7 @@ const routes: Routes = [
     path: 'subscription',
     title: 'Plan & billing',
     canMatch: [permissionGuard],
-    data: { permissions: ['school.profile.update'] },
+    data: { permissions: ['school.subscription.view'] },
     loadComponent: () => import('./pages/subscription.page').then((m) => m.SubscriptionPage),
   },
   {

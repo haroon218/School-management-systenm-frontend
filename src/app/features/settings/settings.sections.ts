@@ -23,7 +23,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     description: 'Your plan, renewal date, and usage against its limits.',
     icon: 'wallet',
     link: '/settings/subscription',
-    permissions: ['school.profile.update'],
+    permissions: ['school.subscription.view'],
   },
   {
     title: 'Branches',

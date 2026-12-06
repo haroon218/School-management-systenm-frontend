@@ -481,6 +481,7 @@ export const ADMIN_NAV: NavSection[] = [
           'school.calendar.manage',
           'school.infrastructure.manage',
           'school.settings.manage',
+          'school.subscription.view',
         ],
         module: 'M02',
       },
