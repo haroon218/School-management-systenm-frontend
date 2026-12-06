@@ -98,6 +98,38 @@ describe('InventoryDemoBackend', () => {
     expect(d.listOrders({}).length).toBe(1);
   });
 
+  it('sells saleable items for cash or on the fee account', () => {
+    const d = new InventoryDemoBackend();
+    expect(d.myPurchases()).toHaveLength(1);
+    expect(d.getItem('it-tie').qty).toBe(28);
+    const base = { store_id: 'st-main', sale_date: todayIso() };
+    expect(
+      code(() =>
+        d.createSale({ ...base, payment: 'cash', lines: [{ item_id: 'it-chalk', qty: 1 }] }),
+      ),
+    ).toBe('validation_failed');
+    expect(
+      code(() =>
+        d.createSale({
+          ...base,
+          buyer_name: 'Visitor',
+          payment: 'cash',
+          lines: [{ item_id: 'it-chalk', qty: 1 }],
+        }),
+      ),
+    ).toBe('not_saleable');
+    const cash = d.createSale({
+      ...base,
+      buyer_name: 'Visitor',
+      payment: 'cash',
+      lines: [{ item_id: 'it-tie', qty: 3 }],
+    });
+    expect(cash.total_minor).toBe(135000);
+    expect(cash.invoice_no).toBe('');
+    expect(d.getItem('it-tie').qty).toBe(25);
+    expect(d.listSales({ payment: 'fee_ledger' })[0].invoice_no).toMatch(/^INV-/);
+  });
+
   it('protects masters that are in use', () => {
     const d = new InventoryDemoBackend();
     expect(code(() => d.removeItem('it-chalk'))).toBe('item_in_use');

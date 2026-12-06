@@ -225,6 +225,8 @@ export const IV_ERRORS: Record<string, string> = {
   over_receipt: 'That’s more than is still to come on the order.',
   not_on_order: 'Receive only items on the order.',
   before_order: 'Goods can’t arrive before the order date.',
+  not_saleable: 'Only items marked for sale in the school store can be sold.',
+  not_enrolled: 'The student isn’t enrolled in an open year, so this can’t go on the fee account.',
 };
 
 export function ivError(e: unknown, fallback = 'Something went wrong.'): string {
@@ -342,3 +344,74 @@ export type POAction = 'place' | 'cancel' | 'close';
 export const poEditable = (o: PurchaseOrder) => o.status === 'draft' || o.status === 'ordered';
 /** Goods can arrive against it. */
 export const poOpen = (o: PurchaseOrder) => o.status === 'ordered' || o.status === 'partial';
+
+// ── School store sales (4.13, D074) ──
+
+export type Payment = 'cash' | 'fee_ledger';
+
+export const PAYMENTS: [Payment, string][] = [
+  ['cash', 'Cash'],
+  ['fee_ledger', 'On the fee account'],
+];
+export const paymentLabel = (p: string) => PAYMENTS.find((x) => x[0] === p)?.[1] ?? p;
+
+export interface SaleLine {
+  line_no: number;
+  item_id: string;
+  item_name: string;
+  unit_symbol: string;
+  qty: number;
+  unit_price_minor: number;
+  amount_minor: number;
+}
+
+export interface Sale {
+  id: string;
+  branch_id: string;
+  sale_no: string;
+  store_id: string;
+  store_name: string;
+  student_id: string | null;
+  buyer_name: string;
+  admission_no: string;
+  sale_date: string;
+  payment: Payment;
+  total_minor: number;
+  entry_id: string;
+  entry_no: string;
+  invoice_id: string | null;
+  invoice_no: string;
+  notes: string;
+  created_by_name: string;
+  created_at: string;
+  line_count: number;
+  lines?: SaleLine[];
+}
+
+export interface SaleInput {
+  store_id: string;
+  student_id?: string;
+  buyer_name?: string;
+  sale_date: string;
+  payment: Payment;
+  notes?: string;
+  lines: { item_id: string; qty: number; unit_price_minor?: number }[];
+}
+
+export interface SaleFilter {
+  student_id?: string;
+  store_id?: string;
+  payment?: string;
+  q?: string;
+}
+
+export interface MyPurchase {
+  id: string;
+  sale_no: string;
+  student_id: string;
+  student_name: string;
+  sale_date: string;
+  payment: Payment;
+  total_minor: number;
+  invoice_no: string;
+}

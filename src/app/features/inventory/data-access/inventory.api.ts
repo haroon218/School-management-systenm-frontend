@@ -21,12 +21,16 @@ import type {
   ItemFilter,
   ItemInput,
   Movement,
+  MyPurchase,
   Person,
   POAction,
   POFilter,
   POInput,
   PurchaseOrder,
   ReceiptInput,
+  Sale,
+  SaleFilter,
+  SaleInput,
   Store,
   StoreInput,
   Unit,
@@ -35,6 +39,13 @@ import type {
 } from './inventory.models';
 
 const silent = () => new HttpContext().set(SILENT_ERRORS, true);
+
+interface StudentRow {
+  id: string;
+  full_name: string;
+  admission_no: string;
+  enrollment?: { class_name?: string; section_name?: string } | null;
+}
 
 interface EmployeeRow {
   id: string;
@@ -253,5 +264,46 @@ export class InventoryApi {
       this.demo((d) => d.receive(id, input)) ??
       this.req('POST', `/inventory/purchase-orders/${id}/receive`, input)
     );
+  }
+
+  // ── School store sales (D074) ──
+
+  findStudents(q: string): Observable<Person[]> {
+    return (
+      this.demo((d) => d.students(q)) ??
+      this.http
+        .get<ListResponse<StudentRow>>(`${this.api}/students`, {
+          params: cleanParams({ q, status: 'active', limit: 10 } as ListParams),
+          context: silent(),
+        })
+        .pipe(
+          map((r) =>
+            r.data.map((s) => ({
+              id: s.id,
+              name: s.full_name,
+              code: s.admission_no,
+              detail: s.enrollment
+                ? [s.enrollment.class_name, s.enrollment.section_name].filter(Boolean).join(' ')
+                : '',
+            })),
+          ),
+        )
+    );
+  }
+
+  sales(f: SaleFilter): Observable<Sale[]> {
+    return this.demo((d) => d.listSales(f)) ?? this.list('/inventory/sales', f);
+  }
+
+  sale(id: string): Observable<Sale> {
+    return this.demo((d) => d.getSale(id)) ?? this.req('GET', `/inventory/sales/${id}`);
+  }
+
+  createSale(input: SaleInput): Observable<Sale> {
+    return this.demo((d) => d.createSale(input)) ?? this.req('POST', '/inventory/sales', input);
+  }
+
+  myPurchases(): Observable<MyPurchase[]> {
+    return this.demo((d) => d.myPurchases()) ?? this.list('/my/store-purchases');
   }
 }

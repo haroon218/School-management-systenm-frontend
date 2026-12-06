@@ -115,6 +115,7 @@ export const DEMO_ME: Me = {
     'inventory.manage',
     'inventory.stock',
     'inventory.purchase',
+    'inventory.sell',
     'frontoffice.view',
     'frontoffice.manage',
     'frontoffice.gatepass.issue',

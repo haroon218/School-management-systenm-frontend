@@ -133,3 +133,51 @@ test('raise a purchase order, receive part of it and close it short', async ({ p
   await navigate(page, '/inventory');
   await expect(page.getByTestId('item-Test tubes')).toContainText('75 pcs');
 });
+
+test('sell uniform items on the fee account and see them as a family', async ({ page }) => {
+  await loginDemo(page);
+  await navigate(page, '/inventory/sales');
+  await expect(page.getByTestId('sale-SAL-00001')).toContainText('Ahmed Khan');
+
+  await page.getByRole('button', { name: 'New sale' }).click();
+  const sale = page.getByRole('dialog');
+  await sale.getByRole('combobox', { name: 'Store' }).selectOption({ label: 'Main store' });
+  const student = sale.getByRole('combobox', { name: 'Student' });
+  await student.fill('Noor');
+  await expect(page.getByRole('option', { name: /Noor Malik/ })).toHaveCount(1);
+  await student.press('ArrowDown');
+  await student.press('Enter');
+  await sale.getByRole('combobox', { name: 'Item 1' }).fill('School tie');
+  await page
+    .getByRole('option', { name: /School tie/ })
+    .first()
+    .click();
+  await sale.getByRole('textbox', { name: 'Quantity 1' }).fill('2');
+  await expect(sale.getByTestId('sale-total')).toContainText('900');
+  await sale.getByRole('button', { name: 'Charge to fee account' }).click();
+  const row = page.getByTestId('sale-SAL-00002');
+  await expect(row).toContainText('Noor Malik');
+  await expect(row).toContainText('On the fee account');
+  await row.getByRole('button').click();
+  await expect(row.getByTestId('sale-lines')).toContainText('School tie');
+  await expect(row).toContainText('fee invoice INV-');
+
+  // A cash sale to someone who isn't a student.
+  await page.getByRole('button', { name: 'New sale' }).click();
+  const cash = page.getByRole('dialog');
+  await cash.getByRole('combobox', { name: 'Store' }).selectOption({ label: 'Main store' });
+  await cash.getByRole('radio', { name: 'Cash' }).check();
+  await cash.getByRole('textbox', { name: 'Or sold to' }).fill('Uncle Raza');
+  await cash.getByRole('combobox', { name: 'Item 1' }).fill('English reader');
+  await page
+    .getByRole('option', { name: /English reader/ })
+    .first()
+    .click();
+  await cash.getByRole('button', { name: 'Take payment' }).click();
+  await expect(page.getByTestId('sale-SAL-00003')).toContainText('Cash');
+
+  // The family page.
+  await navigate(page, '/inventory/my');
+  await expect(page.getByRole('heading', { name: 'School store', level: 1 })).toBeVisible();
+  await expect(page.getByTestId('purchase-SAL-00001')).toContainText('Ahmed Khan');
+});

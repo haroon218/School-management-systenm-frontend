@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/auth/guards';
 import { VIEW } from './data-access/inventory.perms';
 
-/** Inventory (M19): items, stores and stock entries (4.12a, D072); purchase orders (4.12b, D073). */
+/** Inventory (M19): items, stores and stock entries (4.12a, D072); purchase orders (4.12b, D073); store sales (4.13, D074). */
 const page = (path: string, title: string, load: Routes[number]['loadComponent']) => ({
   path,
   title,
@@ -23,6 +23,13 @@ const routes: Routes = [
   page('purchase-orders', 'Purchase orders', () =>
     import('./pages/orders.page').then((m) => m.OrdersPage),
   ),
+  page('sales', 'Store sales', () => import('./pages/sales.page').then((m) => m.SalesPage)),
+  // Families: the backend limits this to their own children; no permission needed.
+  {
+    path: 'my',
+    title: 'School store',
+    loadComponent: () => import('./pages/my-store.page').then((m) => m.MyStorePage),
+  },
   page('purchase-orders/:id', 'Purchase order', () =>
     import('./pages/order.page').then((m) => m.OrderPage),
   ),

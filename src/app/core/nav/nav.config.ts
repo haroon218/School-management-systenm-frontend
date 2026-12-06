@@ -330,6 +330,13 @@ export const ADMIN_NAV: NavSection[] = [
         ],
         module: 'M19',
       },
+      {
+        label: 'School store',
+        icon: 'receipt',
+        link: '/inventory/my',
+        userTypes: ['guardian'],
+        module: 'M19',
+      },
     ],
   },
   {

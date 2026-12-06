@@ -11,12 +11,16 @@ import type {
   ItemFilter,
   ItemInput,
   Movement,
+  MyPurchase,
   Person,
   POAction,
   POFilter,
   POInput,
   PurchaseOrder,
   ReceiptInput,
+  Sale,
+  SaleFilter,
+  SaleInput,
   Store,
   StoreInput,
   Unit,
@@ -64,6 +68,19 @@ const VENDORS: Vendor[] = [
   { id: 'v-2', name: 'CleanCo Supplies', phone: '0300-1112233' },
 ];
 
+const STUDENTS: Person[] = [
+  { id: 'stu-1', name: 'Ahmed Khan', code: 'GGS-01000', detail: 'Class 1 A' },
+  { id: 'stu-2', name: 'Noor Malik', code: 'GGS-01001', detail: 'Class 1 A' },
+  { id: 'stu-3', name: 'Hamza Qureshi', code: 'GGS-01002', detail: 'Class 2 A' },
+  { id: 'stu-4', name: 'Inaya Qureshi', code: 'GGS-01003', detail: 'Class 2 B' },
+];
+/** The demo guardian's children. */
+const MY_CHILDREN = ['stu-1'];
+
+type SaleRow = Omit<Sale, 'store_name' | 'entry_no' | 'line_count' | 'lines' | 'admission_no'> & {
+  lines: { item_id: string; milli: number; price: number; amount: number }[];
+};
+
 interface MoveRow {
   id: string;
   entry_id: string;
@@ -84,6 +101,7 @@ export class InventoryDemoBackend {
     { id: 'cat-1', name: 'Stationery', active: true },
     { id: 'cat-2', name: 'Cleaning', active: true },
     { id: 'cat-3', name: 'Science lab', active: true },
+    { id: 'cat-4', name: 'Uniform and books', active: true },
   ];
   private units: Omit<Unit, 'items'>[] = [
     { id: 'u-pcs', name: 'Piece', symbol: 'pcs', decimals: false },
@@ -116,12 +134,17 @@ export class InventoryDemoBackend {
   private orders: OrderRow[] = [];
   private poSeq = 0;
   private billSeq = 40;
+  private sales: SaleRow[] = [];
+  private saleSeq = 0;
+  private invoiceSeq = 900;
 
   constructor() {
     this.addItem('it-chalk', 'Chalk box', 'cat-1', 'u-box', 'CHK-01', 5);
     this.addItem('it-paper', 'A4 paper', 'cat-1', 'u-ream', 'PPR-A4', 10);
     this.addItem('it-clean', 'Floor cleaner', 'cat-2', 'u-l', '', null);
     this.addItem('it-tube', 'Test tubes', 'cat-3', 'u-pcs', '', 20);
+    this.addItem('it-tie', 'School tie', 'cat-4', 'u-pcs', 'UNI-TIE', 5, 45000);
+    this.addItem('it-reader', 'English reader', 'cat-4', 'u-pcs', 'BK-ENG', null, 120000);
     const opening = todayIso().slice(0, 8) + '01';
     this.createEntry({
       type: 'receive',
@@ -132,6 +155,8 @@ export class InventoryDemoBackend {
         { item_id: 'it-chalk', qty: 20, unit_cost_minor: 15000 },
         { item_id: 'it-paper', qty: 8, unit_cost_minor: 120000 },
         { item_id: 'it-clean', qty: 12.5, unit_cost_minor: 35000 },
+        { item_id: 'it-tie', qty: 30, unit_cost_minor: 30000 },
+        { item_id: 'it-reader', qty: 12, unit_cost_minor: 90000 },
       ],
     });
     this.createEntry({
@@ -165,6 +190,16 @@ export class InventoryDemoBackend {
       order_date: todayIso(),
       lines: [{ item_id: 'it-clean', qty: 20, unit_cost_minor: 34000 }],
     });
+    this.createSale({
+      store_id: 'st-main',
+      student_id: 'stu-1',
+      sale_date: todayIso(),
+      payment: 'fee_ledger',
+      lines: [
+        { item_id: 'it-tie', qty: 2 },
+        { item_id: 'it-reader', qty: 1 },
+      ],
+    });
   }
 
   private addItem(
@@ -174,6 +209,7 @@ export class InventoryDemoBackend {
     unit: string,
     sku: string,
     reorder: number | null,
+    price: number | null = null,
   ) {
     this.items.push({
       id,
@@ -183,8 +219,8 @@ export class InventoryDemoBackend {
       sku,
       description: '',
       reorder_level: reorder,
-      is_saleable: false,
-      sale_price_minor: null,
+      is_saleable: price !== null,
+      sale_price_minor: price,
       active: true,
     });
   }
@@ -812,5 +848,136 @@ export class InventoryDemoBackend {
     const bill = e.value_minor > 0 ? `BIL-${String(++this.billSeq).padStart(5, '0')}` : '';
     o.receipts.push({ entry_id: e.id, bill_number: bill });
     return this.getOrder(id);
+  }
+
+  // ── School store sales (D074) ──
+
+  students(q: string): Person[] {
+    const t = q.trim().toLowerCase();
+    return STUDENTS.filter((s) => `${s.name} ${s.code}`.toLowerCase().includes(t));
+  }
+
+  private saleOut(r: SaleRow, full = false): Sale {
+    const entry = this.entries.find((e) => e.id === r.entry_id)!;
+    const out: Sale = {
+      ...r,
+      store_name: this.stores.find((s) => s.id === r.store_id)?.name ?? '',
+      admission_no: STUDENTS.find((s) => s.id === r.student_id)?.code ?? '',
+      entry_no: entry.entry_no,
+      line_count: r.lines.length,
+      lines: undefined,
+    };
+    delete out.lines;
+    if (full)
+      out.lines = r.lines.map((l, i) => {
+        const it = this.getItem(l.item_id);
+        return {
+          line_no: i + 1,
+          item_id: l.item_id,
+          item_name: it.name,
+          unit_symbol: it.unit_symbol,
+          qty: l.milli / 1000,
+          unit_price_minor: l.price,
+          amount_minor: l.amount,
+        };
+      });
+    return out;
+  }
+
+  listSales(f: SaleFilter): Sale[] {
+    const q = f.q?.trim().toLowerCase() ?? '';
+    return this.sales
+      .filter(
+        (s) =>
+          (!f.student_id || s.student_id === f.student_id) &&
+          (!f.store_id || s.store_id === f.store_id) &&
+          (!f.payment || s.payment === f.payment) &&
+          (!q || s.sale_no.toLowerCase().includes(q) || s.buyer_name.toLowerCase().includes(q)),
+      )
+      .map((s) => this.saleOut(s))
+      .reverse();
+  }
+
+  getSale(id: string): Sale {
+    const s = this.sales.find((x) => x.id === id);
+    if (!s) throw fail(404, 'not_found', 'Sale not found.');
+    return this.saleOut(s, true);
+  }
+
+  createSale(input: SaleInput): Sale {
+    const student = STUDENTS.find((s) => s.id === input.student_id);
+    if (input.student_id && !student) throw fail(422, 'validation_failed', 'Choose a student.');
+    if (input.payment === 'fee_ledger' && !student)
+      throw fail(422, 'validation_failed', 'Only a student’s sale can go on the fee account.');
+    const buyer = student?.name ?? input.buyer_name?.trim() ?? '';
+    if (!buyer)
+      throw fail(
+        422,
+        'validation_failed',
+        'Choose the student, or name the buyer for a cash sale.',
+      );
+    const lines = input.lines.map((l) => {
+      const it = this.getItem(l.item_id);
+      if (!it.is_saleable)
+        throw fail(
+          422,
+          'not_saleable',
+          'Only items marked for sale in the school store can be sold.',
+        );
+      const price = l.unit_price_minor ?? it.sale_price_minor;
+      if (price === null || price === undefined)
+        throw fail(422, 'validation_failed', 'Give a price for items without a sale price.');
+      const m = milli(l.qty);
+      return { item_id: l.item_id, milli: m, price, amount: divRound(m * price, 1000) };
+    });
+    const saleNo = `SAL-${String(this.saleSeq + 1).padStart(5, '0')}`;
+    const entry = this.createEntry({
+      type: 'issue',
+      store_id: input.store_id,
+      entry_date: input.sale_date,
+      issued_to: student ? `${student.name} (${student.code})` : buyer,
+      reference: saleNo,
+      notes: `Store sale ${saleNo}`,
+      lines: input.lines.map((l) => ({ item_id: l.item_id, qty: l.qty })),
+    });
+    this.saleSeq++;
+    const total = lines.reduce((n, l) => n + l.amount, 0);
+    const ledger = input.payment === 'fee_ledger';
+    const row: SaleRow = {
+      id: `sale-${++this.seq}`,
+      branch_id: 'b-main',
+      sale_no: saleNo,
+      store_id: input.store_id,
+      student_id: student?.id ?? null,
+      buyer_name: buyer,
+      sale_date: input.sale_date,
+      payment: input.payment,
+      total_minor: total,
+      entry_id: entry.id,
+      invoice_id: ledger ? `inv-${this.seq}` : null,
+      invoice_no: ledger ? `INV-${String(++this.invoiceSeq).padStart(5, '0')}` : '',
+      notes: input.notes?.trim() ?? '',
+      created_by_name: 'Demo Admin',
+      created_at: new Date().toISOString(),
+      lines,
+    };
+    this.sales.push(row);
+    return this.getSale(row.id);
+  }
+
+  myPurchases(): MyPurchase[] {
+    return this.sales
+      .filter((s) => s.student_id && MY_CHILDREN.includes(s.student_id))
+      .map((s) => ({
+        id: s.id,
+        sale_no: s.sale_no,
+        student_id: s.student_id!,
+        student_name: s.buyer_name,
+        sale_date: s.sale_date,
+        payment: s.payment,
+        total_minor: s.total_minor,
+        invoice_no: s.invoice_no,
+      }))
+      .reverse();
   }
 }

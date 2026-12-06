@@ -29,6 +29,7 @@ const IMPLEMENTED = new Set([
   '/hostel',
   '/hostel/my',
   '/inventory',
+  '/inventory/my',
   '/front-office',
   '/front-office/my',
   '/health',
