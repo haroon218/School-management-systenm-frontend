@@ -1,11 +1,20 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, defer, delay, map, of } from 'rxjs';
+import { Observable, defer, delay, map } from 'rxjs';
 import { environment } from '../../environments/environment';
 import type { Child } from '../core/models';
 import { Session } from '../core/session';
-import { FamilyDemo } from './demo';
-import type { Invoice, MyAttendance, MyFees, Notice, Payment } from './family.models';
+import type { FamilyDemo } from './demo';
+import type {
+  Invoice,
+  MyAttendance,
+  MyFees,
+  MyResult,
+  MyTimetable,
+  Notice,
+  Payment,
+  StudentResult,
+} from './family.models';
 
 /** The family portal API (`/my/...`), with an in-memory stand-in in demo mode. */
 @Injectable({ providedIn: 'root' })
@@ -17,8 +26,11 @@ export class FamilyApi {
 
   private demo<T>(fn: (d: FamilyDemo) => T): Observable<T> | null {
     if (!this.session.demo()) return null;
-    const d = (this.demoBackend ??= new FamilyDemo());
-    return defer(() => of(structuredClone(fn(d)))).pipe(delay(200));
+    // The demo backend is loaded only when needed, keeping it out of the start-up bundle.
+    return defer(async () => {
+      if (!this.demoBackend) this.demoBackend = new (await import('./demo')).FamilyDemo();
+      return structuredClone(fn(this.demoBackend));
+    }).pipe(delay(200));
   }
 
   private get<T>(
@@ -82,5 +94,28 @@ export class FamilyApi {
       this.demo((d) => d.attendance(studentId, month)) ??
       this.get<MyAttendance>('/my/attendance', { student_id: studentId, month })
     );
+  }
+
+  timetable(studentId: string, date?: string): Observable<MyTimetable> {
+    return (
+      this.demo((d) => d.timetable(studentId, date)) ??
+      this.get<MyTimetable>('/my/timetable', { student_id: studentId, date })
+    );
+  }
+
+  results(studentId: string): Observable<MyResult[]> {
+    return (
+      this.demo((d) => d.results(studentId)) ??
+      this.get<MyResult[]>('/my/results', { student_id: studentId }).pipe(map((r) => r ?? []))
+    );
+  }
+
+  result(id: string): Observable<StudentResult> {
+    return this.demo((d) => d.result(id)) ?? this.get<StudentResult>(`/my/results/${id}`);
+  }
+
+  /** The report card PDF (not in demo mode). */
+  reportCardPdf(id: string): Observable<Blob> {
+    return this.http.get(`${this.api}/my/results/${id}/report-card.pdf`, { responseType: 'blob' });
   }
 }

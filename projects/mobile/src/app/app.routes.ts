@@ -23,6 +23,18 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/attendance.page').then((m) => m.AttendancePage),
       },
       {
+        path: 'home/timetable',
+        loadComponent: () => import('./pages/timetable.page').then((m) => m.TimetablePage),
+      },
+      {
+        path: 'home/results',
+        loadComponent: () => import('./pages/results.page').then((m) => m.ResultsPage),
+      },
+      {
+        path: 'home/results/:id',
+        loadComponent: () => import('./pages/result.page').then((m) => m.ResultPage),
+      },
+      {
         path: 'fees',
         loadComponent: () => import('./pages/fees.page').then((m) => m.FeesPage),
       },

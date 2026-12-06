@@ -162,6 +162,14 @@ interface Glance {
               <ion-badge slot="end" color="danger">Overdue</ion-badge>
             }
           </ion-item>
+          <ion-item button detail routerLink="/tabs/home/timetable">
+            <ion-icon slot="start" name="time-outline" aria-hidden="true" />
+            <ion-label>Timetable</ion-label>
+          </ion-item>
+          <ion-item button detail routerLink="/tabs/home/results">
+            <ion-icon slot="start" name="ribbon-outline" aria-hidden="true" />
+            <ion-label>Results</ion-label>
+          </ion-item>
           <ion-item button detail routerLink="/tabs/notices" data-testid="glance-notice">
             <ion-icon slot="start" name="megaphone-outline" aria-hidden="true" />
             <ion-label>

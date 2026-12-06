@@ -120,3 +120,87 @@ export interface MyAttendance {
     percentage: number | null;
   };
 }
+
+/** A lesson in a section's timetable. `weekday`: 0 = Sunday … 6 = Saturday. */
+export interface Slot {
+  id: string;
+  weekday: number;
+  period_id: string;
+  period_name: string;
+  start_time: string;
+  end_time: string;
+  section_id: string;
+  subject_name: string;
+  subject_color: string | null;
+  employee_name: string;
+  room_name: string;
+}
+
+/** A lesson someone else teaches on a date. */
+export interface SubLesson {
+  id: string;
+  date: string;
+  slot: Slot;
+  original_employee_name: string;
+  substitute_employee_name: string;
+  reason: string | null;
+}
+
+/** A child's class timetable for a week (`/my/timetable`). */
+export interface MyTimetable {
+  student_id: string;
+  full_name: string;
+  section: { id: string; name: string; class_name: string } | null;
+  date: string;
+  week_start: string;
+  slots: Slot[];
+  substitutions: SubLesson[];
+}
+
+export type ResultOutcome = 'pass' | 'fail' | 'compartment' | 'withheld';
+
+/** A published result as listed (`/my/results`). */
+export interface MyResult {
+  id: string;
+  kind: 'exam' | 'aggregation';
+  title: string;
+  year_name: string;
+  class_name: string;
+  percentage: number;
+  grade: string;
+  result: ResultOutcome;
+  section_rank: number | null;
+  published_at: string;
+}
+
+export interface ResultSubject {
+  subject_id: string;
+  subject_name: string;
+  mode: 'marks' | 'grade';
+  status: string;
+  obtained: number | null;
+  max: number | null;
+  percentage: number | null;
+  grade: string;
+  is_pass: boolean;
+}
+
+/** One result with its subjects (`/my/results/{id}`). */
+export interface StudentResult {
+  id: string;
+  full_name: string;
+  class_name: string;
+  section_name: string;
+  total_obtained: number;
+  total_max: number;
+  percentage: number;
+  grade: string;
+  result: ResultOutcome;
+  section_rank: number | null;
+  class_rank: number | null;
+  attendance_percent: number | null;
+  teacher_remarks: string;
+  principal_remarks: string;
+  published_at: string | null;
+  subjects: ResultSubject[];
+}

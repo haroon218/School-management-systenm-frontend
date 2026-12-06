@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import type { Child, Me } from '../core/models';
+import type { Child } from '../core/models';
+import { DEMO_ME } from './demo-me';
 import type {
   AttendanceCounts,
   AttendanceStatus,
@@ -7,28 +8,16 @@ import type {
   InvoiceSummary,
   MyAttendance,
   MyFees,
+  MyResult,
+  MyTimetable,
   Notice,
   Payment,
+  Slot,
+  StudentResult,
 } from './family.models';
 import { ymd } from './labels';
 
-/** Sample family for demo mode (mirrors the web demo school). */
-export const DEMO_ME: Me = {
-  id: 'u-guardian',
-  full_name: 'Imran Khan',
-  email: 'imran.khan@example.com',
-  phone: '+923001234567',
-  user_type: 'guardian',
-  tenant: {
-    id: 't-demo',
-    slug: 'greenfield',
-    name: 'Greenfield Grammar School',
-    currency: 'PKR',
-    locale: 'en-PK',
-    timezone: 'Asia/Karachi',
-  },
-  tenants: [{ id: 't-demo', slug: 'greenfield', name: 'Greenfield Grammar School' }],
-};
+export { DEMO_ME };
 
 const fail = (status: number, code: string, detail: string) =>
   new HttpErrorResponse({ status, error: { status, code, detail } });
@@ -120,6 +109,38 @@ function percentage(c: AttendanceCounts): number | null {
   const den = c.total - c.excused;
   if (den <= 0) return null;
   return Math.round(((c.present + c.late + c.half_day / 2) / den) * 1000) / 10;
+}
+
+const PERIODS = [
+  ['P1', '08:00', '08:40'],
+  ['P2', '08:40', '09:20'],
+  ['P3', '09:20', '10:00'],
+  ['P4', '10:30', '11:10'],
+  ['P5', '11:10', '11:50'],
+];
+const SUBJECTS: Record<string, [string, string, string][]> = {
+  // subject, teacher, colour
+  'stu-1': [
+    ['English', 'Ms. Sana Iqbal', '#2563eb'],
+    ['Maths', 'Mr. Bilal Ahmed', '#16a34a'],
+    ['Urdu', 'Ms. Hina Riaz', '#d97706'],
+    ['Science', 'Ms. Ayesha Noor', '#9333ea'],
+    ['Art', 'Mr. Kamran Ali', '#db2777'],
+  ],
+  'stu-5': [
+    ['Maths', 'Mr. Bilal Ahmed', '#16a34a'],
+    ['English', 'Ms. Sana Iqbal', '#2563eb'],
+    ['Science', 'Ms. Ayesha Noor', '#9333ea'],
+    ['Islamiat', 'Mr. Usman Tariq', '#0891b2'],
+    ['Computer', 'Mr. Fahad Javed', '#475569'],
+  ],
+};
+
+/** Monday of the week around a date. */
+function mondayOf(d: Date): Date {
+  const m = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  m.setDate(m.getDate() - ((m.getDay() + 6) % 7));
+  return m;
 }
 
 /** In-memory family backend for demo mode; follows the API's rules. */
@@ -343,5 +364,151 @@ export class FamilyDemo {
         percentage: percentage(year),
       },
     };
+  }
+
+  /** Five lessons a day, Monday to Friday, rotating subjects; today's first lesson is covered. */
+  timetable(studentId: string, date?: string): MyTimetable {
+    const k = this.kid(studentId);
+    const [y, m, dd] = (date || ymd(new Date())).split('-').map(Number);
+    const d = new Date(y, m - 1, dd);
+    const subjects = SUBJECTS[studentId];
+    const slots: Slot[] = [];
+    for (let wd = 1; wd <= 5; wd++) {
+      PERIODS.forEach(([name, start, end], i) => {
+        const [subject, teacher, color] = subjects[(i + wd - 1) % subjects.length];
+        slots.push({
+          id: `${studentId}-${wd}-${i}`,
+          weekday: wd,
+          period_id: name,
+          period_name: name,
+          start_time: start,
+          end_time: end,
+          section_id: `sec-${studentId}`,
+          subject_name: subject,
+          subject_color: color,
+          employee_name: teacher,
+          room_name: `Room ${studentId === 'stu-1' ? 3 : 11}`,
+        });
+      });
+    }
+    const today = new Date();
+    const wd = today.getDay();
+    const sameWeek = ymd(mondayOf(today)) === ymd(mondayOf(d));
+    const covered = slots.find((s) => s.weekday === wd && s.period_name === 'P1');
+    return {
+      student_id: k.student_id,
+      full_name: k.full_name,
+      section: {
+        id: `sec-${studentId}`,
+        name: k.section_name ?? 'A',
+        class_name: k.class_name ?? '',
+      },
+      date: ymd(d),
+      week_start: ymd(mondayOf(d)),
+      slots,
+      substitutions:
+        sameWeek && covered && studentId === 'stu-1'
+          ? [
+              {
+                id: 'sub-1',
+                date: ymd(today),
+                slot: covered,
+                original_employee_name: covered.employee_name,
+                substitute_employee_name: 'Ms. Rabia Saleem',
+                reason: 'Teacher on leave',
+              },
+            ]
+          : [],
+    };
+  }
+
+  private readonly resultList: (MyResult & { student_id: string; detail: StudentResult })[] = [
+    this.makeResult('res-1', 'stu-1', 'Mid-term', 78.5, 'B+', 4, -30, [
+      ['English', 82, 'A'],
+      ['Maths', 91, 'A+'],
+      ['Urdu', 68, 'B'],
+      ['Science', 73, 'B+'],
+    ]),
+    this.makeResult('res-2', 'stu-1', 'First term', 72, 'B', 6, -110, [
+      ['English', 75, 'B+'],
+      ['Maths', 80, 'A'],
+      ['Urdu', 61, 'B'],
+      ['Science', 72, 'B'],
+    ]),
+    this.makeResult('res-3', 'stu-5', 'Mid-term', 88, 'A', 2, -30, [
+      ['Maths', 92, 'A+'],
+      ['English', 86, 'A'],
+      ['Science', 89, 'A'],
+      ['Islamiat', 85, 'A'],
+    ]),
+  ];
+
+  private makeResult(
+    id: string,
+    studentId: string,
+    title: string,
+    pct: number,
+    grade: string,
+    rank: number,
+    daysOffset: number,
+    subjects: [string, number, string][],
+  ) {
+    const k = this.kids.find((c) => c.student_id === studentId)!;
+    const obtained = subjects.reduce((n, [, m]) => n + m, 0);
+    const published = iso(-daysOffset, 14);
+    return {
+      id,
+      student_id: studentId,
+      kind: 'exam' as const,
+      title,
+      year_name: '2026–27',
+      class_name: k.class_name ?? '',
+      percentage: pct,
+      grade,
+      result: 'pass' as const,
+      section_rank: rank,
+      published_at: published,
+      detail: {
+        id,
+        full_name: k.full_name,
+        class_name: k.class_name ?? '',
+        section_name: k.section_name ?? '',
+        total_obtained: obtained,
+        total_max: subjects.length * 100,
+        percentage: pct,
+        grade,
+        result: 'pass' as const,
+        section_rank: rank,
+        class_rank: rank + 3,
+        attendance_percent: 96.5,
+        teacher_remarks: `${k.full_name.split(' ')[0]} works hard and takes part in class.`,
+        principal_remarks: '',
+        published_at: published,
+        subjects: subjects.map(([name, marks, g], i) => ({
+          subject_id: `${id}-s${i}`,
+          subject_name: name,
+          mode: 'marks' as const,
+          status: 'sat',
+          obtained: marks,
+          max: 100,
+          percentage: marks,
+          grade: g,
+          is_pass: marks >= 40,
+        })),
+      },
+    };
+  }
+
+  results(studentId: string): MyResult[] {
+    this.kid(studentId);
+    return this.resultList
+      .filter((r) => r.student_id === studentId)
+      .map(({ student_id: _s, detail: _d, ...r }) => r);
+  }
+
+  result(id: string): StudentResult {
+    const r = this.resultList.find((x) => x.id === id);
+    if (!r) throw fail(404, 'not_found', 'Result not found.');
+    return r.detail;
   }
 }

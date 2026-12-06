@@ -2,15 +2,18 @@ import { addIcons } from 'ionicons';
 import {
   alertCircleOutline,
   calendarOutline,
+  checkmarkCircle,
   chevronBack,
   chevronForward,
+  documentTextOutline,
   ellipsisHorizontal,
   homeOutline,
   logOutOutline,
   megaphoneOutline,
   personCircleOutline,
+  ribbonOutline,
   schoolOutline,
-  checkmarkCircle,
+  timeOutline,
   walletOutline,
 } from 'ionicons/icons';
 
@@ -19,15 +22,18 @@ export function registerIcons(): void {
   addIcons({
     alertCircleOutline,
     calendarOutline,
+    checkmarkCircle,
     chevronBack,
     chevronForward,
+    documentTextOutline,
     ellipsisHorizontal,
     homeOutline,
     logOutOutline,
     megaphoneOutline,
     personCircleOutline,
+    ribbonOutline,
     schoolOutline,
-    checkmarkCircle,
+    timeOutline,
     walletOutline,
   });
 }

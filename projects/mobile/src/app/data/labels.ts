@@ -1,4 +1,4 @@
-import type { AttendanceStatus, InvoiceStatus } from './family.models';
+import type { AttendanceStatus, InvoiceStatus, ResultOutcome } from './family.models';
 
 /** Ionic colour names used for status badges. */
 export type Tone = 'success' | 'warning' | 'danger' | 'medium' | 'primary';
@@ -70,3 +70,10 @@ export function shiftMonth(month: string, by: number): string {
   const d = new Date(y, m - 1 + by, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
+
+export const OUTCOME: Record<ResultOutcome, { label: string; tone: Tone }> = {
+  pass: { label: 'Passed', tone: 'success' },
+  fail: { label: 'Not passed', tone: 'danger' },
+  compartment: { label: 'Re-sit', tone: 'warning' },
+  withheld: { label: 'Withheld', tone: 'medium' },
+};

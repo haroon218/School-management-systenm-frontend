@@ -2,7 +2,7 @@ import { HttpClient, HttpContext, HttpContextToken, HttpHeaders } from '@angular
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { DEMO_ME } from '../data/demo';
+import { DEMO_ME } from '../data/demo-me';
 import type { Me, TokenResponse } from './models';
 import { Storage } from './storage';
 

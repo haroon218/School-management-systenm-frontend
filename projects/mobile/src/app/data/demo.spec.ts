@@ -63,4 +63,25 @@ describe('FamilyDemo', () => {
     expect(code(() => d.attendance('stu-1', 'March'))).toBe('invalid_month');
     expect(d.attendance('stu-5').today).toBeNull();
   });
+
+  it('gives each child five lessons a weekday and covers Ahmed’s first lesson today', () => {
+    const d = new FamilyDemo();
+    const t = d.timetable('stu-1');
+    expect(t.slots).toHaveLength(25);
+    expect(new Set(t.slots.map((s) => s.weekday))).toEqual(new Set([1, 2, 3, 4, 5]));
+    const wd = new Date().getDay();
+    expect(t.substitutions).toHaveLength(wd >= 1 && wd <= 5 ? 1 : 0);
+    expect(d.timetable('stu-1', '2001-01-03').substitutions).toEqual([]);
+    expect(d.timetable('stu-5').substitutions).toEqual([]);
+  });
+
+  it('lists published results and opens one with its subjects', () => {
+    const d = new FamilyDemo();
+    expect(d.results('stu-1').map((r) => r.title)).toEqual(['Mid-term', 'First term']);
+    expect('detail' in d.results('stu-1')[0]).toBe(false);
+    const r = d.result('res-1');
+    expect(r.subjects.map((s) => s.subject_name)).toContain('Maths');
+    expect(r.total_obtained).toBe(82 + 91 + 68 + 73);
+    expect(code(() => d.result('nope'))).toBe('not_found');
+  });
 });
