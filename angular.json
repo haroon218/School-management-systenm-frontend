@@ -145,6 +145,15 @@
                   "with": "projects/mobile/src/environments/environment.development.ts"
                 }
               ]
+            },
+            "native": {
+              "fileReplacements": [
+                {
+                  "replace": "projects/mobile/src/environments/environment.ts",
+                  "with": "projects/mobile/src/environments/environment.native.ts"
+                }
+              ],
+              "outputHashing": "none"
             }
           },
           "defaultConfiguration": "production"

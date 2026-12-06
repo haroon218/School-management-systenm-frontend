@@ -6,11 +6,12 @@ import {
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from '@angular/core';
-import { RouteReuseStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
-import { IonicRouteStrategy, provideIonicAngular } from '@ionic/angular';
+import { RouteReuseStrategy, Router, provideRouter, withComponentInputBinding } from '@angular/router';
+import { IonicRouteStrategy, Platform, provideIonicAngular } from '@ionic/angular';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth.interceptor';
 import { registerIcons } from './core/icons';
+import { setupNative } from './core/native';
 import { Session } from './core/session';
 
 export const appConfig: ApplicationConfig = {
@@ -21,9 +22,12 @@ export const appConfig: ApplicationConfig = {
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(withInterceptors([authInterceptor])),
-    provideAppInitializer(() => {
+    provideAppInitializer(async () => {
       registerIcons();
-      return inject(Session).restore();
+      const router = inject(Router);
+      const platform = inject(Platform);
+      await inject(Session).restore();
+      void setupNative(platform, () => router.url);
     }),
   ],
 };
