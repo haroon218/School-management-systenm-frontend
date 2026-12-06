@@ -23,3 +23,14 @@ The API is [School-management-system-backend](https://github.com/haroon218/Schoo
 | [docs/STANDARDS.md](docs/STANDARDS.md) | Coding standards |
 | [docs/API_CONVENTIONS.md](docs/API_CONVENTIONS.md) | API envelopes, errors, pagination |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | Done and next |
+
+## Deploy (Vercel, free)
+
+`vercel.json` builds the web app and forwards `/api/*` to the API, so the browser only ever talks to one
+site (sign-in cookies stay first-party).
+
+1. vercel.com → **Add New → Project** → import this repository; keep the settings from `vercel.json`.
+2. If your API is not at `https://edvora-api.onrender.com`, change the `/api/:path*` destination in `vercel.json`.
+3. Deploy, then set the API's `APP_BASE_URL` and `CORS_ALLOWED_ORIGINS` to this site's URL.
+
+Full walkthrough (database, API, seed data): `docs/DEPLOY.md` in the backend repository.
