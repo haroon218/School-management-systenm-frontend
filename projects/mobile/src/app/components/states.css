@@ -1,0 +1,16 @@
+.state {
+  text-align: center;
+  padding: 48px 24px;
+}
+.state ion-icon {
+  font-size: 44px;
+}
+.state h2 {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 12px 0 4px;
+}
+.state p {
+  margin: 0 0 12px;
+  font-size: 14px;
+}

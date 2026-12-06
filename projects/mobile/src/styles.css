@@ -1,0 +1,45 @@
+/* Ionic core and the basics it needs; the web app's design tokens drive the colours. */
+@import '@ionic/angular/css/core.css';
+@import '@ionic/angular/css/normalize.css';
+@import '@ionic/angular/css/structure.css';
+@import '@ionic/angular/css/typography.css';
+@import '@ionic/angular/css/padding.css';
+@import '@ionic/angular/css/flex-utils.css';
+@import '@ionic/angular/css/display.css';
+@import '@ionic/angular/css/palettes/dark.system.css';
+@import '../../../src/styles/tokens.css';
+
+:root {
+  --ion-font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ion-color-primary: var(--primary-600);
+  --ion-color-primary-rgb: 91, 63, 209;
+  --ion-color-primary-contrast: #fff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: var(--primary-700);
+  --ion-color-primary-tint: var(--primary-500);
+  --ion-color-success: var(--success);
+  --ion-color-warning: var(--warning);
+  --ion-color-danger: var(--danger);
+  --ion-color-medium: var(--fg-muted);
+}
+
+/* Light surfaces follow the tokens; dark mode uses Ionic's system palette. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --ion-background-color: var(--bg);
+    --ion-text-color: var(--fg);
+    --ion-item-background: var(--surface);
+    --ion-card-background: var(--surface);
+    --ion-toolbar-background: var(--surface);
+    --ion-tab-bar-background: var(--surface);
+    --ion-border-color: var(--border);
+  }
+}
+
+.muted {
+  color: var(--ion-color-medium);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
