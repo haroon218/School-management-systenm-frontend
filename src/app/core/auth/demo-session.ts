@@ -211,6 +211,7 @@ export const DEMO_PLATFORM_ME: Me = {
     'platform.tenant.manage',
     'platform.plan.manage',
     'platform.impersonate',
+    'platform.announcement.manage',
   ],
   branches: [],
   academic_years: [],

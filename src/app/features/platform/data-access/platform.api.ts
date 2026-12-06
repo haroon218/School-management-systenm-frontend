@@ -5,6 +5,12 @@ import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/auth/auth.service';
 import { toProblem, type ItemResponse } from '../../../core/http/api.models';
 import {
+  demoAnnouncements,
+  demoArchiveAnnouncement,
+  demoSaveAnnouncement,
+} from './announcements.demo';
+import type { Announcement, AnnouncementInput } from './announcements.models';
+import {
   DEMO_PLANS,
   demoAnalytics,
   demoChangePlan,
@@ -107,6 +113,28 @@ export class PlatformApi {
           reason,
         },
       ),
+    );
+    return res.data;
+  }
+  // ── Announcements (5.9) ───────────────────────────────────────────────
+
+  async announcements(): Promise<Announcement[]> {
+    if (this.auth.isDemo()) return pause().then(() => demoAnnouncements());
+    return this.get('/announcements');
+  }
+
+  async saveAnnouncement(id: string | null, body: AnnouncementInput): Promise<Announcement> {
+    if (this.auth.isDemo()) return pause(300).then(() => demoSaveAnnouncement(id, body));
+    const req = id
+      ? this.http.put<ItemResponse<Announcement>>(`${this.base}/announcements/${id}`, body)
+      : this.http.post<ItemResponse<Announcement>>(`${this.base}/announcements`, body);
+    return (await firstValueFrom(req)).data;
+  }
+
+  async archiveAnnouncement(id: string): Promise<Announcement> {
+    if (this.auth.isDemo()) return pause(250).then(() => demoArchiveAnnouncement(id));
+    const res = await firstValueFrom(
+      this.http.post<ItemResponse<Announcement>>(`${this.base}/announcements/${id}/archive`, {}),
     );
     return res.data;
   }

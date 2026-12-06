@@ -28,6 +28,14 @@ const routes: Routes = [
     data: VIEW,
     loadComponent: () => import('./pages/platform-tenant.page').then((m) => m.PlatformTenantPage),
   },
+  {
+    path: 'announcements',
+    title: 'Announcements',
+    canMatch: [permissionGuard],
+    data: { permissions: ['platform.announcement.manage'] },
+    loadComponent: () =>
+      import('./pages/platform-announcements.page').then((m) => m.PlatformAnnouncementsPage),
+  },
 ];
 
 export default routes;

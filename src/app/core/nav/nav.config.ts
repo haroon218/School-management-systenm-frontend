@@ -57,6 +57,13 @@ export const ADMIN_NAV: NavSection[] = [
         permissions: ['platform.tenant.view'],
         module: 'M00',
       },
+      {
+        label: 'Announcements',
+        icon: 'megaphone',
+        link: '/platform/announcements',
+        permissions: ['platform.announcement.manage'],
+        module: 'M00',
+      },
     ],
   },
   {

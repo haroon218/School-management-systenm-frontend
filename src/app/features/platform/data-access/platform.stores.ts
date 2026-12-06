@@ -7,6 +7,7 @@ import {
   withMethods,
   withState,
 } from '@ngrx/signals';
+import type { Announcement } from './announcements.models';
 import { PlatformApi, errorText } from './platform.api';
 import {
   matches,
@@ -109,4 +110,32 @@ export const PlatformTenantStore = signalStore(
       patchState(store, { tenant });
     },
   })),
+);
+
+/** `/platform/announcements` — every platform announcement. */
+export const AnnouncementsStore = signalStore(
+  withState<{ items: Announcement[]; loaded: boolean; error: string | null }>({
+    items: [],
+    loaded: false,
+    error: null,
+  }),
+  withMethods((store, api = inject(PlatformApi)) => ({
+    async load(): Promise<void> {
+      patchState(store, { error: null });
+      try {
+        patchState(store, { items: await api.announcements(), loaded: true });
+      } catch (e) {
+        patchState(store, { error: errorText(e, 'Could not load announcements') });
+      }
+    },
+    /** Puts a saved or archived announcement in place (new ones first). */
+    upsert(a: Announcement): void {
+      const items = store.items();
+      const i = items.findIndex((x) => x.id === a.id);
+      patchState(store, {
+        items: i < 0 ? [a, ...items] : items.map((x) => (x.id === a.id ? a : x)),
+      });
+    },
+  })),
+  withHooks({ onInit: (store) => void store.load() }),
 );

@@ -13,6 +13,9 @@ describe('navVisible', () => {
       '/platform',
       '/platform/tenants',
     ]);
+    expect(
+      visible('platform_admin', ['platform.tenant.view', 'platform.announcement.manage']),
+    ).toContain('/platform/announcements');
   });
 
   it('keeps the platform console out of school sessions', () => {

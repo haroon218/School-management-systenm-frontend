@@ -1,0 +1,143 @@
+<ui-page-header
+  title="Announcements"
+  description="Notices from Campus OS that show above every page for school staff."
+>
+  <button uiButton icon="plus" (click)="compose()">New announcement</button>
+</ui-page-header>
+
+@if (store.error()) {
+  <ui-card>
+    <ui-empty-state
+      icon="circle-alert"
+      title="Couldn't load announcements"
+      [description]="store.error()!"
+    >
+      <button uiButton variant="outline" (click)="store.load()">Try again</button>
+    </ui-empty-state>
+  </ui-card>
+} @else {
+  @let st = stats();
+  <section class="grid gap-4 sm:grid-cols-3" aria-label="Summary">
+    <ui-stat-card
+      label="Live now"
+      icon="megaphone"
+      tone="success"
+      [value]="store.loaded() ? st.live : '—'"
+      [loading]="!store.loaded()"
+      hint="Showing at schools"
+    />
+    <ui-stat-card
+      label="Scheduled"
+      icon="calendar"
+      tone="info"
+      [value]="store.loaded() ? st.scheduled : '—'"
+      [loading]="!store.loaded()"
+      hint="Start later"
+    />
+    <ui-stat-card
+      label="Dismissals"
+      icon="check"
+      [value]="store.loaded() ? ((st.dismissed | number) ?? '0') : '—'"
+      [loading]="!store.loaded()"
+      hint="People who read and closed one"
+    />
+  </section>
+
+  <ui-card class="mt-6" flush>
+    <div class="border-b border-border px-4 pt-2">
+      <ui-tabs [tabs]="tabs()" [active]="tab()" (activeChange)="setTab($event)" />
+    </div>
+
+    @if (!store.loaded()) {
+      <div class="flex flex-col gap-3 p-4">
+        @for (i of [1, 2, 3]; track i) {
+          <ui-skeleton class="h-24 rounded-lg" />
+        }
+      </div>
+    } @else if (!shown().length) {
+      <ui-empty-state
+        icon="megaphone"
+        [title]="tab() === 'current' ? 'Nothing showing at schools' : 'No past announcements'"
+        [description]="
+          tab() === 'current'
+            ? 'Post maintenance windows, new features or billing changes for every school.'
+            : 'Announcements move here when they end or are archived.'
+        "
+      >
+        @if (tab() === 'current') {
+          <button uiButton icon="plus" (click)="compose()">New announcement</button>
+        }
+      </ui-empty-state>
+    } @else {
+      <ul class="divide-y divide-border" data-testid="announcements">
+        @for (a of shown(); track a.id) {
+          <li class="relative flex gap-4 py-4 pr-4 pl-6" [attr.data-testid]="'ann-' + a.id">
+            <span
+              class="absolute inset-y-3 left-0 w-1 rounded-r-full"
+              [class]="accent[a.tone].bar"
+              [class.opacity-40]="a.state === 'ended' || a.state === 'archived'"
+              aria-hidden="true"
+            ></span>
+            <span
+              class="hidden size-10 shrink-0 items-center justify-center rounded-lg sm:flex"
+              [class]="accent[a.tone].chip"
+            >
+              <ui-icon [name]="tone[a.tone].icon" [size]="18" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-sm font-semibold text-fg">{{ a.title }}</h3>
+                <ui-badge [tone]="state[a.state].badge" [dot]="a.state === 'live'">
+                  {{ state[a.state].label }}
+                </ui-badge>
+                @if (a.tone !== 'info') {
+                  <ui-badge [tone]="tone[a.tone].badge">{{ tone[a.tone].label }}</ui-badge>
+                }
+              </div>
+              <p class="mt-1 line-clamp-2 text-sm text-fg-muted">{{ a.body }}</p>
+              <p class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-subtle">
+                <span class="flex items-center gap-1.5">
+                  <ui-icon name="clock" [size]="13" /> {{ windowText(a) }}
+                </span>
+                <span class="flex items-center gap-1.5">
+                  <ui-icon name="users" [size]="13" /> {{ audience[a.audience].label }}
+                </span>
+                <span class="flex items-center gap-1.5 tabular-nums">
+                  <ui-icon name="eye" [size]="13" />
+                  {{ a.dismissals | number }} dismissed
+                </span>
+                @if (a.created_by) {
+                  <span>{{ a.created_by }} · {{ a.created_at | date: 'd MMM' }}</span>
+                }
+              </p>
+            </div>
+            @if (a.state !== 'archived') {
+              <div class="flex shrink-0 items-start gap-1">
+                <button
+                  uiButton
+                  variant="ghost"
+                  size="sm"
+                  icon="pencil"
+                  [attr.aria-label]="'Edit ' + a.title"
+                  (click)="compose(a)"
+                >
+                  Edit
+                </button>
+                <button
+                  uiButton
+                  variant="ghost"
+                  size="sm"
+                  icon="archive"
+                  [attr.aria-label]="'Archive ' + a.title"
+                  (click)="archive(a)"
+                >
+                  Archive
+                </button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </ui-card>
+}

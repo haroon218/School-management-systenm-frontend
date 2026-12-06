@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ViewContainerRef,
+  afterNextRender,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { storage } from '../../shared/utils/storage';
 import { AccountBanner } from './account-banner';
@@ -45,6 +52,8 @@ import { Topbar } from './topbar';
         (collapse)="toggleCollapse()"
       />
       <app-account-banner class="print:hidden" />
+      <!-- Announcements from Campus OS (5.9), loaded after start-up (see constructor). -->
+      <ng-container #notices />
       <main id="main" class="flex-1 overflow-y-auto print:overflow-visible">
         <div
           class="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:p-0"
@@ -65,6 +74,17 @@ import { Topbar } from './topbar';
 export class Shell {
   protected readonly collapsed = signal(storage.get('sidebar') === 'collapsed');
   protected readonly drawerOpen = signal(false);
+  private readonly noticeSlot = viewChild.required('notices', { read: ViewContainerRef });
+
+  constructor() {
+    // A lazy chunk, so announcements stay out of the initial bundle.
+    afterNextRender(() => {
+      void import('./platform-notices').then((m) => {
+        const ref = this.noticeSlot().createComponent(m.PlatformNotices);
+        ref.location.nativeElement.classList.add('print:hidden');
+      });
+    });
+  }
 
   protected toggleCollapse(): void {
     this.collapsed.update((c) => !c);
