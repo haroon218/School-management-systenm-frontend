@@ -13,6 +13,10 @@ import { IonIcon, IonLabel, IonTabBar, IonTabButton, IonTabs } from '@ionic/angu
           <ion-icon name="home-outline" aria-hidden="true" />
           <ion-label>Home</ion-label>
         </ion-tab-button>
+        <ion-tab-button tab="fees">
+          <ion-icon name="wallet-outline" aria-hidden="true" />
+          <ion-label>Fees</ion-label>
+        </ion-tab-button>
         <ion-tab-button tab="notices">
           <ion-icon name="megaphone-outline" aria-hidden="true" />
           <ion-label>Notices</ion-label>

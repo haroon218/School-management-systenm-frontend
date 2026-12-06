@@ -1,6 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import type { Child, Me } from '../core/models';
-import type { Notice } from './family.models';
+import type {
+  AttendanceCounts,
+  AttendanceStatus,
+  Invoice,
+  InvoiceSummary,
+  MyAttendance,
+  MyFees,
+  Notice,
+  Payment,
+} from './family.models';
+import { ymd } from './labels';
 
 /** Sample family for demo mode (mirrors the web demo school). */
 export const DEMO_ME: Me = {
@@ -29,6 +39,88 @@ const iso = (daysAgo: number, hour = 9) => {
   d.setHours(hour, 0, 0, 0);
   return d.toISOString();
 };
+
+const day = (offset: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return ymd(d);
+};
+
+const monthName = (offset: number) => {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + offset);
+  return d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+};
+
+function invoice(
+  id: string,
+  kid: { student_id: string; full_name: string },
+  n: number,
+  monthOffset: number,
+  dueOffset: number,
+  tuition: number,
+  paid: number,
+): Invoice {
+  const transport = kid.student_id === 'stu-1' ? 300000 : 0;
+  const net = tuition + transport;
+  const balance = net - paid;
+  return {
+    id,
+    student_id: kid.student_id,
+    student_name: kid.full_name,
+    number: `INV-${String(n).padStart(5, '0')}`,
+    period_label: monthName(monthOffset),
+    issue_date: day(dueOffset - 10),
+    due_date: day(dueOffset),
+    gross_minor: net,
+    discount_minor: 0,
+    fine_minor: 0,
+    net_minor: net,
+    paid_minor: paid,
+    balance_minor: balance,
+    status: balance === 0 ? 'paid' : paid > 0 ? 'partially_paid' : 'issued',
+    lines: [
+      {
+        id: `${id}-1`,
+        fee_head_code: 'TUITION',
+        description: 'Tuition fee',
+        gross_minor: tuition,
+        discount_minor: 0,
+        net_minor: tuition,
+      },
+      ...(transport
+        ? [
+            {
+              id: `${id}-2`,
+              fee_head_code: 'TRANSPORT',
+              description: 'Transport — Route 2, Model Town stop',
+              gross_minor: transport,
+              discount_minor: 0,
+              net_minor: transport,
+            },
+          ]
+        : []),
+    ],
+    fines: [],
+  };
+}
+
+const COUNTS: AttendanceCounts = {
+  present: 0,
+  absent: 0,
+  late: 0,
+  half_day: 0,
+  leave: 0,
+  excused: 0,
+  total: 0,
+};
+
+function percentage(c: AttendanceCounts): number | null {
+  const den = c.total - c.excused;
+  if (den <= 0) return null;
+  return Math.round(((c.present + c.late + c.half_day / 2) / den) * 1000) / 10;
+}
 
 /** In-memory family backend for demo mode; follows the API's rules. */
 export class FamilyDemo {
@@ -96,5 +188,160 @@ export class FamilyDemo {
       throw fail(409, 'no_ack_needed', 'This notice doesn’t need acknowledging.');
     n.acknowledged_at ??= new Date().toISOString();
     return n;
+  }
+
+  private readonly invoices: Invoice[] = [
+    invoice('inv-1', this.kids[0], 101, -2, -50, 1200000, 1500000),
+    invoice('inv-2', this.kids[0], 131, -1, -20, 1200000, 300000),
+    invoice('inv-3', this.kids[0], 161, 0, 8, 1200000, 0),
+    invoice('inv-4', this.kids[1], 102, -2, -50, 1400000, 1400000),
+    invoice('inv-5', this.kids[1], 132, -1, -20, 1400000, 1400000),
+    invoice('inv-6', this.kids[1], 162, 0, 8, 1400000, 0),
+  ];
+  private readonly payments: Payment[] = [
+    this.receipt('pay-1', 'RCT-00088', this.kids[0], -48, 1500000, 'cash', [['inv-1', 1500000]]),
+    this.receipt('pay-2', 'RCT-00112', this.kids[0], -15, 300000, 'bank_transfer', [
+      ['inv-2', 300000],
+    ]),
+    this.receipt('pay-3', 'RCT-00089', this.kids[1], -48, 1400000, 'cash', [['inv-4', 1400000]]),
+    this.receipt(
+      'pay-4',
+      'RCT-00113',
+      this.kids[1],
+      -18,
+      1600000,
+      'online',
+      [['inv-5', 1400000]],
+      200000,
+    ),
+  ];
+
+  private receipt(
+    id: string,
+    no: string,
+    kid: Child,
+    daysOffset: number,
+    amount: number,
+    mode: string,
+    allocs: [string, number][],
+    credit = 0,
+  ): Payment {
+    return {
+      id,
+      student_id: kid.student_id,
+      student_name: kid.full_name,
+      receipt_no: no,
+      amount_minor: amount,
+      mode,
+      reference: mode === 'cash' ? null : 'TXN-' + no.slice(4),
+      paid_at: iso(-daysOffset, 11),
+      status: 'completed',
+      payer_name: DEMO_ME.full_name,
+      credit_minor: credit,
+      allocations: allocs.map(([invId, amt]) => {
+        const inv = this.invoices.find((i) => i.id === invId)!;
+        return {
+          invoice_id: invId,
+          invoice_number: inv.number,
+          period_label: inv.period_label,
+          amount_minor: amt,
+        };
+      }),
+    };
+  }
+
+  private kid(studentId: string): Child {
+    const k = this.kids.find((c) => c.student_id === studentId);
+    if (!k) throw fail(404, 'not_found', 'Student not found.');
+    return k;
+  }
+
+  fees(studentId: string): MyFees {
+    const k = this.kid(studentId);
+    const today = day(0);
+    const invs = this.invoices
+      .filter((i) => i.student_id === studentId)
+      .sort((a, b) => b.issue_date.localeCompare(a.issue_date));
+    const pays = this.payments
+      .filter((p) => p.student_id === studentId)
+      .sort((a, b) => b.paid_at.localeCompare(a.paid_at));
+    const credit = pays.reduce((n, p) => n + p.credit_minor, 0);
+    let overdue = 0;
+    let next: string | null = null;
+    for (const i of invs) {
+      if (i.balance_minor <= 0) continue;
+      if (i.due_date < today) overdue += i.balance_minor;
+      else if (!next || i.due_date < next) next = i.due_date;
+    }
+    const strip = ({ lines: _l, fines: _f, ...rest }: Invoice): InvoiceSummary => rest;
+    return {
+      student: {
+        id: k.student_id,
+        full_name: k.full_name,
+        admission_no: k.student_id.toUpperCase(),
+      },
+      balance_minor: invs.reduce((n, i) => n + i.balance_minor, 0) - credit,
+      available_credit_minor: credit,
+      overdue_minor: overdue,
+      next_due: next,
+      invoices: invs.map(strip),
+      payments: pays.map(({ payer_name: _p, credit_minor: _c, allocations: _a, ...rest }) => rest),
+    };
+  }
+
+  invoice(id: string): Invoice {
+    const i = this.invoices.find((x) => x.id === id);
+    if (!i) throw fail(404, 'not_found', 'Invoice not found.');
+    return i;
+  }
+
+  payment(id: string): Payment {
+    const p = this.payments.find((x) => x.id === id);
+    if (!p) throw fail(404, 'not_found', 'Payment not found.');
+    return p;
+  }
+
+  /** Weekdays up to today are marked; Ahmed was late once and absent once a month, Ayesha's register isn't taken today. */
+  attendance(studentId: string, month?: string): MyAttendance {
+    const k = this.kid(studentId);
+    const now = new Date();
+    const today = ymd(now);
+    const m = month || today.slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(m)) throw fail(400, 'invalid_month', 'month must look like 2026-03.');
+    const [y, mo] = m.split('-').map(Number);
+    // The demo year started six months ago.
+    const start = new Date(now.getFullYear(), now.getMonth() - 6, 1);
+    const first = new Date(y, mo - 1, 1);
+    const days: MyAttendance['days'] = [];
+    const counts = { ...COUNTS };
+    for (let d = first; d >= start && d.getMonth() === mo - 1; d.setDate(d.getDate() + 1)) {
+      const date = ymd(d);
+      if (date > today || d.getDay() === 0 || d.getDay() === 6) continue;
+      if (date === today && studentId === 'stu-5') continue;
+      const n = d.getDate();
+      let status: AttendanceStatus = 'present';
+      let remarks: string | null = null;
+      if (studentId === 'stu-1' && n === 7) [status, remarks] = ['absent', 'Fever'];
+      else if (studentId === 'stu-1' && n === 14) [status, remarks] = ['late', 'Traffic'];
+      else if (studentId === 'stu-5' && n === 9) [status, remarks] = ['leave', 'Family wedding'];
+      days.push({ date, status, remarks });
+      counts[status]++;
+      counts.total++;
+    }
+    const year = { ...COUNTS, present: 62, absent: 2, late: 3, total: 67 };
+    return {
+      student_id: k.student_id,
+      full_name: k.full_name,
+      month: m,
+      today: days.find((d) => d.date === today)?.status ?? null,
+      days,
+      counts,
+      percentage: percentage(counts),
+      year: {
+        academic_year: { id: 'y-1', name: '2026–27', status: 'active' },
+        counts: year,
+        percentage: percentage(year),
+      },
+    };
   }
 }

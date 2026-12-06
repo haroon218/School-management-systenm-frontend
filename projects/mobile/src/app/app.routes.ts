@@ -19,6 +19,22 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/home.page').then((m) => m.HomePage),
       },
       {
+        path: 'home/attendance',
+        loadComponent: () => import('./pages/attendance.page').then((m) => m.AttendancePage),
+      },
+      {
+        path: 'fees',
+        loadComponent: () => import('./pages/fees.page').then((m) => m.FeesPage),
+      },
+      {
+        path: 'fees/invoices/:id',
+        loadComponent: () => import('./pages/invoice.page').then((m) => m.InvoicePage),
+      },
+      {
+        path: 'fees/receipts/:id',
+        loadComponent: () => import('./pages/receipt.page').then((m) => m.ReceiptPage),
+      },
+      {
         path: 'notices',
         loadComponent: () => import('./pages/notices.page').then((m) => m.NoticesPage),
       },
