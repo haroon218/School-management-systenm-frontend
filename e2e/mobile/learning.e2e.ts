@@ -23,8 +23,9 @@ test('demo family: homework and materials', async ({ page }) => {
   await expect(page.getByTestId('hw-marks')).toHaveText('9 / 10');
   await expect(page.getByText('Neat labels')).toBeVisible();
   await expect(page.getByRole('button', { name: /Hand in/ })).toHaveCount(0);
-  await page.locator('ion-back-button:visible').click();
-  await page.locator('ion-back-button:visible').click();
+  await page.locator('m-homework-item-page ion-back-button').click();
+  await expect(page.locator('m-homework-item-page')).toHaveCount(0);
+  await page.locator('m-homework-page ion-back-button').click();
 
   // A teacher's note opens in place.
   await page.getByText('Study materials', { exact: true }).click();

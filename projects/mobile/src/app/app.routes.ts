@@ -67,6 +67,22 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/notice.page').then((m) => m.NoticePage),
       },
       {
+        path: 'messages',
+        loadComponent: () => import('./pages/messages.page').then((m) => m.MessagesPage),
+      },
+      {
+        path: 'messages/new',
+        loadComponent: () => import('./pages/new-message.page').then((m) => m.NewMessagePage),
+      },
+      {
+        path: 'messages/:id',
+        loadComponent: () => import('./pages/thread.page').then((m) => m.ThreadPage),
+      },
+      {
+        path: 'more/notifications',
+        loadComponent: () => import('./pages/notifications.page').then((m) => m.NotificationsPage),
+      },
+      {
         path: 'more',
         loadComponent: () => import('./pages/more.page').then((m) => m.MorePage),
       },

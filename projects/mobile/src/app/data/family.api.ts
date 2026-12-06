@@ -6,6 +6,7 @@ import type { Child } from '../core/models';
 import { Session } from '../core/session';
 import type { FamilyDemo } from './demo';
 import type {
+  AppNotification,
   FileLink,
   Invoice,
   MyAttendance,
@@ -16,8 +17,12 @@ import type {
   MyResult,
   MyTimetable,
   Notice,
+  Message,
   Payment,
+  Recipients,
   StudentResult,
+  Thread,
+  ThreadSummary,
 } from './family.models';
 
 /** The family portal API (`/my/...`), with an in-memory stand-in in demo mode. */
@@ -177,5 +182,62 @@ export class FamilyApi {
       this.demo((d) => d.fileLink(id)) ??
       this.get<FileLink>(`/my/materials/${id}/file`, { student_id: studentId })
     );
+  }
+
+  threads(): Observable<ThreadSummary[]> {
+    return (
+      this.demo((d) => d.threads()) ??
+      this.get<ThreadSummary[]>('/my/threads', { limit: '50' }).pipe(map((t) => t ?? []))
+    );
+  }
+
+  thread(id: string): Observable<Thread> {
+    return this.demo((d) => d.thread(id)) ?? this.get<Thread>(`/my/threads/${id}`);
+  }
+
+  reply(id: string, body: string): Observable<Message> {
+    return (
+      this.demo((d) => d.reply(id, body)) ??
+      this.post<Message>(`/my/threads/${id}/messages`, { body })
+    );
+  }
+
+  recipients(studentId: string): Observable<Recipients> {
+    return (
+      this.demo((d) => d.recipients(studentId)) ??
+      this.get<Recipients>('/my/threads/recipients', { student_id: studentId })
+    );
+  }
+
+  startThread(studentId: string, subject: string, body: string): Observable<Thread> {
+    return (
+      this.demo((d) => d.startThread(studentId, subject, body)) ??
+      this.post<Thread>('/my/threads', {
+        student_id: studentId,
+        subject: subject || undefined,
+        body,
+      })
+    );
+  }
+
+  notifications(): Observable<AppNotification[]> {
+    return (
+      this.demo((d) => d.notifications()) ??
+      this.get<AppNotification[]>('/my/notifications', { limit: '50' }).pipe(map((n) => n ?? []))
+    );
+  }
+
+  unread(): Observable<{ notifications: number; notices: number }> {
+    return this.demo((d) => d.unread()) ?? this.get('/my/notifications/unread');
+  }
+
+  readNotification(id: string): Observable<void> {
+    return (
+      this.demo((d) => d.readNotification(id)) ?? this.post<void>(`/my/notifications/${id}/read`)
+    );
+  }
+
+  readAllNotifications(): Observable<void> {
+    return this.demo((d) => d.readAll()) ?? this.post<void>('/my/notifications/read-all');
   }
 }

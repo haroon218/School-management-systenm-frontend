@@ -268,3 +268,55 @@ export interface MyMaterial {
   body: string | null;
   created_at: string;
 }
+
+/** A conversation with school staff, as listed (`/my/threads`). */
+export interface ThreadSummary {
+  id: string;
+  student_id: string | null;
+  student_name: string;
+  subject: string;
+  /** The other participants' names. */
+  with: string;
+  last_message: string;
+  last_sender: string;
+  last_message_at: string;
+  unread: number;
+}
+
+export interface Message {
+  id: string;
+  sender_id: string;
+  sender_name: string;
+  body: string;
+  mine: boolean;
+  created_at: string;
+}
+
+/** A conversation with its newest 50 messages, oldest first (`/my/threads/{id}`). */
+export interface Thread {
+  id: string;
+  student_id: string | null;
+  student_name: string;
+  subject: string;
+  participants: { user_id: string; full_name: string; role: 'staff' | 'guardian' }[];
+  messages: Message[];
+  older_cursor: string;
+  created_at: string;
+}
+
+/** Who a new message about a child goes to (`/my/threads/recipients`). */
+export interface Recipients {
+  student_name: string;
+  to: { user_id: string; full_name: string; role: 'staff' | 'guardian' }[];
+}
+
+/** An in-app notification (`/my/notifications`). */
+export interface AppNotification {
+  id: string;
+  event_key: string;
+  title: string;
+  body: string;
+  link: string;
+  read_at: string | null;
+  created_at: string;
+}

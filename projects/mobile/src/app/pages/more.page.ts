@@ -1,7 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { FamilyApi } from '../data/family.api';
 import {
   AlertController,
+  IonBadge,
   IonContent,
   IonHeader,
   IonIcon,
@@ -20,6 +23,7 @@ import { Session } from '../core/session';
 @Component({
   selector: 'm-more-page',
   imports: [
+    IonBadge,
     IonContent,
     IonHeader,
     IonIcon,
@@ -30,6 +34,7 @@ import { Session } from '../core/session';
     IonNote,
     IonTitle,
     IonToolbar,
+    RouterLink,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -46,6 +51,20 @@ import { Session } from '../core/session';
             <h2>{{ me()?.full_name }}</h2>
             <p>{{ me()?.email || me()?.phone }}</p>
           </ion-label>
+        </ion-item>
+      </ion-list>
+      <ion-list inset>
+        <ion-item
+          button
+          detail
+          routerLink="/tabs/more/notifications"
+          data-testid="more-notifications"
+        >
+          <ion-icon slot="start" name="notifications-outline" aria-hidden="true" />
+          <ion-label>Notifications</ion-label>
+          @if (unread()) {
+            <ion-badge slot="end">{{ unread() }}</ion-badge>
+          }
         </ion-item>
       </ion-list>
       <ion-list inset>
@@ -75,6 +94,16 @@ export class MorePage {
   private readonly router = inject(Router);
   private readonly alerts = inject(AlertController);
   protected readonly me = computed(() => this.session.me());
+  private readonly api = inject(FamilyApi);
+  protected readonly unread = signal(0);
+
+  /** Ionic keeps the tab alive; refresh the count each time it shows. */
+  ionViewWillEnter(): void {
+    firstValueFrom(this.api.unread()).then(
+      (u) => this.unread.set(u.notifications),
+      () => this.unread.set(0),
+    );
+  }
 
   protected async signOut(): Promise<void> {
     const alert = await this.alerts.create({

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import type { Child } from '../core/models';
 import { DEMO_ME } from './demo-me';
 import type {
+  AppNotification,
   AttendanceCounts,
   AttendanceStatus,
   Invoice,
@@ -15,9 +16,13 @@ import type {
   MyResult,
   MyTimetable,
   Notice,
+  Message,
   Payment,
+  Recipients,
   Slot,
   StudentResult,
+  Thread,
+  ThreadSummary,
 } from './family.models';
 import { ymd } from './labels';
 
@@ -710,5 +715,189 @@ export class FamilyDemo {
   /** Demo files have no real content. */
   fileLink(id: string): FileLink {
     throw fail(409, 'demo_file', `Files can’t be opened in the demo (${id}).`);
+  }
+
+  private readonly teachers: Record<string, string> = {
+    'stu-1': 'Ms. Sana Iqbal',
+    'stu-5': 'Mr. Bilal Ahmed',
+  };
+  private nextId = 100;
+  private readonly convos: Thread[] = [
+    {
+      id: 't-1',
+      student_id: 'stu-1',
+      student_name: 'Ahmed Khan',
+      subject: 'Reading at home',
+      participants: [
+        { user_id: 'u-guardian', full_name: DEMO_ME.full_name, role: 'guardian' },
+        { user_id: 'u-sana', full_name: 'Ms. Sana Iqbal', role: 'staff' },
+      ],
+      messages: [
+        this.msg(
+          'm-1',
+          'u-sana',
+          'Ms. Sana Iqbal',
+          'Ahmed is doing well with phonics. Please read with him for 10 minutes each evening.',
+          3,
+          15,
+        ),
+        this.msg(
+          'm-2',
+          'u-guardian',
+          DEMO_ME.full_name,
+          'Thank you, we will. Which books do you suggest?',
+          3,
+          19,
+        ),
+        this.msg(
+          'm-3',
+          'u-sana',
+          'Ms. Sana Iqbal',
+          'The green level readers from the library are perfect.',
+          1,
+          10,
+        ),
+      ],
+      older_cursor: '',
+      created_at: iso(3, 15),
+    },
+  ];
+  private readonly lastRead: Record<string, string> = { 't-1': iso(2, 9) };
+  private readonly alerts: AppNotification[] = [
+    {
+      id: 'an-1',
+      event_key: 'fees.payment_received',
+      title: 'Payment received',
+      body: 'Rs 3,000 received for Ahmed Khan (RCT-00112). Thank you.',
+      link: '',
+      read_at: null,
+      created_at: iso(15, 11),
+    },
+    {
+      id: 'an-2',
+      event_key: 'homework.graded',
+      title: 'Homework marked',
+      body: 'Parts of a plant (Science) was marked 9/10.',
+      link: '',
+      read_at: null,
+      created_at: iso(2, 12),
+    },
+    {
+      id: 'an-3',
+      event_key: 'attendance.absent',
+      title: 'Ahmed was absent',
+      body: 'Ahmed Khan was marked absent on the 7th.',
+      link: '',
+      read_at: iso(20),
+      created_at: iso(25),
+    },
+  ];
+
+  private msg(
+    id: string,
+    sender: string,
+    name: string,
+    body: string,
+    daysAgo: number,
+    hour: number,
+  ): Message {
+    return {
+      id,
+      sender_id: sender,
+      sender_name: name,
+      body,
+      mine: sender === 'u-guardian',
+      created_at: iso(daysAgo, hour),
+    };
+  }
+
+  threads(): ThreadSummary[] {
+    return [...this.convos]
+      .sort((a, b) => b.messages.at(-1)!.created_at.localeCompare(a.messages.at(-1)!.created_at))
+      .map((t) => {
+        const last = t.messages.at(-1)!;
+        const seen = this.lastRead[t.id] ?? '';
+        return {
+          id: t.id,
+          student_id: t.student_id,
+          student_name: t.student_name,
+          subject: t.subject,
+          with: t.participants
+            .filter((p) => p.role === 'staff')
+            .map((p) => p.full_name)
+            .join(', '),
+          last_message: last.body,
+          last_sender: last.sender_name,
+          last_message_at: last.created_at,
+          unread: t.messages.filter((m) => !m.mine && m.created_at > seen).length,
+        };
+      });
+  }
+
+  thread(id: string): Thread {
+    const t = this.convos.find((x) => x.id === id);
+    if (!t) throw fail(404, 'not_found', 'Conversation not found.');
+    this.lastRead[id] = new Date().toISOString();
+    return t;
+  }
+
+  reply(id: string, body: string): Message {
+    const t = this.thread(id);
+    if (!body.trim()) throw fail(422, 'validation', 'Write a message.');
+    const m = this.msg(`m-${this.nextId++}`, 'u-guardian', DEMO_ME.full_name, body.trim(), 0, 0);
+    m.created_at = new Date().toISOString();
+    t.messages.push(m);
+    return m;
+  }
+
+  recipients(studentId: string): Recipients {
+    const k = this.kid(studentId);
+    return {
+      student_name: k.full_name,
+      to: [{ user_id: `u-ct-${studentId}`, full_name: this.teachers[studentId], role: 'staff' }],
+    };
+  }
+
+  startThread(studentId: string, subject: string, body: string): Thread {
+    const r = this.recipients(studentId);
+    if (!body.trim()) throw fail(422, 'validation', 'Write a message.');
+    const id = `t-${this.nextId++}`;
+    const t: Thread = {
+      id,
+      student_id: studentId,
+      student_name: r.student_name,
+      subject: subject.trim(),
+      participants: [
+        { user_id: 'u-guardian', full_name: DEMO_ME.full_name, role: 'guardian' },
+        ...r.to,
+      ],
+      messages: [],
+      older_cursor: '',
+      created_at: new Date().toISOString(),
+    };
+    this.convos.push(t);
+    this.reply(id, body);
+    return t;
+  }
+
+  notifications(): AppNotification[] {
+    return this.alerts;
+  }
+
+  unread(): { notifications: number; notices: number } {
+    return {
+      notifications: this.alerts.filter((a) => !a.read_at).length,
+      notices: this.notices.filter((n) => !n.read_at).length,
+    };
+  }
+
+  readNotification(id: string): void {
+    const a = this.alerts.find((x) => x.id === id);
+    if (!a) throw fail(404, 'not_found', 'Notification not found.');
+    a.read_at ??= new Date().toISOString();
+  }
+
+  readAll(): void {
+    for (const a of this.alerts) a.read_at ??= new Date().toISOString();
   }
 }

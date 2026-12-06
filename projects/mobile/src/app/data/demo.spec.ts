@@ -103,4 +103,26 @@ describe('FamilyDemo', () => {
     expect(d.materials('stu-5')).toEqual([]);
     expect(code(() => d.fileLink('f-m-1'))).toBe('demo_file');
   });
+
+  it('keeps conversations: unread until opened, replies and new threads', () => {
+    const d = new FamilyDemo();
+    expect(d.threads()[0].unread).toBe(1);
+    d.thread('t-1');
+    expect(d.threads()[0].unread).toBe(0);
+    expect(d.reply('t-1', ' Thanks! ').body).toBe('Thanks!');
+    expect(code(() => d.reply('t-1', '  '))).toBe('validation');
+    const t = d.startThread('stu-5', 'Sports kit', 'Does Ayesha need her kit on Friday?');
+    expect(t.participants.map((p) => p.full_name)).toContain('Mr. Bilal Ahmed');
+    expect(d.threads().map((x) => x.id)).toContain(t.id);
+  });
+
+  it('counts unread notifications and marks them read', () => {
+    const d = new FamilyDemo();
+    expect(d.unread().notifications).toBe(2);
+    d.readNotification('an-1');
+    expect(d.unread().notifications).toBe(1);
+    d.readAll();
+    expect(d.unread().notifications).toBe(0);
+    expect(code(() => d.readNotification('nope'))).toBe('not_found');
+  });
 });
