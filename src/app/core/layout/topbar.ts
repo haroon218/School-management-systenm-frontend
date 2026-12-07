@@ -30,7 +30,7 @@ import { NotificationBell } from './notification-bell';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class:
-      'sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-surface/85 px-4 backdrop-blur-md sm:px-6',
+      'sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-surface/70 px-4 backdrop-blur-xl backdrop-saturate-150 sm:px-6',
   },
   template: `
     <button
@@ -58,15 +58,15 @@ import { NotificationBell } from './notification-bell';
         <ui-icon
           name="search"
           [size]="16"
-          class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-subtle"
+          class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-fg-subtle"
         />
         <input
           type="search"
           placeholder="Search students, staff, invoices…"
-          class="h-9 w-full rounded-md border border-border bg-surface-2 pr-14 pl-9 text-sm placeholder:text-fg-subtle focus:border-primary-500 focus:bg-surface focus:ring-3 focus:ring-primary-500/20 focus:outline-none"
+          class="h-10 w-full rounded-full border border-border bg-surface/80 pr-14 pl-10 shadow-xs text-sm placeholder:text-fg-subtle focus:border-primary-500 focus:bg-surface focus:ring-3 focus:ring-primary-500/20 focus:outline-none"
         />
         <kbd
-          class="absolute top-1/2 right-2 -translate-y-1/2 rounded border border-border bg-surface px-1.5 text-[10px] text-fg-subtle"
+          class="absolute top-1/2 right-3 -translate-y-1/2 rounded-md border border-border bg-surface px-1.5 text-[10px] text-fg-subtle"
           >⌘K</kbd
         >
       </label>
@@ -162,7 +162,7 @@ import { NotificationBell } from './notification-bell';
       @if (auth.me(); as me) {
         <button
           type="button"
-          class="flex items-center gap-2 rounded-full p-0.5 hover:bg-surface-2 sm:pr-2"
+          class="flex items-center gap-2 rounded-full border border-border bg-surface/80 p-0.5 shadow-xs transition-colors hover:bg-surface-2 sm:pr-3"
           [cdkMenuTriggerFor]="userMenu"
           aria-label="Account menu"
         >

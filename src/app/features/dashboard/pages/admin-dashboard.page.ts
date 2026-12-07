@@ -70,6 +70,11 @@ export class AdminDashboardPage {
   protected readonly buckets = AGEING_BUCKETS;
   protected readonly overdue = (d: AdminDashboard) => overdueOf(d.fees.ageing);
 
+  protected readonly today = new Intl.DateTimeFormat(undefined, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date());
   protected readonly firstName = computed(() => this.auth.me()?.full_name.split(' ')[0] ?? '');
   protected readonly greeting = computed(() => {
     const h = new Date().getHours();

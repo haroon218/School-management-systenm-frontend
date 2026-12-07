@@ -117,6 +117,16 @@ interface Row {
       </button>
     </ui-page-header>
 
+    <ui-page-header
+      variant="hero"
+      eyebrow="Page header · hero variant"
+      title="Good morning, Ayesha"
+      description="Dashboards open with a brand-coloured welcome banner."
+    >
+      <button uiButton variant="outline" icon="calendar">Secondary</button>
+      <button uiButton icon="plus">Primary</button>
+    </ui-page-header>
+
     <div class="grid gap-6">
       <ui-card>
         <ui-card-header title="Buttons" subtitle="variant × size · icon · loading · disabled" />
