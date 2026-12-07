@@ -324,3 +324,10 @@ export const HR_RECORD_ERRORS: Record<string, string> = {
   exit_recorded: 'This person has a recorded exit. Undo the exit on the Exit tab instead.',
   not_ready: 'Upload the file first; a file can be attached once.',
 };
+
+/** A role a staff login can be given (from Users & roles). */
+export interface StaffRole {
+  id: string;
+  name: string;
+  code: string;
+}

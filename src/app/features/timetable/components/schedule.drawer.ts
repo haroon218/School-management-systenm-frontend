@@ -1,5 +1,14 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterNextRender,
+  computed,
+  inject,
+  Injector,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { toProblem } from '../../../core/http/api.models';
 import {
@@ -209,7 +218,12 @@ export class ScheduleDrawer {
   protected readonly short = WEEKDAY_SHORT;
 
   protected readonly name = signal(this.data.schedule?.name ?? '');
-  protected readonly days = signal<number[]>(this.data.schedule?.weekdays ?? []);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  /** A new schedule starts on the working week (Mon–Fri) minus the days other schedules already cover. */
+  protected readonly days = signal<number[]>(
+    this.data.schedule?.weekdays ?? [1, 2, 3, 4, 5].filter((d) => !this.data.taken.includes(d)),
+  );
   protected readonly periods = signal<PeriodInput[]>(
     this.data.schedule?.periods.map((p) => ({
       id: p.id,
@@ -267,7 +281,7 @@ export class ScheduleDrawer {
   protected async submit(): Promise<void> {
     this.tried.set(true);
     this.serverError.set(null);
-    if (this.errors().length) return;
+    if (this.errors().length) return this.showErrors();
     this.saving.set(true);
     try {
       await this.data.save({
@@ -279,8 +293,20 @@ export class ScheduleDrawer {
     } catch (e) {
       const p = toProblem(e);
       this.serverError.set(TIMETABLE_ERRORS[p.code] ?? p.detail ?? 'Something went wrong.');
+      this.showErrors();
     } finally {
       this.saving.set(false);
     }
+  }
+
+  /** The error list sits above the form; bring it into view when a save is blocked. */
+  private showErrors(): void {
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector('[role=alert]')
+          ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+      { injector: this.injector },
+    );
   }
 }

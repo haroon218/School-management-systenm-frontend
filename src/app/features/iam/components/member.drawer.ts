@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { BranchSummary } from '../../../core/auth/auth.models';
 import { toProblem } from '../../../core/http/api.models';
+import { toE164 } from '../../../shared/utils/phone';
 import {
   UiAvatar,
   UiBadge,
@@ -97,10 +98,16 @@ const MESSAGES: Record<string, string> = {
             <ui-form-field
               label="Phone"
               for="inv-phone"
-              hint="Optional, e.g. +923001234567"
+              hint="Optional, e.g. 0300 1234567"
               [error]="err('phone')"
             >
-              <input uiInput id="inv-phone" type="tel" formControlName="phone" />
+              <input
+                uiInput
+                id="inv-phone"
+                type="tel"
+                formControlName="phone"
+                (blur)="form.controls.phone.setValue(toE164(form.controls.phone.value))"
+              />
             </ui-form-field>
             <ui-form-field label="Type" for="inv-type">
               <select uiSelect id="inv-type" formControlName="user_type">
@@ -148,6 +155,7 @@ export class MemberDrawer {
   protected readonly statusLabel = STATUS_LABEL;
   protected readonly tone = statusTone;
 
+  protected readonly toE164 = toE164;
   protected readonly form = inject(NonNullableFormBuilder).group({
     full_name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
@@ -170,7 +178,7 @@ export class MemberDrawer {
     if (c.hasError('server')) return c.getError('server') as string;
     if (c.hasError('required')) return 'Required.';
     if (c.hasError('email')) return 'Enter a valid email address.';
-    if (c.hasError('pattern')) return 'Use international format, e.g. +923001234567.';
+    if (c.hasError('pattern')) return 'Enter a mobile number, e.g. 0300 1234567 or +923001234567.';
     if (c.hasError('minlength')) return 'Too short.';
     return 'Too long.';
   }

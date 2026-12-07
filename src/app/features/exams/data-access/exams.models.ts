@@ -527,3 +527,38 @@ export function sheetCounts(sheets: SheetProgress[]): Record<SheetStatus, number
   for (const s of sheets) out[s.status]++;
   return out;
 }
+
+/**
+ * Dates the undated papers of an exam: one subject per school day (Mon–Fri) from `start` to `end`, the same subject on
+ * the same day for every class, spread evenly over the window. When there are more subjects than days, some days hold
+ * two or more papers in back-to-back slots (09:00–11:00, 11:30–13:30, …). Papers that already have a date keep it. Returns the updated list.
+ */
+export function autoFillDates(papers: PaperInput[], start: string, end: string): PaperInput[] {
+  const days: string[] = [];
+  for (
+    let d = new Date(start + 'T00:00:00Z');
+    d <= new Date(end + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + 1)
+  ) {
+    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) days.push(d.toISOString().slice(0, 10));
+  }
+  if (!days.length) return papers;
+  const subjects = [...new Set(papers.filter((p) => !p.date).map((p) => p.subject_id))];
+  const time = (m: number) =>
+    `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const used = new Map<number, number>();
+  const slot = new Map(
+    subjects.map((id, i) => {
+      const day = Math.floor((i * days.length) / subjects.length);
+      const k = used.get(day) ?? 0;
+      used.set(day, k + 1);
+      return [id, { date: days[day], start: time(540 + k * 150), end: time(660 + k * 150) }];
+    }),
+  );
+  return papers.map((p) => {
+    const s = p.date ? undefined : slot.get(p.subject_id);
+    return s
+      ? { ...p, date: s.date, start_time: p.start_time || s.start, end_time: p.end_time || s.end }
+      : p;
+  });
+}

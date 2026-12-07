@@ -20,6 +20,7 @@ import type {
   PromoStudent,
   PromoSuggestion,
 } from './promotion.models';
+import { phoneQuery } from '../../../shared/utils/phone';
 import { StudentsDemoBackend } from './students.demo';
 import type {
   ClassOption,
@@ -39,6 +40,41 @@ import type {
 } from './students.models';
 
 const silent = () => new HttpContext().set(SILENT_ERRORS, true);
+
+/** Attendance totals shown on the student profile. */
+export interface StudentAttendanceSummary {
+  counts: {
+    present: number;
+    absent: number;
+    late: number;
+    half_day: number;
+    leave: number;
+    excused: number;
+    total: number;
+  };
+  percentage: number | null;
+}
+
+/** The fee balance shown on the student profile (owed; negative = advance). */
+export interface StudentFeeBalance {
+  balance_minor: number;
+  available_credit_minor: number;
+  entries: { due_date?: string | null; balance_minor?: number }[];
+}
+
+/** One published result shown on the student profile. */
+export interface StudentResultSummary {
+  id: string;
+  kind: 'exam' | 'aggregation';
+  title: string;
+  year_name: string;
+  class_name: string;
+  percentage: number | null;
+  grade: string;
+  result: string;
+  section_rank: number | null;
+  published_at: string | null;
+}
 
 /** Students, guardians and enrollments (M04), plus the class/section lookups the screens need. */
 @Injectable({ providedIn: 'root' })
@@ -86,7 +122,7 @@ export class StudentsApi {
     return (
       this.demo((d) => d.list(f, page.limit, page.cursor)) ??
       this.http.get<ListResponse<StudentSummary>>(`${this.api}/students`, {
-        params: cleanParams({ ...f, ...page }),
+        params: cleanParams({ ...f, ...(f.q ? { q: phoneQuery(f.q) } : {}), ...page }),
       })
     );
   }
@@ -127,6 +163,40 @@ export class StudentsApi {
         })
         .pipe(map((r) => r.data))
     );
+  }
+
+  /** This year's attendance totals for the profile (from Attendance). Null in demo mode. */
+  attendanceSummary(
+    id: string,
+    academicYearId?: string,
+  ): Observable<StudentAttendanceSummary | null> {
+    if (this.auth.isDemo()) return of(null);
+    return this.http
+      .get<ItemResponse<StudentAttendanceSummary>>(`${this.api}/attendance/students/${id}`, {
+        params: academicYearId ? { academic_year_id: academicYearId } : {},
+        context: silent(),
+      })
+      .pipe(map((r) => r.data));
+  }
+
+  /** What the student's family owes (from Fees). Null in demo mode. */
+  feeBalance(id: string): Observable<StudentFeeBalance | null> {
+    if (this.auth.isDemo()) return of(null);
+    return this.http
+      .get<ItemResponse<StudentFeeBalance>>(`${this.api}/fee-ledger/students/${id}`, {
+        context: silent(),
+      })
+      .pipe(map((r) => r.data));
+  }
+
+  /** Published results, latest first (from Exams). Null in demo mode. */
+  results(id: string): Observable<StudentResultSummary[] | null> {
+    if (this.auth.isDemo()) return of(null);
+    return this.http
+      .get<ItemResponse<StudentResultSummary[]>>(`${this.api}/exams/students/${id}/results`, {
+        context: silent(),
+      })
+      .pipe(map((r) => r.data ?? []));
   }
 
   achievements(id: string): Observable<StudentAchievement[]> {
@@ -186,7 +256,7 @@ export class StudentsApi {
       this.demo((d) => d.searchGuardians(q)) ??
       this.http
         .get<ItemResponse<GuardianSummary[]>>(`${this.api}/guardians`, {
-          params: cleanParams({ q }),
+          params: cleanParams({ q: phoneQuery(q) }),
           context: silent(),
         })
         .pipe(map((r) => r.data))

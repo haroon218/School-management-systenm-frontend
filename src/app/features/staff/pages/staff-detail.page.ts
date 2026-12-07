@@ -32,6 +32,9 @@ import { EmployeeDrawer, type EmployeeDrawerData } from '../components/employee.
 import { StaffContracts } from '../components/staff-contracts';
 import { StaffDocuments } from '../components/staff-documents';
 import { StaffExit } from '../components/staff-exit';
+import { firstValueFrom } from 'rxjs';
+import { StaffApi } from '../data-access/staff.api';
+import { LoginDrawer, type LoginDrawerData } from '../components/login.drawer';
 import { StatusDrawer, type StatusDrawerData } from '../components/status.drawer';
 import { EmployeeStore } from '../data-access/employee.store';
 import { EMPLOYEE_STATUS, TYPE_LABEL, tenure } from '../data-access/staff.models';
@@ -147,7 +150,14 @@ import { EMPLOYEE_STATUS, TYPE_LABEL, tenure } from '../data-access/staff.models
                   <span class="text-fg-muted">({{ served() }})</span>
                 </dd>
                 <dt class="text-fg-muted">Login</dt>
-                <dd class="text-fg">{{ e.user_id ? 'Linked' : 'No login yet' }}</dd>
+                <dd class="flex flex-wrap items-center gap-2 text-fg">
+                  {{ e.user_id ? 'Linked' : 'No login yet' }}
+                  @if (!e.user_id && canGiveLogin()) {
+                    <button uiButton size="sm" variant="outline" icon="key" (click)="giveLogin()">
+                      Give login
+                    </button>
+                  }
+                </dd>
               </dl>
             </ui-card>
             <ui-card>
@@ -275,11 +285,15 @@ export class StaffDetailPage {
   private readonly auth = inject(AuthService);
   private readonly drawer = inject(DrawerService);
   private readonly toast = inject(ToastService);
+  private readonly api = inject(StaffApi);
 
   protected readonly statusInfo = EMPLOYEE_STATUS;
   protected readonly typeLabel = TYPE_LABEL;
   protected readonly tab = signal('profile');
   protected readonly canManage = computed(() => this.auth.can('hr.employee.manage'));
+  protected readonly canGiveLogin = computed(
+    () => this.auth.can('hr.employee.manage') && this.auth.can('iam.user.create'),
+  );
 
   protected readonly tabs = computed<TabItem[]>(() => {
     const e = this.store.employee();
@@ -340,6 +354,18 @@ export class StaffDetailPage {
         this.toast.success('Profile saved');
         void this.store.loadTeaching();
       });
+  }
+
+  protected giveLogin(): void {
+    const e = this.store.employee();
+    if (!e) return;
+    this.drawer
+      .open<boolean, LoginDrawerData, LoginDrawer>(LoginDrawer, {
+        employee: e,
+        roles: () => firstValueFrom(this.api.roles()),
+        invite: (roleId) => this.store.inviteLogin(roleId),
+      })
+      .closed.subscribe((ok) => ok && this.toast.success(`Invite sent to ${e.email}`));
   }
 
   protected changeStatus(): void {

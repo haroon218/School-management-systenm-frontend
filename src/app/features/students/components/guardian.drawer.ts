@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { toProblem } from '../../../core/http/api.models';
+import { toE164 } from '../../../shared/utils/phone';
 import {
   UiButton,
   UiCombobox,
@@ -286,8 +287,8 @@ export class GuardianDrawer {
         kind: 'new',
         fields: {
           full_name: v.full_name.trim(),
-          phone: v.phone.trim(),
-          alt_phone: v.alt_phone.trim() || null,
+          phone: toE164(v.phone),
+          alt_phone: toE164(v.alt_phone) || null,
           email: v.email.trim() || null,
           occupation: v.occupation.trim() || null,
         },

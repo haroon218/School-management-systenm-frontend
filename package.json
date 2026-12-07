@@ -13,6 +13,7 @@
     "e2e": "playwright test",
     "start:mobile": "ng serve mobile --port 4300",
     "build:mobile": "ng build mobile",
+    "build:web": "node scripts/build-web.mjs",
     "test:mobile": "ng test mobile --watch=false",
     "build:native": "node scripts/build-native.mjs",
     "cap:android": "npx cap open android",

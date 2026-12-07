@@ -50,7 +50,13 @@ import { GuardianDrawer, type GuardianDrawerData } from '../components/guardian.
 import { PlacementDrawer, type PlacementData } from '../components/placement.drawer';
 import { StudentEditDrawer, type StudentEditData } from '../components/student-edit.drawer';
 import { StudentStore } from '../data-access/student.store';
-import { StudentsApi } from '../data-access/students.api';
+import {
+  StudentsApi,
+  type StudentAttendanceSummary,
+  type StudentFeeBalance,
+  type StudentResultSummary,
+} from '../data-access/students.api';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import {
   ACHIEVEMENT_LEVEL_LABEL,
   RELATIONSHIP_LABEL,
@@ -69,6 +75,7 @@ import {
   selector: 'app-student-detail-page',
   imports: [
     CdkMenuTrigger,
+    MoneyPipe,
     HasPermissionDirective,
     TitleCasePipe,
     RouterLink,
@@ -272,12 +279,94 @@ import {
               <p class="mt-4 text-sm text-fg-muted">Address</p>
               <p class="text-sm text-fg">{{ address() || '—' }}</p>
             </ui-card>
-            <ui-card class="lg:col-span-2">
-              <div class="flex gap-3 text-sm text-fg-muted">
-                <ui-icon name="info" [size]="16" class="mt-0.5 shrink-0" />
-                Attendance, fees and results will appear on this page as those modules go live.
+            @if (canAttendance() || canFees() || canResults()) {
+              <div class="grid gap-4 sm:grid-cols-2 lg:col-span-2 xl:grid-cols-3">
+                @if (canAttendance()) {
+                  <ui-card>
+                    <ui-card-header title="Attendance" subtitle="This academic year" />
+                    @if (attendance() === undefined) {
+                      <ui-skeleton class="h-16 w-full" />
+                    } @else if (attendance(); as a) {
+                      <p class="text-3xl font-semibold text-fg tabular-nums">
+                        {{ a.percentage === null ? '—' : a.percentage + '%' }}
+                      </p>
+                      <p class="mt-1 text-sm text-fg-muted">
+                        {{ a.counts.present }} present · {{ a.counts.absent }} absent ·
+                        {{ a.counts.late }} late
+                        <span class="text-fg-subtle">of {{ a.counts.total }} days</span>
+                      </p>
+                    } @else {
+                      <p class="text-sm text-fg-muted">No attendance marked yet.</p>
+                    }
+                    <a
+                      class="mt-3 inline-block text-sm font-medium text-primary-700 hover:underline"
+                      [routerLink]="['/attendance/students', s.id]"
+                    >
+                      Day-by-day attendance
+                    </a>
+                  </ui-card>
+                }
+                @if (canFees()) {
+                  <ui-card>
+                    <ui-card-header title="Fees" subtitle="Balance on the family account" />
+                    @if (fees() === undefined) {
+                      <ui-skeleton class="h-16 w-full" />
+                    } @else if (fees(); as f) {
+                      <p
+                        class="text-3xl font-semibold tabular-nums"
+                        [class.text-danger]="f.balance_minor > 0"
+                        [class.text-fg]="f.balance_minor <= 0"
+                      >
+                        {{ (f.balance_minor > 0 ? f.balance_minor : 0) | money }}
+                      </p>
+                      <p class="mt-1 text-sm text-fg-muted">
+                        @if (f.balance_minor > 0) {
+                          Due now
+                        } @else if (f.balance_minor < 0) {
+                          {{ -f.balance_minor | money }} paid in advance
+                        } @else {
+                          All fees paid
+                        }
+                      </p>
+                    } @else {
+                      <p class="text-sm text-fg-muted">No fee records yet.</p>
+                    }
+                    <a
+                      class="mt-3 inline-block text-sm font-medium text-primary-700 hover:underline"
+                      [routerLink]="['/fees/ledger', s.id]"
+                    >
+                      Fee statement
+                    </a>
+                  </ui-card>
+                }
+                @if (canResults()) {
+                  <ui-card>
+                    <ui-card-header title="Results" subtitle="Latest published result" />
+                    @if (results() === undefined) {
+                      <ui-skeleton class="h-16 w-full" />
+                    } @else if (results()?.[0]; as r) {
+                      <p class="text-3xl font-semibold text-fg tabular-nums">
+                        {{ r.percentage === null ? '—' : r.percentage + '%' }}
+                        @if (r.grade) {
+                          <span class="ml-1 text-lg font-medium text-fg-muted">{{ r.grade }}</span>
+                        }
+                      </p>
+                      <p class="mt-1 text-sm text-fg-muted">
+                        {{ r.title }}{{ r.section_rank ? ' · Position ' + r.section_rank : '' }}
+                      </p>
+                      <a
+                        class="mt-3 inline-block text-sm font-medium text-primary-700 hover:underline"
+                        [routerLink]="['/exams/report-cards', r.id]"
+                      >
+                        Report card
+                      </a>
+                    } @else {
+                      <p class="text-sm text-fg-muted">No published results yet.</p>
+                    }
+                  </ui-card>
+                }
               </div>
-            </ui-card>
+            }
           </div>
         }
         @case ('guardians') {
@@ -657,6 +746,23 @@ export class StudentDetailPage {
   protected readonly alert = signal<HealthAlert | null>(null);
   /** Null while loading; empty when none (or the caller can't see them). */
   protected readonly achievements = signal<StudentAchievement[] | null>(null);
+  /** Profile summaries from other modules: undefined while loading, null when there is nothing to show. */
+  protected readonly attendance = signal<StudentAttendanceSummary | null | undefined>(undefined);
+  protected readonly fees = signal<StudentFeeBalance | null | undefined>(undefined);
+  protected readonly results = signal<StudentResultSummary[] | null | undefined>(undefined);
+  protected readonly canAttendance = computed(() =>
+    this.auth.canAny([
+      'attendance.student.view',
+      'attendance.student.manage',
+      'attendance.section.update',
+    ]),
+  );
+  protected readonly canFees = computed(() =>
+    this.auth.canAny(['fees.invoice.view', 'fees.payment.create']),
+  );
+  protected readonly canResults = computed(() =>
+    this.auth.canAny(['exams.results.view', 'exams.results.manage']),
+  );
   protected readonly levelLabel = ACHIEVEMENT_LEVEL_LABEL;
   protected readonly docsLoaded = computed(() => this.docsFor() === this.store.student()?.id);
   protected readonly docLabel = DOCUMENT_TYPE_LABEL;
@@ -674,6 +780,7 @@ export class StudentDetailPage {
           next: (list) => this.id() === id && this.achievements.set(list),
           error: () => this.id() === id && this.achievements.set([]),
         });
+        this.loadSummaries(id);
         this.api.healthAlert(id).subscribe({
           next: (a) => this.alert.set(a.has_alert && this.id() === id ? a : null),
           error: () => this.alert.set(null),
@@ -688,6 +795,32 @@ export class StudentDetailPage {
         void this.store.loadDocuments();
       });
     });
+  }
+
+  /** Attendance, fees and results for the overview, each only if the user may see it. */
+  private loadSummaries(id: string): void {
+    const mine = () => this.id() === id;
+    this.attendance.set(undefined);
+    this.fees.set(undefined);
+    this.results.set(undefined);
+    if (this.canAttendance()) {
+      this.api.attendanceSummary(id, this.ctx.academicYearId() ?? undefined).subscribe({
+        next: (a) => mine() && this.attendance.set(a && a.counts.total > 0 ? a : null),
+        error: () => mine() && this.attendance.set(null),
+      });
+    }
+    if (this.canFees()) {
+      this.api.feeBalance(id).subscribe({
+        next: (f) => mine() && this.fees.set(f && f.entries.length ? f : null),
+        error: () => mine() && this.fees.set(null),
+      });
+    }
+    if (this.canResults()) {
+      this.api.results(id).subscribe({
+        next: (r) => mine() && this.results.set(r),
+        error: () => mine() && this.results.set([]),
+      });
+    }
   }
 
   protected uploadDocument(): void {

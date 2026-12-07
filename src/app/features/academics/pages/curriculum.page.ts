@@ -124,20 +124,39 @@ import { CurriculumStore } from '../data-access/curriculum.store';
                 store.rows().length + ' subjects · ' + store.totalPeriods() + ' periods a week'
               "
             >
-              @if (editable() && store.available().length) {
-                <select
-                  uiSelect
-                  class="w-48!"
-                  aria-label="Add subject"
-                  [value]="''"
-                  (change)="add($any($event.target))"
-                >
-                  <option value="">+ Add subject…</option>
-                  @for (s of store.available(); track s.id) {
-                    <option [value]="s.id">{{ s.name }} ({{ s.code }})</option>
-                  }
-                </select>
-              }
+              <div class="flex flex-wrap gap-2">
+                @if (editable() && copySources().length) {
+                  <select
+                    uiSelect
+                    class="w-48!"
+                    aria-label="Copy subjects from another class"
+                    [value]="''"
+                    (change)="copy($any($event.target))"
+                  >
+                    <option value="">Copy from class…</option>
+                    @for (c of copySources(); track c.id) {
+                      <option [value]="c.id">{{ c.name }}</option>
+                    }
+                  </select>
+                }
+                @if (editable() && store.available().length) {
+                  <select
+                    uiSelect
+                    class="w-48!"
+                    aria-label="Add subject"
+                    [value]="''"
+                    (change)="add($any($event.target))"
+                  >
+                    <option value="">+ Add subject…</option>
+                    @if (store.available().length > 1) {
+                      <option value="__all">All remaining subjects</option>
+                    }
+                    @for (s of store.available(); track s.id) {
+                      <option [value]="s.id">{{ s.name }} ({{ s.code }})</option>
+                    }
+                  </select>
+                }
+              </div>
             </ui-card-header>
 
             @if (store.loadingClass()) {
@@ -160,7 +179,7 @@ import { CurriculumStore } from '../data-access/curriculum.store';
                 title="No subjects yet"
                 [description]="
                   editable()
-                    ? 'Use “Add subject” to build this class’s curriculum.'
+                    ? 'Use “Add subject” (or copy another class) to build this class’s curriculum.'
                     : 'This class has no subjects this year.'
                 "
               />
@@ -435,8 +454,30 @@ export class CurriculumPage {
   }
 
   protected add(select: HTMLSelectElement): void {
-    if (select.value) this.store.addSubjects([select.value]);
+    if (select.value === '__all') this.store.addSubjects(this.store.available().map((s) => s.id));
+    else if (select.value) this.store.addSubjects([select.value]);
     select.value = '';
+  }
+
+  /** Other classes to copy from (the copy stays unsaved until “Save curriculum”). */
+  protected readonly copySources = computed(() =>
+    this.store.classes().filter((c) => c.id !== this.store.classId()),
+  );
+
+  protected async copy(select: HTMLSelectElement): Promise<void> {
+    const id = select.value;
+    select.value = '';
+    if (!id) return;
+    if (this.store.rows().length) {
+      const ok = await this.dialogs.confirm({
+        title: 'Replace this class’s subjects?',
+        message:
+          'The subjects below are replaced by the other class’s. Nothing is saved until you press Save curriculum.',
+        confirmText: 'Replace',
+      });
+      if (!ok) return;
+    }
+    await this.store.copyFrom(id);
   }
 
   protected async pick(id: string): Promise<void> {

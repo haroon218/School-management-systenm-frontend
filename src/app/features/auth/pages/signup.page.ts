@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toE164 } from '../../../shared/utils/phone';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -113,6 +114,12 @@ export class SignupPage {
   private slugTouchedByUser = false;
 
   private readonly region = guessRegion();
+
+  /** Accepts numbers as people type them (0300…) and stores them in international form. */
+  protected normalizePhone(): void {
+    const c = this.form.controls.phone;
+    c.setValue(toE164(c.value ?? ''));
+  }
   protected readonly form = this.fb.group({
     school_name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(120)]],
     slug: ['', [Validators.required, Validators.pattern(SLUG_PATTERN)]],
@@ -185,7 +192,7 @@ export class SignupPage {
     if (c.hasError('maxlength')) return 'Too long.';
     if (c.hasError('pattern'))
       return name === 'phone'
-        ? 'Use international format, e.g. +923001234567.'
+        ? 'Enter a mobile number, e.g. 0300 1234567 or +923001234567.'
         : 'Use 3–40 lowercase letters, numbers or hyphens.';
     return 'Invalid value.';
   }

@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { AuthService } from '../../../core/auth/auth.service';
 import { firstValueFrom } from 'rxjs';
 import { toProblem } from '../../../core/http/api.models';
 import { todayIso } from '../../../shared/ui/date-picker/date-utils';
@@ -20,7 +22,7 @@ import {
   UiSkeleton,
 } from '../../../shared/ui';
 import { ApplyLeaveDrawer, type ApplyLeaveData } from '../components/apply-leave.drawer';
-import { LeaveNav } from '../components/leave-nav';
+import { LeaveNav, STAFF } from '../components/leave-nav';
 import { LeaveApi } from '../data-access/leave.api';
 import { leaveDates } from '../data-access/leave-dates';
 import {
@@ -173,6 +175,8 @@ import {
 })
 export class MyLeavePage {
   private readonly api = inject(LeaveApi);
+  private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
   private readonly drawer = inject(DrawerService);
   private readonly dialogs = inject(DialogService);
   private readonly toast = inject(ToastService);
@@ -228,6 +232,11 @@ export class MyLeavePage {
     } catch (e) {
       if (mine !== this.seq) return;
       const p = toProblem(e);
+      // An approver who isn't on staff (e.g. the owner) has no leave of their own: show the queue instead.
+      if (p.code === 'no_employee_record' && this.auth.canAny(STAFF)) {
+        void this.router.navigate(['/leave/requests'], { replaceUrl: true });
+        return;
+      }
       this.noRecord.set(p.code === 'no_employee_record');
       this.error.set(LEAVE_ERRORS[p.code] ?? p.detail ?? 'Something went wrong.');
     }

@@ -50,6 +50,10 @@ const IMPLEMENTED = new Set([
   '/learning/my',
   '/platform',
   '/platform/tenants',
+  '/platform/announcements',
+  '/platform/support',
+  '/support',
+  '/reports',
 ]);
 const roadmapRoutes: Routes = ADMIN_NAV.flatMap((s) => s.items)
   .filter((i) => !IMPLEMENTED.has(i.link))
@@ -194,6 +198,13 @@ export const routes: Routes = [
       {
         path: 'support',
         loadChildren: () => import('./features/support/support.routes'),
+      },
+      {
+        path: 'reports',
+        title: 'Reports',
+        canMatch: [permissionGuard],
+        data: { permissions: ['reports.dashboard.view'] },
+        loadComponent: () => import('./features/reports/reports.page').then((m) => m.ReportsPage),
       },
       {
         path: 'accounts',

@@ -188,6 +188,7 @@ export function nextSectionName(taken: string[]): string {
                   <button
                     type="button"
                     class="flex min-h-[4.25rem] items-center gap-1.5 rounded-lg border border-dashed border-border px-3 text-sm text-fg-muted transition hover:border-primary-300 hover:text-fg"
+                    [attr.aria-label]="'Add section to ' + row.cls.name"
                     (click)="editSection(row.cls, null)"
                   >
                     <ui-icon name="plus" [size]="15" />Section

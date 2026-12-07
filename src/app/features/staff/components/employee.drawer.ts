@@ -8,6 +8,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { toProblem } from '../../../core/http/api.models';
+import { toE164 } from '../../../shared/utils/phone';
 import {
   UiButton,
   UiDatePicker,
@@ -309,7 +310,7 @@ export class EmployeeDrawer {
   private value(): EmployeeInput {
     const v = this.form.getRawValue();
     const t = (s: string) => s.trim();
-    const ec = { name: t(v.ec_name), phone: t(v.ec_phone), relationship: t(v.ec_rel) };
+    const ec = { name: t(v.ec_name), phone: toE164(v.ec_phone), relationship: t(v.ec_rel) };
     const address = { line1: t(v.line1), city: t(v.city) };
     const strip = <T extends object>(o: T) =>
       Object.fromEntries(Object.entries(o).filter(([, x]) => x)) as Partial<T>;
@@ -319,7 +320,7 @@ export class EmployeeDrawer {
       gender: v.gender,
       dob: v.dob,
       national_id: t(v.national_id),
-      phone: t(v.phone),
+      phone: toE164(v.phone),
       email: t(v.email).toLowerCase(),
       address: strip(address),
       designation_id: v.designation_id,

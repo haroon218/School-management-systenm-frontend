@@ -115,6 +115,12 @@ export const EmployeeStore = signalStore(
       patchState(store, { employee });
     },
 
+    /** Throws the HTTP error for the drawer. */
+    async inviteLogin(roleId: string): Promise<void> {
+      const employee = await firstValueFrom(api.inviteLogin(store.id()!, roleId));
+      patchState(store, { employee });
+    },
+
     async setStatus(status: EmployeeStatus, exitDate?: string): Promise<void> {
       const employee = await firstValueFrom(api.setStatus(store.id()!, status, exitDate));
       patchState(store, { employee });

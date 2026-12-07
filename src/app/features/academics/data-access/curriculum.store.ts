@@ -121,6 +121,22 @@ export const CurriculumStore = signalStore(
       patchState(store, { rows, groups });
     },
 
+    /** Replaces the unsaved rows with another class's curriculum (same year); the user still saves. */
+    async copyFrom(sourceClassId: string): Promise<void> {
+      const year = ctx.academicYearId();
+      if (!year) return;
+      patchState(store, { loadingClass: true, error: null });
+      try {
+        const { rows, groups } = toRows(await firstValueFrom(api.curriculum(sourceClassId, year)));
+        patchState(store, { rows, groups, loadingClass: false });
+      } catch (e) {
+        patchState(store, {
+          loadingClass: false,
+          error: toProblem(e).detail ?? 'Could not copy the curriculum',
+        });
+      }
+    },
+
     addSubjects(ids: string[]): void {
       const add = store
         .subjects()

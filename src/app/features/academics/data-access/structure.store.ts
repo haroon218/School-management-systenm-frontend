@@ -8,6 +8,7 @@ import {
   withState,
 } from '@ngrx/signals';
 import { firstValueFrom } from 'rxjs';
+import { AuthService } from '../../../core/auth/auth.service';
 import { TenantContext } from '../../../core/auth/tenant-context';
 import { toProblem } from '../../../core/http/api.models';
 import { AcademicsApi } from './academics.api';
@@ -71,34 +72,45 @@ export const StructureStore = signalStore(
     /** Other years of this branch to copy the structure from. */
     sourceYears: computed(() => ctx.yearsForBranch().filter((y) => y.id !== ctx.academicYearId())),
   })),
-  withMethods((store, api = inject(AcademicsApi), ctx = inject(TenantContext)) => ({
-    async load(): Promise<void> {
-      const branch = ctx.branchId() ?? undefined;
-      const year = ctx.academicYearId() ?? undefined;
-      patchState(store, { loading: true, error: null });
-      try {
-        const [classes, sections, levels, rooms] = await Promise.all([
-          firstValueFrom(api.classes(branch)),
-          year ? firstValueFrom(api.sections(year, branch)) : Promise.resolve([]),
-          firstValueFrom(api.levels()),
-          firstValueFrom(api.rooms(branch)).catch(() => [] as RoomOption[]),
-        ]);
-        patchState(store, { classes, sections, levels, rooms, loading: false });
-      } catch (e) {
-        patchState(store, {
-          loading: false,
-          error: toProblem(e).detail ?? 'Could not load classes',
-        });
-        return;
-      }
-      // Teacher names are optional (needs hr.employee.view); the page works without them.
-      try {
-        patchState(store, { teachers: await firstValueFrom(api.teachers(branch)) });
-      } catch {
-        patchState(store, { teachers: [] });
-      }
-    },
-  })),
+  withMethods(
+    (
+      store,
+      api = inject(AcademicsApi),
+      ctx = inject(TenantContext),
+      auth = inject(AuthService),
+    ) => ({
+      async load(): Promise<void> {
+        const branch = ctx.branchId() ?? undefined;
+        const year = ctx.academicYearId() ?? undefined;
+        patchState(store, { loading: true, error: null });
+        try {
+          const [classes, sections, levels, rooms] = await Promise.all([
+            firstValueFrom(api.classes(branch)),
+            year ? firstValueFrom(api.sections(year, branch)) : Promise.resolve([]),
+            firstValueFrom(api.levels()),
+            firstValueFrom(api.rooms(branch)).catch(() => [] as RoomOption[]),
+          ]);
+          patchState(store, { classes, sections, levels, rooms, loading: false });
+        } catch (e) {
+          patchState(store, {
+            loading: false,
+            error: toProblem(e).detail ?? 'Could not load classes',
+          });
+          return;
+        }
+        // Teacher names are optional (needs hr.employee.view); the page works without them.
+        if (!auth.canAny(['hr.employee.view'])) {
+          patchState(store, { teachers: [] });
+          return;
+        }
+        try {
+          patchState(store, { teachers: await firstValueFrom(api.teachers(branch)) });
+        } catch {
+          patchState(store, { teachers: [] });
+        }
+      },
+    }),
+  ),
   withMethods((store, api = inject(AcademicsApi), ctx = inject(TenantContext)) => ({
     /** These throw the HTTP error for the caller (drawers show it inline). */
     async saveClass(id: string | null, input: Partial<ClassInput>): Promise<void> {

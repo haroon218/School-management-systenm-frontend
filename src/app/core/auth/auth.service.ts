@@ -81,23 +81,36 @@ export class AuthService {
   refresh(): Promise<boolean> {
     if (this.impersonating()) return Promise.resolve(false);
     if (this.isDemo()) return Promise.resolve(true);
-    this.refreshInFlight ??= firstValueFrom(
-      this.http.post<{ data: TokenResponse }>(
-        `${this.api}/auth/refresh`,
-        {},
-        { withCredentials: true, context: new HttpContext().set(SILENT_ERRORS, true) },
-      ),
-    )
-      .then((res) => {
+    this.refreshInFlight ??= this.tryRefresh().finally(() => (this.refreshInFlight = null));
+    return this.refreshInFlight;
+  }
+
+  /**
+   * One refresh, retried when the failure is temporary (rate limit, API waking up, network blip) so a busy
+   * school network or a sleeping server doesn't sign people out. Only a real refusal (401) ends the session.
+   */
+  private async tryRefresh(): Promise<boolean> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const res = await firstValueFrom(
+          this.http.post<{ data: TokenResponse }>(
+            `${this.api}/auth/refresh`,
+            {},
+            { withCredentials: true, context: new HttpContext().set(SILENT_ERRORS, true) },
+          ),
+        );
         this.accessToken = res.data.access_token;
         return true;
-      })
-      .catch(() => {
-        this.accessToken = null;
-        return false;
-      })
-      .finally(() => (this.refreshInFlight = null));
-    return this.refreshInFlight;
+      } catch (err) {
+        const status = (err as { status?: number }).status ?? 0;
+        const temporary = status === 0 || status === 429 || status >= 500;
+        if (!temporary || attempt >= 3) {
+          this.accessToken = null;
+          return false;
+        }
+        await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+      }
+    }
   }
 
   async logout(): Promise<void> {

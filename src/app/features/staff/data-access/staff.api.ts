@@ -27,6 +27,7 @@ import type {
   SectionRef,
   StaffFilters,
   TeacherAssignment,
+  StaffRole,
 } from './staff.models';
 
 const silent = () => new HttpContext().set(SILENT_ERRORS, true);
@@ -91,6 +92,17 @@ export class StaffApi {
 
   update(id: string, patch: EmployeeInput): Observable<Employee> {
     return this.demo((d) => d.update(id, patch)) ?? this.send('PATCH', `/employees/${id}`, patch);
+  }
+
+  /** Roles for the “Give login” drawer. */
+  roles(): Observable<StaffRole[]> {
+    if (this.auth.isDemo()) return of([]);
+    return this.fetch('/roles', {}, true);
+  }
+
+  /** Invites the employee to sign in with one role and links the login (D089). */
+  inviteLogin(id: string, roleId: string): Observable<Employee> {
+    return this.send('POST', `/employees/${id}/login`, { role_id: roleId });
   }
 
   setStatus(id: string, status: EmployeeStatus, exitDate?: string): Observable<Employee> {

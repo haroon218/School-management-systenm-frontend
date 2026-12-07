@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  autoFillDates,
+  type PaperInput,
   type Band,
   bandErrors,
   entryComplete,
@@ -202,5 +204,50 @@ describe('exams models', () => {
     expect(m.rows.map((r) => r.label)).toEqual(['Class 3 · A', 'Class 3 · B']);
     expect(m.rows[1].cells['mat']).toBeUndefined();
     expect(sheetCounts(list)).toEqual({ draft: 1, submitted: 1, approved: 1 });
+  });
+});
+
+describe('autoFillDates', () => {
+  const paper = (class_id: string, subject_id: string, date: string | null = null): PaperInput => ({
+    class_id,
+    subject_id,
+    date,
+    start_time: '',
+    end_time: '',
+    room_id: null,
+    max_marks: 100,
+    pass_marks: 40,
+    components: [],
+    invigilators: [],
+  });
+
+  it('gives each subject its own school day, shared across classes, skipping weekends', () => {
+    // Fri 2026-12-11 → Tue 2026-12-15: school days Fri, Mon, Tue.
+    const out = autoFillDates(
+      [paper('c1', 'eng'), paper('c2', 'eng'), paper('c1', 'math'), paper('c1', 'urdu')],
+      '2026-12-11',
+      '2026-12-15',
+    );
+    expect(out.map((p) => p.date)).toEqual([
+      '2026-12-11',
+      '2026-12-11',
+      '2026-12-14',
+      '2026-12-15',
+    ]);
+    expect(out[0]).toMatchObject({ start_time: '09:00', end_time: '11:00' });
+  });
+
+  it('doubles up in later slots when subjects outnumber days and keeps existing dates', () => {
+    const out = autoFillDates(
+      [paper('c1', 'a'), paper('c1', 'b'), paper('c1', 'c'), paper('c1', 'd', '2026-12-20')],
+      '2026-12-14',
+      '2026-12-15',
+    );
+    expect(out.map((p) => [p.date, p.start_time])).toEqual([
+      ['2026-12-14', '09:00'],
+      ['2026-12-14', '11:30'],
+      ['2026-12-15', '09:00'],
+      ['2026-12-20', ''],
+    ]);
   });
 });

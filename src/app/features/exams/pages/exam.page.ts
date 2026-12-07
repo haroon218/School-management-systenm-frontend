@@ -44,6 +44,7 @@ import {
   type Lookups,
   type Paper,
   type PaperInput,
+  autoFillDates,
   SHEET_STATUS,
   sheetCounts,
   sheetMatrix,
@@ -158,6 +159,18 @@ const toInput = (p: Paper): PaperInput => ({
             >
           }
           <span class="flex flex-wrap gap-2" *hasPermission="manage">
+            @if (canAutoDate(e)) {
+              <button
+                uiButton
+                variant="outline"
+                size="sm"
+                icon="calendar"
+                [loading]="saving()"
+                (click)="fillDates()"
+              >
+                Auto-fill dates
+              </button>
+            }
             @for (t of e.transitions; track t) {
               <button
                 uiButton
@@ -510,6 +523,30 @@ export class ExamPage {
   }
 
   protected undated = (ps: Paper[]) => ps.filter((p) => !p.date).length;
+
+  protected canAutoDate(e: ExamDetail): boolean {
+    return (
+      (e.status === 'draft' || e.status === 'scheduled') &&
+      !!e.start_date &&
+      !!e.end_date &&
+      e.paper_list.some((p) => !p.date)
+    );
+  }
+
+  /** Dates every undated paper (one subject a school day, the same day for all classes), then saves. */
+  protected async fillDates(): Promise<void> {
+    const e = this.exam()!;
+    this.saving.set(true);
+    try {
+      await this.savePapers(autoFillDates(e.paper_list.map(toInput), e.start_date!, e.end_date!));
+      this.toast.success('Dates filled in', 'Check the date sheet and adjust any paper.');
+    } catch (err) {
+      const pr = toProblem(err);
+      this.toast.error("Couldn't fill the dates", EXAM_ERRORS[pr.code] ?? pr.detail);
+    } finally {
+      this.saving.set(false);
+    }
+  }
 
   protected invigilators = (p: Paper) => p.invigilators.map((v) => v.full_name).join(', ');
 
