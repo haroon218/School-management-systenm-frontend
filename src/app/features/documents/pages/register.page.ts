@@ -30,7 +30,7 @@ import {
   UiSkeleton,
   UiTabs,
 } from '../../../shared/ui';
-import { DESIGN, DocumentsNav, ISSUE } from '../components/documents-nav';
+import { DESIGN, ISSUE } from '../data-access/documents.perms';
 import { IssueDrawer, type IssueDrawerData } from '../components/issue.drawer';
 import { DocumentsApi } from '../data-access/documents.api';
 import {
@@ -48,7 +48,6 @@ import { saveBlob } from '../data-access/save-blob';
   selector: 'app-register-page',
   imports: [
     DatePipe,
-    DocumentsNav,
     HasPermissionDirective,
     RouterLink,
     UiBadge,
@@ -80,7 +79,6 @@ import { saveBlob } from '../data-access/save-blob';
         Issue certificates
       </button>
     </ui-page-header>
-    <app-documents-nav />
 
     @if (justIssued().length; as n) {
       <ui-card class="mb-4">

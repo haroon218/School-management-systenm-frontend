@@ -21,7 +21,6 @@ import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { DecideDrawer, type DecideData } from '../components/decide.drawer';
-import { HostelNav } from '../components/hostel-nav';
 import { OutpassDrawer, type OutpassFormData } from '../components/outpass.drawer';
 import { HostelApi } from '../data-access/hostel.api';
 import {
@@ -41,7 +40,6 @@ import { OUTPASSES } from '../data-access/hostel.perms';
     DatePipe,
     FormsModule,
     HasPermissionDirective,
-    HostelNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -57,7 +55,6 @@ import { OUTPASSES } from '../data-access/hostel.perms';
         Issue an out-pass
       </button>
     </ui-page-header>
-    <app-hostel-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <label class="sr-only" for="op-hostel">Hostel</label>

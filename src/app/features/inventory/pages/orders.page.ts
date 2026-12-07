@@ -22,7 +22,6 @@ import { UiInput, UiSelect } from '../../../shared/ui/form-field/form-field';
 import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
-import { InventoryNav } from '../components/inventory-nav';
 import { PODrawer, type POFormData } from '../components/po.drawer';
 import { InventoryApi } from '../data-access/inventory.api';
 import {
@@ -41,7 +40,6 @@ import { PURCHASE } from '../data-access/inventory.perms';
     DatePipe,
     FormsModule,
     HasPermissionDirective,
-    InventoryNav,
     MoneyPipe,
     RouterLink,
     UiBadge,
@@ -60,7 +58,6 @@ import { PURCHASE } from '../data-access/inventory.perms';
         New order
       </button>
     </ui-page-header>
-    <app-inventory-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <input

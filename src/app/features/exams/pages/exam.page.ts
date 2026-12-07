@@ -32,7 +32,7 @@ import {
   UiTabs,
 } from '../../../shared/ui';
 import { ExamDrawer, type ExamDrawerData } from '../components/exam.drawer';
-import { APPROVE, ExamsNav, MANAGE, RESULTS } from '../components/exams-nav';
+import { APPROVE, MANAGE, RESULTS } from '../data-access/exams.perms';
 import { PaperDrawer, type PaperDrawerData } from '../components/paper.drawer';
 import { ExamsApi } from '../data-access/exams.api';
 import {
@@ -75,7 +75,6 @@ const toInput = (p: Paper): PaperInput => ({
   selector: 'app-exam-page',
   imports: [
     DatePipe,
-    ExamsNav,
     FormsModule,
     HasPermissionDirective,
     RouterLink,
@@ -121,7 +120,6 @@ const toInput = (p: Paper): PaperInput => ({
         </span>
       }
     </ui-page-header>
-    <app-exams-nav />
 
     @if (error(); as err) {
       <ui-card>

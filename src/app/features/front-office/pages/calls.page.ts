@@ -24,7 +24,6 @@ import { UiSwitch } from '../../../shared/ui/switch/switch';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { CallDrawer, type CallFormData } from '../components/call.drawer';
 import { FoToolbar } from '../components/fo-toolbar';
-import { FrontOfficeNav } from '../components/front-office-nav';
 import { FrontOfficeApi } from '../data-access/front-office.api';
 import { CALL_PURPOSES, foError, label, type Call } from '../data-access/front-office.models';
 import { MANAGE } from '../data-access/front-office.perms';
@@ -36,7 +35,6 @@ import { MANAGE } from '../data-access/front-office.perms';
     DatePipe,
     FormsModule,
     FoToolbar,
-    FrontOfficeNav,
     HasPermissionDirective,
     UiBadge,
     UiButton,
@@ -56,7 +54,6 @@ import { MANAGE } from '../data-access/front-office.perms';
     >
       <button uiButton icon="phone" *hasPermission="managePerm" (click)="open()">Log call</button>
     </ui-page-header>
-    <app-front-office-nav />
 
     <app-fo-toolbar
       searchLabel="Search calls"

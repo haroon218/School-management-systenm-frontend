@@ -23,7 +23,6 @@ import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiSwitch } from '../../../shared/ui/switch/switch';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { FoToolbar } from '../components/fo-toolbar';
-import { FrontOfficeNav } from '../components/front-office-nav';
 import { HandoverDrawer, type HandoverData } from '../components/handover.drawer';
 import { PostDrawer, type PostFormData } from '../components/post.drawer';
 import { FrontOfficeApi } from '../data-access/front-office.api';
@@ -37,7 +36,6 @@ import { MANAGE } from '../data-access/front-office.perms';
     DatePipe,
     FormsModule,
     FoToolbar,
-    FrontOfficeNav,
     HasPermissionDirective,
     UiBadge,
     UiButton,
@@ -57,7 +55,6 @@ import { MANAGE } from '../data-access/front-office.perms';
     >
       <button uiButton icon="mail" *hasPermission="managePerm" (click)="open()">Log post</button>
     </ui-page-header>
-    <app-front-office-nav />
 
     <app-fo-toolbar
       searchLabel="Search post"

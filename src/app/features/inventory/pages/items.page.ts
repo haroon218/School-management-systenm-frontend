@@ -23,7 +23,6 @@ import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { EntryDrawer, type EntryFormData } from '../components/entry.drawer';
-import { InventoryNav } from '../components/inventory-nav';
 import { ItemDrawer, type ItemFormData } from '../components/item.drawer';
 import { InventoryApi } from '../data-access/inventory.api';
 import {
@@ -42,7 +41,6 @@ import { MANAGE, STOCK } from '../data-access/inventory.perms';
   imports: [
     FormsModule,
     HasPermissionDirective,
-    InventoryNav,
     MoneyPipe,
     RouterLink,
     UiBadge,
@@ -64,7 +62,6 @@ import { MANAGE, STOCK } from '../data-access/inventory.perms';
       </button>
       <button uiButton icon="plus" *hasPermission="managePerm" (click)="create()">New item</button>
     </ui-page-header>
-    <app-inventory-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <div class="relative min-w-56 flex-1">

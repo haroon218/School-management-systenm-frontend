@@ -30,7 +30,7 @@ import {
   MODE_LABEL,
   SOURCE_LABEL,
 } from '../data-access/admissions.models';
-import { MANAGE } from './admissions-nav';
+import { MANAGE } from './../data-access/admissions.perms';
 
 /** Closed with the Close button, Escape or the backdrop: undefined (the page reloads either way). */
 export interface EnquiryDetailResult {

@@ -14,7 +14,6 @@ import {
   UiEmptyState,
   UiPageHeader,
 } from '../../../shared/ui';
-import { PayrollNav } from '../components/payroll-nav';
 import { LoanDetailDrawer, type LoanDetailData } from '../components/loan-detail.drawer';
 import { PayslipDrawer, type PayslipDrawerData } from '../components/payslip.drawer';
 import {
@@ -37,7 +36,6 @@ import {
   selector: 'app-my-payslips-page',
   imports: [
     MoneyPipe,
-    PayrollNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -57,7 +55,6 @@ import {
         Tax certificate
       </button>
     </ui-page-header>
-    <app-payroll-nav />
 
     @if (error(); as err) {
       <ui-card>

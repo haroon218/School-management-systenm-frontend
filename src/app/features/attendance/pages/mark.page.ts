@@ -28,7 +28,6 @@ import {
   UiSkeleton,
   todayIso,
 } from '../../../shared/ui';
-import { AttendanceNav } from '../components/attendance-nav';
 import { type GridMark, type GridRow, MarkGrid } from '../components/mark-grid';
 import { AttendanceApi } from '../data-access/attendance.api';
 import {
@@ -49,7 +48,6 @@ import {
 @Component({
   selector: 'app-attendance-mark-page',
   imports: [
-    AttendanceNav,
     DatePipe,
     FormsModule,
     MarkGrid,
@@ -75,7 +73,6 @@ import {
       "
       [breadcrumbs]="[{ label: 'Attendance', link: '/attendance' }, { label: 'Mark' }]"
     />
-    <app-attendance-nav />
 
     <ui-card class="mb-4">
       <div class="grid gap-4 sm:grid-cols-[1fr_12rem]">

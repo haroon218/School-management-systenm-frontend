@@ -24,7 +24,7 @@ import {
   UiSelect,
   todayIso,
 } from '../../../shared/ui';
-import { AccountsNav, EXPENSE_DRAFT } from '../components/accounts-nav';
+import { EXPENSE_DRAFT } from '../data-access/accounts.perms';
 import { BillFormDrawer, type BillFormData } from '../components/bill-form.drawer';
 import { BillDrawer, type BillDrawerData, type BillDrawerResult } from '../components/bill.drawer';
 import { AccountsApi } from '../data-access/accounts.api';
@@ -53,7 +53,6 @@ const EMPTY: Filters = { q: '', status: '', vendor: '', branch: '', from: null, 
 @Component({
   selector: 'app-bills-page',
   imports: [
-    AccountsNav,
     DatePipe,
     FormsModule,
     HasPermissionDirective,
@@ -79,7 +78,6 @@ const EMPTY: Filters = { q: '', status: '', vendor: '', branch: '', from: null, 
     >
       <button *hasPermission="draftPerm" uiButton icon="plus" (click)="edit()">New bill</button>
     </ui-page-header>
-    <app-accounts-nav />
 
     <ui-filter-bar
       class="mb-4"

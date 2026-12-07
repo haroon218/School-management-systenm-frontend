@@ -24,7 +24,7 @@ import {
   UiPagination,
   UiSelect,
 } from '../../../shared/ui';
-import { AccountsNav, DRAFT, SUBMIT } from '../components/accounts-nav';
+import { DRAFT, SUBMIT } from '../data-access/accounts.perms';
 import {
   JournalDrawer,
   type JournalDrawerData,
@@ -55,7 +55,6 @@ const EMPTY: Filters = { q: '', status: '', source: '', branch: '', from: null, 
 @Component({
   selector: 'app-journals-page',
   imports: [
-    AccountsNav,
     DatePipe,
     FormsModule,
     HasPermissionDirective,
@@ -83,7 +82,6 @@ const EMPTY: Filters = { q: '', status: '', source: '', branch: '', from: null, 
         New voucher
       </button>
     </ui-page-header>
-    <app-accounts-nav />
 
     <ui-filter-bar
       class="mb-4"

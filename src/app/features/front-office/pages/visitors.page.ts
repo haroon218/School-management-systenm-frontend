@@ -22,7 +22,6 @@ import { UiStatCard } from '../../../shared/ui/stat-card/stat-card';
 import { UiSwitch } from '../../../shared/ui/switch/switch';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { FoToolbar } from '../components/fo-toolbar';
-import { FrontOfficeNav } from '../components/front-office-nav';
 import { VisitorDrawer, type VisitorFormData } from '../components/visitor.drawer';
 import { FrontOfficeApi } from '../data-access/front-office.api';
 import {
@@ -42,7 +41,6 @@ import { MANAGE } from '../data-access/front-office.perms';
   imports: [
     DatePipe,
     FoToolbar,
-    FrontOfficeNav,
     HasPermissionDirective,
     UiBadge,
     UiButton,
@@ -64,7 +62,6 @@ import { MANAGE } from '../data-access/front-office.perms';
         Check in
       </button>
     </ui-page-header>
-    <app-front-office-nav />
 
     <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
       <ui-stat-card

@@ -12,7 +12,6 @@ import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { CrewDrawer, type CrewFormData } from '../components/crew.drawer';
-import { TransportNav } from '../components/transport-nav';
 import { TransportApi } from '../data-access/transport.api';
 import { expiryTone, trError, type Crew } from '../data-access/transport.models';
 import { MANAGE } from '../data-access/transport.perms';
@@ -23,7 +22,6 @@ import { MANAGE } from '../data-access/transport.perms';
   imports: [
     DatePipe,
     HasPermissionDirective,
-    TransportNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -42,7 +40,6 @@ import { MANAGE } from '../data-access/transport.perms';
         Add to crew
       </button>
     </ui-page-header>
-    <app-transport-nav />
 
     @if (error(); as err) {
       <ui-card>

@@ -25,7 +25,6 @@ import {
   UiSelect,
   UiSkeleton,
 } from '../../../shared/ui';
-import { LearningNav } from '../components/learning-nav';
 import { UnitDrawer, type UnitFormData } from '../components/unit.drawer';
 import { PlansApi } from '../data-access/plans.api';
 import {
@@ -42,7 +41,6 @@ import {
   imports: [
     DatePipe,
     FormsModule,
-    LearningNav,
     NgTemplateOutlet,
     UiBadge,
     UiButton,
@@ -67,7 +65,6 @@ import {
         <button uiButton icon="plus" (click)="addUnit()">Add unit</button>
       }
     </ui-page-header>
-    <app-learning-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <select

@@ -26,7 +26,6 @@ import {
   type TableColumn,
 } from '../../../shared/ui';
 import { InvoiceDrawer, type InvoiceDrawerData } from '../components/invoice.drawer';
-import { FeesNav } from '../components/fees-nav';
 import { InvoicesApi } from '../data-access/invoices.api';
 import { InvoicesListStore, invoiceQuery } from '../data-access/invoices-list.store';
 import {
@@ -44,7 +43,6 @@ import {
   selector: 'app-invoices-page',
   imports: [
     DatePipe,
-    FeesNav,
     HasPermissionDirective,
     MoneyPipe,
     RouterLink,
@@ -84,7 +82,6 @@ import {
         <a uiButton icon="plus" routerLink="/fees/generate">Generate invoices</a>
       </ng-container>
     </ui-page-header>
-    <app-fees-nav />
 
     @if (store.filters().batch_id) {
       <div

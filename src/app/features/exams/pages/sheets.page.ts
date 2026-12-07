@@ -22,7 +22,7 @@ import {
   UiPageHeader,
   UiSkeleton,
 } from '../../../shared/ui';
-import { APPROVE, ExamsNav, MANAGE } from '../components/exams-nav';
+import { APPROVE, MANAGE } from '../data-access/exams.perms';
 import { ExamsApi } from '../data-access/exams.api';
 import {
   EXAM_STATUS,
@@ -38,7 +38,6 @@ type Show = 'todo' | SheetStatus | 'all';
   selector: 'app-sheets-page',
   imports: [
     DatePipe,
-    ExamsNav,
     RouterLink,
     UiBadge,
     UiButton,
@@ -58,7 +57,6 @@ type Show = 'todo' | SheetStatus | 'all';
       "
       [breadcrumbs]="[{ label: 'Exams', link: '/exams' }, { label: 'Mark sheets' }]"
     />
-    <app-exams-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-2">
       @if (canSeeAll) {

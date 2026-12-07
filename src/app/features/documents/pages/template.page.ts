@@ -32,7 +32,6 @@ import {
   UiSwitch,
 } from '../../../shared/ui';
 import { CertFrame } from '../components/cert-frame';
-import { DocumentsNav } from '../components/documents-nav';
 import { DocumentsApi } from '../data-access/documents.api';
 import {
   customFields,
@@ -59,7 +58,6 @@ const GROUPS: { label: string; prefix: string }[] = [
   imports: [
     FormsModule,
     CertFrame,
-    DocumentsNav,
     RouterLink,
     UiButton,
     UiCard,
@@ -89,7 +87,6 @@ const GROUPS: { label: string; prefix: string }[] = [
         Save template
       </button>
     </ui-page-header>
-    <app-documents-nav />
 
     @if (loadError(); as err) {
       <ui-card>

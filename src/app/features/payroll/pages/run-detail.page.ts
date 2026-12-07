@@ -33,7 +33,7 @@ import {
 import { saveBlob } from '../../../shared/utils/download';
 import { PayDrawer, type PayDrawerData } from '../components/pay.drawer';
 import { PayslipDrawer, type PayslipDrawerData } from '../components/payslip.drawer';
-import { PayrollNav, RUN_APPROVE, RUN_MANAGE, SALARY_VIEW } from '../components/payroll-nav';
+import { RUN_APPROVE, RUN_MANAGE, SALARY_VIEW } from '../data-access/payroll.perms';
 import { PayrollApi } from '../data-access/payroll.api';
 import {
   PAY_MODE_LABEL,
@@ -52,7 +52,6 @@ import {
   imports: [
     HasPermissionDirective,
     MoneyPipe,
-    PayrollNav,
     RouterLink,
     UiBadge,
     UiButton,
@@ -150,7 +149,6 @@ import {
         }
       }
     </ui-page-header>
-    <app-payroll-nav />
 
     @if (error(); as err) {
       <ui-card>

@@ -19,7 +19,6 @@ import { UiInput, UiSelect } from '../../../shared/ui/form-field/form-field';
 import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
-import { HealthNav } from '../components/health-nav';
 import { HealthApi } from '../data-access/health.api';
 import { hError, type AlertRow, type ClassOption } from '../data-access/health.models';
 import { VIEW } from '../data-access/health.perms';
@@ -29,7 +28,6 @@ import { VIEW } from '../data-access/health.perms';
   selector: 'app-alerts-page',
   imports: [
     FormsModule,
-    HealthNav,
     RouterLink,
     UiBadge,
     UiButton,
@@ -50,7 +48,6 @@ import { VIEW } from '../data-access/health.perms';
     >
       <button uiButton variant="outline" icon="printer" (click)="print()">Print</button>
     </ui-page-header>
-    <app-health-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-2 print:hidden">
       <label class="sr-only" for="al-class">Class</label>

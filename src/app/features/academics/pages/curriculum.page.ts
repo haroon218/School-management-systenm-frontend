@@ -16,7 +16,6 @@ import {
   UiSelect,
   UiSkeleton,
 } from '../../../shared/ui';
-import { AcademicsNav } from '../components/academics-nav';
 import { ACADEMICS_ERRORS, parseMarks, type CurriculumRow } from '../data-access/academics.models';
 import { CurriculumStore } from '../data-access/curriculum.store';
 
@@ -24,7 +23,6 @@ import { CurriculumStore } from '../data-access/curriculum.store';
 @Component({
   selector: 'app-curriculum-page',
   imports: [
-    AcademicsNav,
     UiButton,
     UiCard,
     UiCardHeader,
@@ -48,7 +46,6 @@ import { CurriculumStore } from '../data-access/curriculum.store';
       "
       [breadcrumbs]="[{ label: 'Academics', link: '/academics' }, { label: 'Curriculum' }]"
     />
-    <app-academics-nav />
 
     @if (store.error() && !store.classes().length) {
       <ui-card>

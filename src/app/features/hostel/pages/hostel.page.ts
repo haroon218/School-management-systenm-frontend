@@ -28,7 +28,6 @@ import { ToastService } from '../../../shared/ui/toast/toast';
 import { AllocateDrawer, type AllocateFormData } from '../components/allocate.drawer';
 import { EndStayDrawer, type EndStayData } from '../components/end-stay.drawer';
 import { HostelDrawer, type HostelFormData } from '../components/hostel.drawer';
-import { HostelNav } from '../components/hostel-nav';
 import { RoomDrawer, type RoomFormData } from '../components/room.drawer';
 import { HostelApi } from '../data-access/hostel.api';
 import {
@@ -46,7 +45,6 @@ import { ALLOCATE, MANAGE } from '../data-access/hostel.perms';
   selector: 'app-hostel-page',
   imports: [
     HasPermissionDirective,
-    HostelNav,
     MoneyPipe,
     RouterLink,
     UiBadge,
@@ -86,7 +84,6 @@ import { ALLOCATE, MANAGE } from '../data-access/hostel.perms';
           <button uiButton variant="outline" icon="plus" (click)="room(h)">Add room</button>
         </ng-container>
       </ui-page-header>
-      <app-hostel-nav />
       @if (!h.active) {
         <p class="mb-4 text-sm text-fg-muted">This hostel is archived.</p>
       }

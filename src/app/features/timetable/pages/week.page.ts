@@ -27,7 +27,6 @@ import {
   addDays,
   todayIso,
 } from '../../../shared/ui';
-import { TimetableNav } from '../components/timetable-nav';
 import { WeekGrid, type WeekCell } from '../components/week-grid';
 import { TimetableApi } from '../data-access/timetable.api';
 import {
@@ -50,7 +49,6 @@ type Kind = 'teacher' | 'room';
   selector: 'app-timetable-week-page',
   imports: [
     FormsModule,
-    TimetableNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -72,7 +70,6 @@ type Kind = 'teacher' | 'room';
         { label: kind === 'teacher' ? 'Teachers' : 'Rooms' },
       ]"
     />
-    <app-timetable-nav />
 
     <ui-card class="mb-4">
       <div class="grid items-end gap-4 sm:grid-cols-[1fr_auto]">

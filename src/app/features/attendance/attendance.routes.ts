@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { permissionGuard } from '../../core/auth/guards';
-import { MARK, STAFF, VIEW } from './components/attendance-nav';
+import { MARK, STAFF, VIEW } from './data-access/attendance.perms';
 
 const routes: Routes = [
   {

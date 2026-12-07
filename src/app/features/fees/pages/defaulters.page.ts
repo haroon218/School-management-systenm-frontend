@@ -23,7 +23,6 @@ import {
 } from '../../../shared/ui';
 import { RemindersDialog, type RemindersDialogData } from '../components/reminders.dialog';
 import { PaymentsApi } from '../data-access/payments.api';
-import { FeesNav } from '../components/fees-nav';
 import { DefaultersStore, defaulterQuery } from '../data-access/defaulters.store';
 import {
   type Defaulter,
@@ -37,7 +36,6 @@ import {
   selector: 'app-defaulters-page',
   imports: [
     DatePipe,
-    FeesNav,
     HasPermissionDirective,
     MoneyPipe,
     RouterLink,
@@ -79,7 +77,6 @@ import {
         Send reminders
       </button>
     </ui-page-header>
-    <app-fees-nav />
 
     <ui-filter-bar
       class="mb-4"

@@ -11,7 +11,6 @@ import { UiEmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
-import { LibraryNav } from '../components/library-nav';
 import { LibraryApi } from '../data-access/library.api';
 import { LIB_ERRORS, RES_STATUS, type Reservation } from '../data-access/library.models';
 
@@ -20,7 +19,6 @@ import { LIB_ERRORS, RES_STATUS, type Reservation } from '../data-access/library
   selector: 'app-reservations-page',
   imports: [
     DatePipe,
-    LibraryNav,
     RouterLink,
     UiBadge,
     UiButton,
@@ -36,7 +34,6 @@ import { LIB_ERRORS, RES_STATUS, type Reservation } from '../data-access/library
       description="Copies held for pick-up, and who is next in line for each title."
       [breadcrumbs]="[{ label: 'Library', link: '/library' }, { label: 'Reservations' }]"
     />
-    <app-library-nav />
 
     @if (error(); as err) {
       <ui-card>

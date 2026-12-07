@@ -15,7 +15,6 @@ import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { BookDrawer, type BookFormData } from '../components/book.drawer';
-import { LibraryNav } from '../components/library-nav';
 import { LibraryApi } from '../data-access/library.api';
 import type { Book, BookSummary } from '../data-access/library.models';
 import { CATALOG_MANAGE } from '../data-access/library.perms';
@@ -26,7 +25,6 @@ import { CATALOG_MANAGE } from '../data-access/library.perms';
   imports: [
     FormsModule,
     HasPermissionDirective,
-    LibraryNav,
     RouterLink,
     UiBadge,
     UiButton,
@@ -49,7 +47,6 @@ import { CATALOG_MANAGE } from '../data-access/library.perms';
         <ui-icon name="plus" [size]="16" /> Add book
       </button>
     </ui-page-header>
-    <app-library-nav />
 
     <div class="mb-4 flex flex-wrap gap-3">
       <div class="relative min-w-64 flex-1">

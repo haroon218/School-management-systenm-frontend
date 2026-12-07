@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { permissionGuard } from '../../core/auth/guards';
-import { ENQUIRY, SETUP, VIEW } from './components/admissions-nav';
+import { ENQUIRY, SETUP, VIEW } from './data-access/admissions.perms';
 
 /** `/admissions` lands on applications, or on enquiries / the form for people who only handle those. */
 function landing(): string {

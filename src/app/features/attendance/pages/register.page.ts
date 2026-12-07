@@ -26,7 +26,6 @@ import {
   addMonths,
   todayIso,
 } from '../../../shared/ui';
-import { AttendanceNav } from '../components/attendance-nav';
 import { AttendanceApi } from '../data-access/attendance.api';
 import {
   type AttendanceStatus,
@@ -53,7 +52,6 @@ const CELL: Record<AttendanceStatus, string> = {
 @Component({
   selector: 'app-attendance-register-page',
   imports: [
-    AttendanceNav,
     DatePipe,
     FormsModule,
     RouterLink,
@@ -80,7 +78,6 @@ const CELL: Record<AttendanceStatus, string> = {
         <button uiButton variant="outline" icon="download" (click)="export()">Export CSV</button>
       }
     </ui-page-header>
-    <app-attendance-nav />
 
     <ui-card class="mb-4">
       <div class="grid items-end gap-4 sm:grid-cols-[1fr_auto]">

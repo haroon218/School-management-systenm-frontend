@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { permissionGuard } from '../../core/auth/guards';
-import { DESIGN, ISSUE, VIEW } from './components/documents-nav';
+import { DESIGN, ISSUE, VIEW } from './data-access/documents.perms';
 
 /** `/documents` lands on the register, or on templates for people who only design them. */
 function landing(): string {

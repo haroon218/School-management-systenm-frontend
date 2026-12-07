@@ -42,7 +42,7 @@ import {
   todayIso,
 } from '../../../shared/ui';
 import { ActionDialog, type ActionDialogData, type ActionKind } from '../components/action.dialog';
-import { DECIDE, MANAGE } from '../components/admissions-nav';
+import { DECIDE, MANAGE } from '../data-access/admissions.perms';
 import { openApplication } from '../components/open';
 import { AdmissionsApi } from '../data-access/admissions.api';
 import {

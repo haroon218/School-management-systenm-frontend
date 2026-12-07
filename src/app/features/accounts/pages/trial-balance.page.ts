@@ -16,7 +16,6 @@ import {
   UiSelect,
   UiSkeleton,
 } from '../../../shared/ui';
-import { AccountsNav } from '../components/accounts-nav';
 import { AccountsApi } from '../data-access/accounts.api';
 import { type TrialBalance } from '../data-access/accounts.models';
 
@@ -24,7 +23,6 @@ import { type TrialBalance } from '../data-access/accounts.models';
 @Component({
   selector: 'app-trial-balance-page',
   imports: [
-    AccountsNav,
     DatePipe,
     FormsModule,
     MoneyPipe,
@@ -45,7 +43,6 @@ import { type TrialBalance } from '../data-access/accounts.models';
       description="Movement in the period and closing balances. Defaults to this fiscal year to date."
       [breadcrumbs]="[{ label: 'Accounts', link: '/accounts' }, { label: 'Trial balance' }]"
     />
-    <app-accounts-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-2">
       <select

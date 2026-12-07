@@ -17,7 +17,7 @@ import {
   UiSkeleton,
 } from '../../../shared/ui';
 import { fromMinor, toMinor } from '../../../shared/utils/money';
-import { PayrollNav, SETUP } from '../components/payroll-nav';
+import { SETUP } from '../data-access/payroll.perms';
 import { PayrollApi } from '../data-access/payroll.api';
 import {
   fiscalYearLabel,
@@ -41,7 +41,6 @@ interface Row {
   imports: [
     FormsModule,
     MoneyPipe,
-    PayrollNav,
     UiButton,
     UiCard,
     UiEmptyState,
@@ -59,7 +58,6 @@ interface Row {
       description="Yearly slabs for salaried staff. Each month's payroll withholds a twelfth of the tax on that month's taxable pay × 12."
       [breadcrumbs]="[{ label: 'Payroll', link: '/payroll' }, { label: 'Tax' }]"
     />
-    <app-payroll-nav />
 
     @if (error(); as err) {
       <ui-card>

@@ -21,7 +21,7 @@ import {
 } from '../../../shared/ui';
 import { LoanDetailDrawer, type LoanDetailData } from '../components/loan-detail.drawer';
 import { LoanDrawer, type LoanDrawerData } from '../components/loan.drawer';
-import { LOAN_MANAGE, PayrollNav } from '../components/payroll-nav';
+import { LOAN_MANAGE } from '../data-access/payroll.perms';
 import { PayrollApi } from '../data-access/payroll.api';
 import {
   LOAN_KIND_LABEL,
@@ -38,7 +38,6 @@ import {
     FormsModule,
     HasPermissionDirective,
     MoneyPipe,
-    PayrollNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -58,7 +57,6 @@ import {
     >
       <button *hasPermission="manage" uiButton icon="plus" (click)="create()">New loan</button>
     </ui-page-header>
-    <app-payroll-nav />
 
     @if (error(); as err) {
       <ui-card>

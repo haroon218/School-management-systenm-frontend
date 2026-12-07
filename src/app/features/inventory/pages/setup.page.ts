@@ -10,7 +10,6 @@ import { UiEmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
-import { InventoryNav } from '../components/inventory-nav';
 import { MasterDrawer, type MasterData } from '../components/master.drawer';
 import { InventoryApi } from '../data-access/inventory.api';
 import { ivError, type Category, type Unit } from '../data-access/inventory.models';
@@ -21,7 +20,6 @@ import { MANAGE } from '../data-access/inventory.perms';
   selector: 'app-inventory-setup-page',
   imports: [
     HasPermissionDirective,
-    InventoryNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -32,7 +30,6 @@ import { MANAGE } from '../data-access/inventory.perms';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-page-header title="Inventory" description="What the school keeps in its stores." />
-    <app-inventory-nav />
 
     @if (error(); as err) {
       <ui-card>

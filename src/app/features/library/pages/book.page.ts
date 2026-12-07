@@ -18,7 +18,6 @@ import { ToastService } from '../../../shared/ui/toast/toast';
 import { BookDrawer, type BookFormData } from '../components/book.drawer';
 import { CopiesDrawer, type CopiesFormData } from '../components/copies.drawer';
 import { CopyDrawer, type CopyFormData } from '../components/copy.drawer';
-import { LibraryNav } from '../components/library-nav';
 import { ReserveDrawer, type ReserveFormData } from '../components/reserve.drawer';
 import { LibraryApi } from '../data-access/library.api';
 import {
@@ -37,7 +36,6 @@ import { CATALOG_MANAGE, DESK } from '../data-access/library.perms';
   imports: [
     DatePipe,
     HasPermissionDirective,
-    LibraryNav,
     MoneyPipe,
     UiBadge,
     UiButton,
@@ -74,7 +72,6 @@ import { CATALOG_MANAGE, DESK } from '../data-access/library.perms';
         </ng-container>
       }
     </ui-page-header>
-    <app-library-nav />
 
     @if (error(); as err) {
       <ui-card>

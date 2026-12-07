@@ -21,7 +21,6 @@ import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { AwardDrawer, type AwardFormData } from '../components/award.drawer';
-import { BehaviourNav } from '../components/behaviour-nav';
 import { BehaviourApi } from '../data-access/behaviour.api';
 import {
   bError,
@@ -36,7 +35,6 @@ import { AWARD } from '../data-access/behaviour.perms';
 @Component({
   selector: 'app-points-page',
   imports: [
-    BehaviourNav,
     DatePipe,
     FormsModule,
     HasPermissionDirective,
@@ -64,7 +62,6 @@ import { AWARD } from '../data-access/behaviour.perms';
         Give points
       </button>
     </ui-page-header>
-    <app-behaviour-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-2">
       <label class="sr-only" for="pt-class">Class</label>

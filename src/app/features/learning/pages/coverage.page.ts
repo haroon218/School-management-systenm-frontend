@@ -13,7 +13,6 @@ import {
   UiSelect,
   UiSkeleton,
 } from '../../../shared/ui';
-import { LearningNav } from '../components/learning-nav';
 import { PlansApi } from '../data-access/plans.api';
 import type { Coverage } from '../data-access/plans.models';
 
@@ -23,7 +22,6 @@ import type { Coverage } from '../data-access/plans.models';
   imports: [
     DatePipe,
     FormsModule,
-    LearningNav,
     RouterLink,
     UiBadge,
     UiButton,
@@ -40,7 +38,6 @@ import type { Coverage } from '../data-access/plans.models';
       description="How far each section has got through its syllabus, from lessons marked done."
       [breadcrumbs]="[{ label: 'Learning', link: '/learning' }, { label: 'Syllabus' }]"
     />
-    <app-learning-nav />
 
     <div class="mb-4 flex flex-wrap gap-3">
       <select

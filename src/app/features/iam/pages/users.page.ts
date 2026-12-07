@@ -28,7 +28,6 @@ import {
   statusTone,
   type TableColumn,
 } from '../../../shared/ui';
-import { IamNav } from '../components/iam-nav';
 import { MemberDrawer, type MemberDrawerData } from '../components/member.drawer';
 import {
   STATUS_LABEL,
@@ -46,7 +45,6 @@ import { UsersStore } from '../data-access/users.store';
     CdkMenuTrigger,
     DatePipe,
     HasPermissionDirective,
-    IamNav,
     UiAvatar,
     UiBadge,
     UiButton,
@@ -74,8 +72,6 @@ import { UsersStore } from '../data-access/users.store';
         Invite user
       </button>
     </ui-page-header>
-
-    <app-iam-nav />
 
     <ui-filter-bar
       class="mb-4"

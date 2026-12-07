@@ -17,7 +17,6 @@ import {
   UiSelect,
   UiSkeleton,
 } from '../../../shared/ui';
-import { LearningNav } from '../components/learning-nav';
 import { MaterialDrawer, type MaterialFormData } from '../components/material.drawer';
 import { NoteDrawer, type NoteData } from '../components/note.drawer';
 import { ContentApi } from '../data-access/content.api';
@@ -37,7 +36,6 @@ import { CONTENT_SET } from '../data-access/homework.perms';
     DatePipe,
     FormsModule,
     HasPermissionDirective,
-    LearningNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -56,7 +54,6 @@ import { CONTENT_SET } from '../data-access/homework.perms';
     >
       <button *hasPermission="setPerm" uiButton icon="plus" (click)="edit()">Add material</button>
     </ui-page-header>
-    <app-learning-nav />
 
     <div class="mb-4 flex flex-wrap gap-3">
       <select

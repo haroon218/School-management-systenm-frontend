@@ -512,3 +512,331 @@ export const ADMIN_NAV: NavSection[] = [
     ],
   },
 ];
+
+/** One page of a module, listed under the module's sidebar entry. */
+export interface NavPage {
+  label: string;
+  link: string;
+  /** Active only on this exact URL (the module's landing page). */
+  exact?: boolean;
+  /** Shown if the user holds ANY of these; omitted = everyone who sees the module. */
+  permissions?: string[];
+}
+
+const ATT_VIEW = [
+  'attendance.student.view',
+  'attendance.student.manage',
+  'attendance.section.update',
+];
+const TT_VIEW = ['timetable.timetable.view', 'timetable.timetable.manage'];
+const EX_VIEW = ['exams.exam.view', 'exams.exam.manage'];
+const EX_RESULTS = ['exams.results.view', 'exams.results.manage'];
+const FEE_DESK = ['fees.invoice.view', 'fees.payment.create'];
+const PAY_ANY = ['payroll.setup.manage', 'payroll.salary.view', 'payroll.salary.manage'];
+const ACC_VIEW = [
+  'accounts.ledger.view',
+  'accounts.setup.manage',
+  'accounts.journal.create',
+  'accounts.journal.approve',
+];
+const ACC_EXP = ['accounts.ledger.view', 'accounts.expense.manage', 'accounts.expense.approve'];
+const ADM_VIEW = [
+  'admissions.application.view',
+  'admissions.application.manage',
+  'admissions.application.decide',
+];
+const LEAVE_STAFF = ['hr.leave.approve', 'hr.leave.manage'];
+const COMMS_VIEW = ['comms.announcement.view', 'comms.announcement.manage'];
+const FO_VIEW = ['frontoffice.view', 'frontoffice.manage'];
+const TR_VIEW = ['transport.view', 'transport.manage'];
+const BEH_VIEW = ['welfare.discipline.view', 'welfare.discipline.manage'];
+const HEALTH_VIEW = ['welfare.health.view', 'welfare.health.manage'];
+const DOC_VIEW = [
+  'documents.certificate.view',
+  'documents.certificate.issue',
+  'documents.certificate.revoke',
+];
+
+/**
+ * The pages of each module, keyed by the module's sidebar `link`. The sidebar lists them under the open module
+ * (instead of a tab bar on every page), filtered by permission.
+ */
+export const MODULE_PAGES: Readonly<Record<string, readonly NavPage[]>> = {
+  '/admissions': [
+    {
+      label: 'Enquiries',
+      link: '/admissions/enquiries',
+      permissions: ['admissions.enquiry.manage'],
+    },
+    { label: 'Applications', link: '/admissions/applications', permissions: ADM_VIEW },
+    { label: 'Seats', link: '/admissions/seats', permissions: ADM_VIEW },
+    { label: 'Online form', link: '/admissions/form', permissions: ['admissions.setup.manage'] },
+  ],
+  '/leave': [
+    { label: 'My leave', link: '/leave', exact: true, permissions: ['hr.leave.apply'] },
+    { label: 'Requests', link: '/leave/requests', permissions: LEAVE_STAFF },
+    { label: 'Balances', link: '/leave/balances', permissions: LEAVE_STAFF },
+    { label: 'Leave types', link: '/leave/types', permissions: ['hr.leave.manage'] },
+  ],
+  '/academics': [
+    {
+      label: 'Classes & sections',
+      link: '/academics/classes',
+      permissions: ['academics.structure.view'],
+    },
+    { label: 'Subjects', link: '/academics/subjects', permissions: ['academics.structure.view'] },
+    {
+      label: 'Curriculum',
+      link: '/academics/curriculum',
+      permissions: ['academics.structure.view'],
+    },
+    {
+      label: 'Teacher assignments',
+      link: '/academics/assignments',
+      permissions: ['academics.assignment.manage'],
+    },
+  ],
+  '/attendance': [
+    { label: 'Today', link: '/attendance', exact: true, permissions: ATT_VIEW },
+    {
+      label: 'Mark',
+      link: '/attendance/mark',
+      permissions: ['attendance.student.manage', 'attendance.section.update'],
+    },
+    { label: 'Monthly register', link: '/attendance/register', permissions: ATT_VIEW },
+    {
+      label: 'Staff',
+      link: '/attendance/staff',
+      permissions: ['attendance.staff.view', 'attendance.staff.manage'],
+    },
+  ],
+  '/timetable': [
+    { label: 'Sections', link: '/timetable', exact: true, permissions: TT_VIEW },
+    { label: 'Teachers', link: '/timetable/teachers', permissions: TT_VIEW },
+    { label: 'Rooms', link: '/timetable/rooms', permissions: TT_VIEW },
+    { label: 'Teacher limits', link: '/timetable/limits', permissions: TT_VIEW },
+    {
+      label: 'Substitutions',
+      link: '/timetable/substitutions',
+      permissions: [...TT_VIEW, 'timetable.substitution.manage'],
+    },
+    { label: 'Bell schedules', link: '/timetable/bell-schedules', permissions: TT_VIEW },
+  ],
+  '/exams': [
+    { label: 'Exams', link: '/exams', exact: true, permissions: EX_VIEW },
+    {
+      label: 'Mark sheets',
+      link: '/exams/mark-sheets',
+      permissions: ['exams.marks.enter', 'exams.marks.approve', 'exams.exam.manage'],
+    },
+    { label: 'Combined results', link: '/exams/combined', permissions: EX_RESULTS },
+    { label: 'Co-scholastic', link: '/exams/co-scholastic', permissions: EX_RESULTS },
+    {
+      label: 'Grading setup',
+      link: '/exams/setup',
+      permissions: [...EX_VIEW, 'exams.setup.manage'],
+    },
+  ],
+  '/learning': [
+    {
+      label: 'Homework',
+      link: '/learning',
+      exact: true,
+      permissions: [
+        'learning.homework.view',
+        'learning.homework.assign',
+        'learning.homework.manage',
+      ],
+    },
+    {
+      label: 'Materials',
+      link: '/learning/materials',
+      permissions: ['learning.content.view', 'learning.content.assign', 'learning.content.manage'],
+    },
+    {
+      label: 'Quizzes',
+      link: '/learning/quizzes',
+      permissions: ['learning.content.view', 'learning.content.assign', 'learning.content.manage'],
+    },
+    {
+      label: 'Lesson plans',
+      link: '/learning/plans',
+      permissions: ['learning.plan.view', 'learning.plan.assign', 'learning.plan.manage'],
+    },
+    {
+      label: 'Syllabus',
+      link: '/learning/syllabus',
+      permissions: ['learning.plan.view', 'learning.plan.assign', 'learning.plan.manage'],
+    },
+  ],
+  '/learning/my': [
+    { label: 'Homework', link: '/learning/my', exact: true },
+    { label: 'Materials', link: '/learning/my/materials' },
+    { label: 'Quizzes', link: '/learning/my/quizzes' },
+  ],
+  '/fees': [
+    { label: 'Overview', link: '/fees', exact: true, permissions: ['reports.dashboard.view'] },
+    { label: 'Collect', link: '/fees/collect', permissions: ['fees.payment.create'] },
+    { label: 'Invoices', link: '/fees/invoices', permissions: ['fees.invoice.view'] },
+    { label: 'Payments', link: '/fees/payments', permissions: FEE_DESK },
+    { label: 'Defaulters', link: '/fees/defaulters', permissions: FEE_DESK },
+    { label: 'Generate', link: '/fees/generate', permissions: ['fees.invoice.create'] },
+    { label: 'Fee structures', link: '/fees/setup/structures', permissions: ['fees.setup.view'] },
+    { label: 'Fee heads', link: '/fees/setup/heads', permissions: ['fees.setup.view'] },
+    {
+      label: 'Discount types',
+      link: '/fees/setup/discount-types',
+      permissions: ['fees.setup.view'],
+    },
+    {
+      label: 'Student discounts',
+      link: '/fees/discounts',
+      permissions: ['fees.discount.create', 'fees.discount.approve', 'fees.invoice.view'],
+    },
+  ],
+  '/payroll': [
+    {
+      label: 'Salaries',
+      link: '/payroll',
+      exact: true,
+      permissions: ['payroll.salary.view', 'payroll.salary.manage'],
+    },
+    {
+      label: 'Runs',
+      link: '/payroll/runs',
+      permissions: ['payroll.run.view', 'payroll.run.manage', 'payroll.run.approve'],
+    },
+    {
+      label: 'Loans',
+      link: '/payroll/loans',
+      permissions: ['payroll.loan.manage', 'payroll.salary.view', 'payroll.salary.manage'],
+    },
+    { label: 'Tax', link: '/payroll/tax', permissions: PAY_ANY },
+    { label: 'Structures', link: '/payroll/structures', permissions: PAY_ANY },
+    { label: 'Components', link: '/payroll/components', permissions: PAY_ANY },
+    { label: 'My payslips', link: '/payroll/my', permissions: ['payroll.payslip.own'] },
+  ],
+  '/accounts': [
+    { label: 'Chart of accounts', link: '/accounts', exact: true, permissions: ACC_VIEW },
+    { label: 'Journals', link: '/accounts/journals', permissions: ACC_VIEW },
+    { label: 'Bills', link: '/accounts/bills', permissions: ACC_EXP },
+    { label: 'Other income', link: '/accounts/income', permissions: ACC_EXP },
+    { label: 'Vendors', link: '/accounts/vendors', permissions: ACC_EXP },
+    { label: 'Bank & cash', link: '/accounts/money', permissions: ACC_EXP },
+    { label: 'Ledger', link: '/accounts/ledger', permissions: ACC_VIEW },
+    { label: 'Trial balance', link: '/accounts/trial-balance', permissions: ACC_VIEW },
+    { label: 'Reports', link: '/accounts/reports', permissions: ACC_VIEW },
+    { label: 'Budgets', link: '/accounts/budgets', permissions: ACC_VIEW },
+    { label: 'Reconcile', link: '/accounts/reconcile', permissions: ACC_VIEW },
+    { label: 'Fiscal years', link: '/accounts/fiscal-years', permissions: ACC_VIEW },
+  ],
+  '/communication': [
+    { label: 'Notices', link: '/communication', exact: true, permissions: COMMS_VIEW },
+    {
+      label: 'Templates',
+      link: '/communication/templates',
+      permissions: ['comms.template.manage'],
+    },
+    {
+      label: 'Delivery log',
+      link: '/communication/deliveries',
+      permissions: ['comms.delivery.view'],
+    },
+  ],
+  '/library': [
+    { label: 'Desk', link: '/library/desk', permissions: ['library.circulation.manage'] },
+    {
+      label: 'Catalog',
+      link: '/library/books',
+      permissions: ['library.catalog.view', 'library.catalog.manage'],
+    },
+    { label: 'Loans', link: '/library/loans', permissions: ['library.circulation.manage'] },
+    {
+      label: 'Reservations',
+      link: '/library/reservations',
+      permissions: ['library.circulation.manage'],
+    },
+  ],
+  '/transport': [
+    {
+      label: 'Routes',
+      link: '/transport/routes',
+      permissions: [...TR_VIEW, 'transport.assign', 'transport.boarding.mark'],
+    },
+    { label: 'Riders', link: '/transport/riders', permissions: [...TR_VIEW, 'transport.assign'] },
+    {
+      label: 'Boarding',
+      link: '/transport/boarding',
+      permissions: ['transport.boarding.mark', 'transport.assign'],
+    },
+    { label: 'Vehicles', link: '/transport/vehicles', permissions: TR_VIEW },
+    { label: 'Crew', link: '/transport/crew', permissions: TR_VIEW },
+  ],
+  '/hostel': [
+    { label: 'Hostels', link: '/hostel', exact: true },
+    { label: 'Residents', link: '/hostel/residents' },
+    { label: 'Visitors', link: '/hostel/visitors' },
+    { label: 'Out-passes', link: '/hostel/outpasses' },
+  ],
+  '/inventory': [
+    { label: 'Items', link: '/inventory', exact: true },
+    { label: 'Stock entries', link: '/inventory/entries' },
+    { label: 'Purchase orders', link: '/inventory/purchase-orders' },
+    { label: 'Store sales', link: '/inventory/sales' },
+    { label: 'Fixed assets', link: '/inventory/assets' },
+    { label: 'Stores', link: '/inventory/stores' },
+    { label: 'Setup', link: '/inventory/setup' },
+  ],
+  '/front-office': [
+    { label: 'Visitors', link: '/front-office/visitors', permissions: FO_VIEW },
+    {
+      label: 'Gate passes',
+      link: '/front-office/gate-passes',
+      permissions: [...FO_VIEW, 'frontoffice.gatepass.issue', 'frontoffice.gatepass.override'],
+    },
+    { label: 'Post', link: '/front-office/post', permissions: FO_VIEW },
+    { label: 'Calls', link: '/front-office/calls', permissions: FO_VIEW },
+    {
+      label: 'Complaints',
+      link: '/front-office/complaints',
+      permissions: ['frontoffice.complaint.view', 'frontoffice.complaint.manage'],
+    },
+  ],
+  '/health': [
+    {
+      label: 'Infirmary',
+      link: '/health/infirmary',
+      permissions: [...HEALTH_VIEW, 'welfare.infirmary.record'],
+    },
+    {
+      label: 'Allergies & conditions',
+      link: '/health/alerts',
+      permissions: ['students.student.view', ...HEALTH_VIEW],
+    },
+  ],
+  '/behaviour': [
+    {
+      label: 'Incidents',
+      link: '/behaviour/incidents',
+      permissions: [...BEH_VIEW, 'welfare.discipline.report'],
+    },
+    {
+      label: 'Points',
+      link: '/behaviour/points',
+      permissions: [...BEH_VIEW, 'welfare.behaviour.award'],
+    },
+  ],
+  '/documents': [
+    { label: 'Issued register', link: '/documents/issued', permissions: DOC_VIEW },
+    {
+      label: 'Templates',
+      link: '/documents/templates',
+      permissions: ['documents.template.manage', 'documents.certificate.issue'],
+    },
+  ],
+  '/settings/users': [
+    { label: 'Users', link: '/settings/users', permissions: ['iam.user.view'] },
+    { label: 'Roles & permissions', link: '/settings/roles', permissions: ['iam.role.view'] },
+    { label: 'Audit log', link: '/settings/audit-log', permissions: ['iam.audit.view'] },
+  ],
+};

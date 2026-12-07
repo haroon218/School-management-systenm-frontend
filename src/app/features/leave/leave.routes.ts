@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { permissionGuard } from '../../core/auth/guards';
-import { APPLY, MANAGE, STAFF } from './components/leave-nav';
+import { APPLY, MANAGE, STAFF } from './data-access/leave.perms';
 
 /** `/leave` — self-service first; approvers without a staff login land on the queue. */
 const routes: Routes = [

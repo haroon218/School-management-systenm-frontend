@@ -20,7 +20,7 @@ import {
   UiSkeleton,
   UiTabs,
 } from '../../../shared/ui';
-import { CommsNav, MANAGE } from '../components/comms-nav';
+import { MANAGE } from '../data-access/comms.perms';
 import { NoticeDrawer, type NoticeDrawerData } from '../components/notice.drawer';
 import { CommsApi } from '../data-access/comms.api';
 import {
@@ -74,7 +74,6 @@ export function savedMessage(n: Notice): string {
 @Component({
   selector: 'app-notices-page',
   imports: [
-    CommsNav,
     HasPermissionDirective,
     RouterLink,
     UiBadge,
@@ -103,7 +102,6 @@ export function savedMessage(n: Notice): string {
         New notice
       </button>
     </ui-page-header>
-    <app-comms-nav />
 
     <ui-tabs [tabs]="tabs" [active]="status()" (activeChange)="setStatus($event)" class="mb-4" />
     <ui-filter-bar

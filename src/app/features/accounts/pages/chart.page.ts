@@ -20,7 +20,7 @@ import {
   UiStatCard,
 } from '../../../shared/ui';
 import { AccountDrawer, type AccountDrawerData } from '../components/account.drawer';
-import { AccountsNav, SETUP } from '../components/accounts-nav';
+import { SETUP } from '../data-access/accounts.perms';
 import { AccountsApi } from '../data-access/accounts.api';
 import { ACCOUNT_TYPE_LABEL, type Account } from '../data-access/accounts.models';
 
@@ -28,7 +28,6 @@ import { ACCOUNT_TYPE_LABEL, type Account } from '../data-access/accounts.models
 @Component({
   selector: 'app-chart-page',
   imports: [
-    AccountsNav,
     FormsModule,
     HasPermissionDirective,
     MoneyPipe,
@@ -50,7 +49,6 @@ import { ACCOUNT_TYPE_LABEL, type Account } from '../data-access/accounts.models
     >
       <button *hasPermission="setup" uiButton icon="plus" (click)="edit()">New account</button>
     </ui-page-header>
-    <app-accounts-nav />
 
     @if (error(); as err) {
       <ui-card>

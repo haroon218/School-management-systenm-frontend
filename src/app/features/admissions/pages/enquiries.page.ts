@@ -29,7 +29,6 @@ import {
   formatDate,
   todayIso,
 } from '../../../shared/ui';
-import { AdmissionsNav } from '../components/admissions-nav';
 import { EnquiryDetailDrawer, type EnquiryDetailResult } from '../components/enquiry-detail.drawer';
 import { openApplication, openEnquiry } from '../components/open';
 import { AdmissionsApi } from '../data-access/admissions.api';
@@ -48,7 +47,6 @@ import {
 @Component({
   selector: 'app-enquiries-page',
   imports: [
-    AdmissionsNav,
     DatePipe,
     UiBadge,
     UiButton,
@@ -69,7 +67,6 @@ import {
     >
       <button uiButton icon="plus" [loading]="opening()" (click)="create()">New enquiry</button>
     </ui-page-header>
-    <app-admissions-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <ui-filter-bar

@@ -25,7 +25,7 @@ import {
   type BillPaymentInput,
   type MoneyAccount,
 } from '../data-access/expenses.models';
-import { EXPENSE, EXPENSE_APPROVE, EXPENSE_DRAFT } from './accounts-nav';
+import { EXPENSE, EXPENSE_APPROVE, EXPENSE_DRAFT } from './../data-access/accounts.perms';
 
 export interface BillDrawerData {
   load: () => Observable<Bill>;

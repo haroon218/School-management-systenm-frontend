@@ -23,7 +23,6 @@ import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
-import { BehaviourNav } from '../components/behaviour-nav';
 import { IncidentDrawer, type IncidentFormData } from '../components/incident.drawer';
 import { BehaviourApi } from '../data-access/behaviour.api';
 import {
@@ -40,7 +39,6 @@ import { MANAGE, REPORT, VIEW } from '../data-access/behaviour.perms';
 @Component({
   selector: 'app-incidents-page',
   imports: [
-    BehaviourNav,
     DatePipe,
     FormsModule,
     HasPermissionDirective,
@@ -70,7 +68,6 @@ import { MANAGE, REPORT, VIEW } from '../data-access/behaviour.perms';
         Report incident
       </button>
     </ui-page-header>
-    <app-behaviour-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-2">
       <div class="relative min-w-56 flex-1">

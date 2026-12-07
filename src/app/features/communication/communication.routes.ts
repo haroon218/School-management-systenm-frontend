@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/auth/guards';
-import { LOGS, TEMPLATES, VIEW } from './components/comms-nav';
+import { LOGS, TEMPLATES, VIEW } from './data-access/comms.perms';
 
 const routes: Routes = [
   {

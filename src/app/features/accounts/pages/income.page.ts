@@ -23,7 +23,7 @@ import {
   UiPagination,
   UiSelect,
 } from '../../../shared/ui';
-import { AccountsNav, EXPENSE, EXPENSE_APPROVE } from '../components/accounts-nav';
+import { EXPENSE, EXPENSE_APPROVE } from '../data-access/accounts.perms';
 import { IncomeDrawer, type IncomeDrawerData } from '../components/income.drawer';
 import { AccountsApi } from '../data-access/accounts.api';
 import { EXPENSE_ERRORS, type Income } from '../data-access/expenses.models';
@@ -40,7 +40,6 @@ const EMPTY: Filters = { q: '', branch: '', from: null, to: null };
 @Component({
   selector: 'app-income-page',
   imports: [
-    AccountsNav,
     DatePipe,
     FormsModule,
     HasPermissionDirective,
@@ -74,7 +73,6 @@ const EMPTY: Filters = { q: '', branch: '', from: null, to: null };
         Record income
       </button>
     </ui-page-header>
-    <app-accounts-nav />
 
     <ui-filter-bar
       class="mb-4"

@@ -21,7 +21,6 @@ import { UiCheckbox, UiInput, UiSelect } from '../../../shared/ui/form-field/for
 import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
-import { HostelNav } from '../components/hostel-nav';
 import { VisitorDrawer, type VisitorFormData } from '../components/visitor.drawer';
 import { HostelApi } from '../data-access/hostel.api';
 import { hsError, type Hostel, type Visitor } from '../data-access/hostel.models';
@@ -34,7 +33,6 @@ import { VISITORS } from '../data-access/hostel.perms';
     DatePipe,
     FormsModule,
     HasPermissionDirective,
-    HostelNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -52,7 +50,6 @@ import { VISITORS } from '../data-access/hostel.perms';
         Log a visitor
       </button>
     </ui-page-header>
-    <app-hostel-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <label class="sr-only" for="vl-hostel">Hostel</label>

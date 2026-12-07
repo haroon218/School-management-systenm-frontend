@@ -20,7 +20,7 @@ import {
 import { ApplyLeaveDrawer, type ApplyLeaveData } from '../components/apply-leave.drawer';
 import { DecisionDrawer, type DecisionData } from '../components/decision.drawer';
 import { EmployeePicker } from '../components/employee-picker';
-import { LeaveNav, MANAGE } from '../components/leave-nav';
+import { MANAGE } from '../data-access/leave.perms';
 import { LeaveApi } from '../data-access/leave.api';
 import { leaveDates } from '../data-access/leave-dates';
 import {
@@ -39,7 +39,6 @@ import {
     EmployeePicker,
     FormsModule,
     HasPermissionDirective,
-    LeaveNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -60,7 +59,6 @@ import {
         Add leave for staff
       </button>
     </ui-page-header>
-    <app-leave-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-2" role="search" aria-label="Filter requests">
       <div class="w-36 shrink-0">

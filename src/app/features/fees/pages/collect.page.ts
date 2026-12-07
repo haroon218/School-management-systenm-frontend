@@ -33,7 +33,6 @@ import {
   UiSkeleton,
 } from '../../../shared/ui';
 import { fromMinor, toMinor } from '../../../shared/utils/money';
-import { FeesNav } from '../components/fees-nav';
 import { CollectStore } from '../data-access/collect.store';
 import {
   type InvoiceSummary,
@@ -57,7 +56,6 @@ import {
   selector: 'app-collect-page',
   imports: [
     DatePipe,
-    FeesNav,
     FormsModule,
     MoneyPipe,
     RouterLink,
@@ -85,7 +83,6 @@ import {
     >
       <a uiButton variant="outline" icon="receipt" routerLink="/fees/payments">Payments log</a>
     </ui-page-header>
-    <app-fees-nav />
 
     <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
       <div class="flex min-w-0 flex-col gap-4">

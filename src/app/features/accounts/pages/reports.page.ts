@@ -17,7 +17,6 @@ import {
   UiTabs,
   type TabItem,
 } from '../../../shared/ui';
-import { AccountsNav } from '../components/accounts-nav';
 import { StatementTable } from '../components/statement-table';
 import { AccountsApi } from '../data-access/accounts.api';
 import { SOURCE_LABEL } from '../data-access/accounts.models';
@@ -29,7 +28,6 @@ type Tab = 'pl' | 'bs' | 'cf' | 'db';
 @Component({
   selector: 'app-reports-page',
   imports: [
-    AccountsNav,
     DatePipe,
     FormsModule,
     MoneyPipe,
@@ -51,7 +49,6 @@ type Tab = 'pl' | 'bs' | 'cf' | 'db';
       description="Statements built from posted entries. Periods default to this fiscal year to date."
       [breadcrumbs]="[{ label: 'Accounts', link: '/accounts' }, { label: 'Reports' }]"
     />
-    <app-accounts-nav />
 
     <ui-tabs class="mb-4" [tabs]="tabs" [active]="tab()" (activeChange)="switch($event)" />
 

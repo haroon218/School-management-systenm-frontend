@@ -19,7 +19,6 @@ import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { FoToolbar } from '../components/fo-toolbar';
-import { FrontOfficeNav } from '../components/front-office-nav';
 import { GatePassDrawer, type GatePassFormData } from '../components/gate-pass.drawer';
 import { FrontOfficeApi } from '../data-access/front-office.api';
 import { foError, type GatePass } from '../data-access/front-office.models';
@@ -31,7 +30,6 @@ import { ISSUE } from '../data-access/front-office.perms';
   imports: [
     DatePipe,
     FoToolbar,
-    FrontOfficeNav,
     HasPermissionDirective,
     UiBadge,
     UiButton,
@@ -49,7 +47,6 @@ import { ISSUE } from '../data-access/front-office.perms';
     >
       <button uiButton icon="key" *hasPermission="issuePerm" (click)="issue()">Issue pass</button>
     </ui-page-header>
-    <app-front-office-nav />
 
     <app-fo-toolbar
       searchLabel="Search gate passes"

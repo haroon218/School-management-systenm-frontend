@@ -12,7 +12,6 @@ import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
-import { TransportNav } from '../components/transport-nav';
 import { VehicleDrawer, type VehicleFormData } from '../components/vehicle.drawer';
 import { TransportApi } from '../data-access/transport.api';
 import {
@@ -32,7 +31,6 @@ import { MANAGE } from '../data-access/transport.perms';
   imports: [
     DatePipe,
     HasPermissionDirective,
-    TransportNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -50,7 +48,6 @@ import { MANAGE } from '../data-access/transport.perms';
     >
       <button uiButton icon="plus" *hasPermission="managePerm" (click)="open()">Add vehicle</button>
     </ui-page-header>
-    <app-transport-nav />
 
     @if (alerts().length) {
       <ui-card class="mb-4">

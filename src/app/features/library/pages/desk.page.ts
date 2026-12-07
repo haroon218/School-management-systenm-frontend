@@ -18,7 +18,6 @@ import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiStatCard } from '../../../shared/ui/stat-card/stat-card';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { BorrowerSearch } from '../components/borrower-search';
-import { LibraryNav } from '../components/library-nav';
 import { ReturnDrawer, type ReturnFormData } from '../components/return.drawer';
 import { LibraryApi } from '../data-access/library.api';
 import {
@@ -43,7 +42,6 @@ import {
     BorrowerSearch,
     DatePipe,
     FormsModule,
-    LibraryNav,
     MoneyPipe,
     RouterLink,
     UiBadge,
@@ -64,7 +62,6 @@ import {
       description="Scan a copy to take it back, or find a borrower to lend them a book."
       [breadcrumbs]="[{ label: 'Library', link: '/library' }, { label: 'Desk' }]"
     />
-    <app-library-nav />
 
     <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
       <ui-stat-card

@@ -22,7 +22,6 @@ import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { EntryDrawer, type EntryFormData } from '../components/entry.drawer';
-import { InventoryNav } from '../components/inventory-nav';
 import { InventoryApi } from '../data-access/inventory.api';
 import {
   ENTRY_TYPES,
@@ -43,7 +42,6 @@ import { STOCK } from '../data-access/inventory.perms';
     DatePipe,
     FormsModule,
     HasPermissionDirective,
-    InventoryNav,
     MoneyPipe,
     UiBadge,
     UiButton,
@@ -67,7 +65,6 @@ import { STOCK } from '../data-access/inventory.perms';
         <button uiButton icon="plus" (click)="create()">New entry</button>
       </ng-container>
     </ui-page-header>
-    <app-inventory-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <input

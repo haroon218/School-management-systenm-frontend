@@ -15,7 +15,7 @@ import {
   UiPageHeader,
 } from '../../../shared/ui';
 import { ComponentDrawer, type ComponentDrawerData } from '../components/component.drawer';
-import { PayrollNav, SETUP } from '../components/payroll-nav';
+import { SETUP } from '../data-access/payroll.perms';
 import { PayrollApi } from '../data-access/payroll.api';
 import { percentLabel, type SalaryComponent } from '../data-access/payroll.models';
 
@@ -24,7 +24,6 @@ import { percentLabel, type SalaryComponent } from '../data-access/payroll.model
   selector: 'app-payroll-components-page',
   imports: [
     HasPermissionDirective,
-    PayrollNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -44,7 +43,6 @@ import { percentLabel, type SalaryComponent } from '../data-access/payroll.model
         Add component
       </button>
     </ui-page-header>
-    <app-payroll-nav />
 
     @if (error(); as err) {
       <ui-card>

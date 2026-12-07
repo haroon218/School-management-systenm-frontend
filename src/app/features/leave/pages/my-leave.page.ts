@@ -22,7 +22,7 @@ import {
   UiSkeleton,
 } from '../../../shared/ui';
 import { ApplyLeaveDrawer, type ApplyLeaveData } from '../components/apply-leave.drawer';
-import { LeaveNav, STAFF } from '../components/leave-nav';
+import { STAFF } from '../data-access/leave.perms';
 import { LeaveApi } from '../data-access/leave.api';
 import { leaveDates } from '../data-access/leave-dates';
 import {
@@ -40,7 +40,6 @@ import {
   selector: 'app-my-leave-page',
   imports: [
     FormsModule,
-    LeaveNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -66,7 +65,6 @@ import {
         Apply for leave
       </button>
     </ui-page-header>
-    <app-leave-nav />
 
     @if (error(); as err) {
       <ui-card>

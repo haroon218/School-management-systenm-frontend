@@ -14,7 +14,6 @@ import { UiCheckbox } from '../../../shared/ui/form-field/form-field';
 import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
-import { InventoryNav } from '../components/inventory-nav';
 import { StoreDrawer, type StoreFormData } from '../components/store.drawer';
 import { InventoryApi } from '../data-access/inventory.api';
 import { ivError, type Store } from '../data-access/inventory.models';
@@ -26,7 +25,6 @@ import { MANAGE } from '../data-access/inventory.perms';
   imports: [
     FormsModule,
     HasPermissionDirective,
-    InventoryNav,
     MoneyPipe,
     UiBadge,
     UiButton,
@@ -43,7 +41,6 @@ import { MANAGE } from '../data-access/inventory.perms';
         New store
       </button>
     </ui-page-header>
-    <app-inventory-nav />
 
     <label class="mb-4 flex items-center gap-2 text-sm text-fg-muted">
       <input

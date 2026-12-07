@@ -33,7 +33,7 @@ import {
 import { CellDrawer, type CellDrawerData, type CellDrawerResult } from '../components/cell.drawer';
 import { GenerateDialog, type GenerateDialogData } from '../components/generate.dialog';
 import { PublishDialog, type PublishDialogData } from '../components/publish.dialog';
-import { MANAGE, TimetableNav } from '../components/timetable-nav';
+import { MANAGE } from '../data-access/timetable.perms';
 import { WeekGrid, type WeekCell } from '../components/week-grid';
 import { TimetableApi } from '../data-access/timetable.api';
 import {
@@ -60,7 +60,6 @@ import {
     FormsModule,
     NgTemplateOutlet,
     RouterLink,
-    TimetableNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -135,7 +134,6 @@ import {
         }
       }
     </ui-page-header>
-    <app-timetable-nav />
 
     <ui-card class="mb-4">
       <ui-form-field label="Section" for="tt-section">

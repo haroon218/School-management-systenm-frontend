@@ -16,7 +16,6 @@ import {
   type TableColumn,
 } from '../../../shared/ui';
 import { AuditDetailDrawer } from '../components/audit-detail.drawer';
-import { IamNav } from '../components/iam-nav';
 import { AuditStore } from '../data-access/audit.store';
 import {
   AUDIT_ENTITY_TYPES,
@@ -31,7 +30,6 @@ import {
   imports: [
     DatePipe,
     FormsModule,
-    IamNav,
     UiAvatar,
     UiButton,
     UiCard,
@@ -51,8 +49,6 @@ import {
       description="Every important change in your school, with who made it and when."
       [breadcrumbs]="[{ label: 'Administration' }, { label: 'Users & roles' }]"
     />
-
-    <app-iam-nav />
 
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
       <select

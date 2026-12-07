@@ -19,30 +19,19 @@ import {
   UiPageHeader,
   UiSkeleton,
 } from '../../../shared/ui';
-import { AdmissionsNav } from '../components/admissions-nav';
 import { AdmissionsApi } from '../data-access/admissions.api';
 import { funnel, type Seat, type Summary } from '../data-access/admissions.models';
 
 /** `/admissions/seats` — the admissions funnel and seats left per class for the year. */
 @Component({
   selector: 'app-seats-page',
-  imports: [
-    AdmissionsNav,
-    UiBadge,
-    UiButton,
-    UiCard,
-    UiChart,
-    UiEmptyState,
-    UiPageHeader,
-    UiSkeleton,
-  ],
+  imports: [UiBadge, UiButton, UiCard, UiChart, UiEmptyState, UiPageHeader, UiSkeleton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-page-header
       title="Admissions"
       description="How enquiries convert and where seats are left."
     />
-    <app-admissions-nav />
 
     @if (error(); as err) {
       <ui-card>

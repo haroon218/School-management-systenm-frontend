@@ -13,7 +13,6 @@ import {
   UiSkeleton,
 } from '../../../shared/ui';
 import { ChildSelect } from '../components/child-select';
-import { LearningNav } from '../components/learning-nav';
 import { ContentApi } from '../data-access/content.api';
 import { QUIZ_STATE, type MyQuizSummary } from '../data-access/content.models';
 import { FamilyChildren } from '../data-access/family-children';
@@ -24,7 +23,6 @@ import { FamilyChildren } from '../data-access/family-children';
   imports: [
     ChildSelect,
     DatePipe,
-    LearningNav,
     RouterLink,
     UiBadge,
     UiButton,
@@ -39,7 +37,6 @@ import { FamilyChildren } from '../data-access/family-children';
       title="Quizzes"
       description="Take quizzes while they are open and see the marks."
     />
-    <app-learning-nav family />
 
     @if (fam.error() || error(); as err) {
       <ui-card>

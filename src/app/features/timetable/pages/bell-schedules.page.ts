@@ -22,7 +22,7 @@ import {
   UiSkeleton,
 } from '../../../shared/ui';
 import { ScheduleDrawer, type ScheduleDrawerData } from '../components/schedule.drawer';
-import { MANAGE, TimetableNav } from '../components/timetable-nav';
+import { MANAGE } from '../data-access/timetable.perms';
 import { TimetableApi } from '../data-access/timetable.api';
 import {
   type BellSchedule,
@@ -37,7 +37,6 @@ import {
   selector: 'app-bell-schedules-page',
   imports: [
     HasPermissionDirective,
-    TimetableNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -62,7 +61,6 @@ import {
         New schedule
       </button>
     </ui-page-header>
-    <app-timetable-nav />
 
     @if (error(); as err) {
       <ui-card>

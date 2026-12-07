@@ -30,7 +30,7 @@ import {
   UiStatCard,
   UiTabs,
 } from '../../../shared/ui';
-import { AdmissionsNav, MANAGE } from '../components/admissions-nav';
+import { MANAGE } from '../data-access/admissions.perms';
 import { openApplication } from '../components/open';
 import { AdmissionsApi } from '../data-access/admissions.api';
 import {
@@ -46,7 +46,6 @@ import {
 @Component({
   selector: 'app-applications-page',
   imports: [
-    AdmissionsNav,
     DatePipe,
     HasPermissionDirective,
     MoneyPipe,
@@ -72,7 +71,6 @@ import {
         New application
       </button>
     </ui-page-header>
-    <app-admissions-nav />
 
     <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
       <ui-stat-card

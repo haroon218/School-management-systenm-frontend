@@ -24,7 +24,7 @@ import {
   UiPageHeader,
   UiSkeleton,
 } from '../../../shared/ui';
-import { LOAN_MANAGE, PayrollNav, SALARY_MANAGE } from '../components/payroll-nav';
+import { LOAN_MANAGE, SALARY_MANAGE } from '../data-access/payroll.perms';
 import { LoanDetailDrawer, type LoanDetailData } from '../components/loan-detail.drawer';
 import { LoanDrawer, type LoanDrawerData } from '../components/loan.drawer';
 import {
@@ -52,7 +52,6 @@ import {
   imports: [
     HasPermissionDirective,
     MoneyPipe,
-    PayrollNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -78,7 +77,6 @@ import {
         </button>
       }
     </ui-page-header>
-    <app-payroll-nav />
 
     @if (error(); as err) {
       <ui-card>

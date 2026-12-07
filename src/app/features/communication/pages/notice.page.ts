@@ -33,7 +33,7 @@ import {
   UiStatCard,
   UiTabs,
 } from '../../../shared/ui';
-import { LOGS, MANAGE } from '../components/comms-nav';
+import { LOGS, MANAGE } from '../data-access/comms.perms';
 import { CommsApi } from '../data-access/comms.api';
 import {
   COMMS_ERRORS,

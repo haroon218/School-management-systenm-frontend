@@ -26,7 +26,6 @@ import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { AssetDrawer, type AssetFormData } from '../components/asset.drawer';
-import { InventoryNav } from '../components/inventory-nav';
 import { InventoryApi } from '../data-access/inventory.api';
 import {
   ASSET_STATUS,
@@ -43,7 +42,6 @@ import {
   imports: [
     DatePipe,
     FormsModule,
-    InventoryNav,
     MoneyPipe,
     RouterLink,
     UiBadge,
@@ -61,7 +59,6 @@ import {
       <button uiButton variant="outline" (click)="depreciate()">Post depreciation</button>
       <button uiButton icon="plus" (click)="create()">Register asset</button>
     </ui-page-header>
-    <app-inventory-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <input

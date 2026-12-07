@@ -19,7 +19,7 @@ import {
 } from '../../../shared/ui';
 import { BalanceDrawer, type BalanceData } from '../components/balance.drawer';
 import { EmployeePicker } from '../components/employee-picker';
-import { LeaveNav, MANAGE } from '../components/leave-nav';
+import { MANAGE } from '../data-access/leave.perms';
 import { LeaveApi } from '../data-access/leave.api';
 import { daysLabel, type LeaveBalance } from '../data-access/leave.models';
 
@@ -30,7 +30,6 @@ import { daysLabel, type LeaveBalance } from '../data-access/leave.models';
     EmployeePicker,
     FormsModule,
     HasPermissionDirective,
-    LeaveNav,
     UiButton,
     UiCard,
     UiCellDef,
@@ -47,7 +46,6 @@ import { daysLabel, type LeaveBalance } from '../data-access/leave.models';
       description="Allocated, carried forward, used and pending days per staff member."
       [breadcrumbs]="[{ label: 'Leave', link: '/leave' }, { label: 'Balances' }]"
     />
-    <app-leave-nav />
 
     <div class="mb-4 flex flex-wrap items-end gap-3">
       <ui-form-field label="Staff member" for="bal-emp" class="w-64">

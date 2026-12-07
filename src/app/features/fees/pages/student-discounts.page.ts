@@ -27,7 +27,6 @@ import {
   type DecideAction,
   type DecideDialogData,
 } from '../components/decide.dialog';
-import { FeesNav } from '../components/fees-nav';
 import { GrantDrawer, type GrantDrawerData } from '../components/grant.drawer';
 import {
   DISCOUNT_STATUS,
@@ -44,7 +43,6 @@ const TAB_ORDER: (DiscountStatus | 'all')[] = ['pending', 'approved', 'rejected'
   imports: [
     CdkMenuTrigger,
     DatePipe,
-    FeesNav,
     HasPermissionDirective,
     MoneyPipe,
     RouterLink,
@@ -77,7 +75,6 @@ const TAB_ORDER: (DiscountStatus | 'all')[] = ['pending', 'approved', 'rejected'
         Grant discount
       </button>
     </ui-page-header>
-    <app-fees-nav />
 
     @if (store.error()) {
       <ui-card>

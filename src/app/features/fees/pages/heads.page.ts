@@ -17,7 +17,6 @@ import {
   UiPageHeader,
   type TableColumn,
 } from '../../../shared/ui';
-import { FeesNav } from '../components/fees-nav';
 import { HeadDrawer, type HeadDrawerData } from '../components/head.drawer';
 import { FEES_ERRORS, FREQ_LABEL, type FeeHead } from '../data-access/fees.models';
 import { HeadsStore } from '../data-access/heads.store';
@@ -27,7 +26,6 @@ import { HeadsStore } from '../data-access/heads.store';
   selector: 'app-heads-page',
   imports: [
     CdkMenuTrigger,
-    FeesNav,
     HasPermissionDirective,
     UiBadge,
     UiButton,
@@ -60,7 +58,6 @@ import { HeadsStore } from '../data-access/heads.store';
         <button uiButton icon="plus" (click)="open()">Add fee head</button>
       </ng-container>
     </ui-page-header>
-    <app-fees-nav />
 
     @if (store.error()) {
       <ui-card>

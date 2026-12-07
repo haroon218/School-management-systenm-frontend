@@ -25,7 +25,6 @@ import { UiStatCard } from '../../../shared/ui/stat-card/stat-card';
 import { UiSwitch } from '../../../shared/ui/switch/switch';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { ComplaintDrawer, type ComplaintFormData } from '../components/complaint.drawer';
-import { FrontOfficeNav } from '../components/front-office-nav';
 import { FrontOfficeApi } from '../data-access/front-office.api';
 import {
   COMPLAINT_CATEGORIES,
@@ -46,7 +45,6 @@ import { LOG_COMPLAINT } from '../data-access/front-office.perms';
   imports: [
     DatePipe,
     FormsModule,
-    FrontOfficeNav,
     HasPermissionDirective,
     RouterLink,
     UiBadge,
@@ -70,7 +68,6 @@ import { LOG_COMPLAINT } from '../data-access/front-office.perms';
     >
       <button uiButton icon="plus" *hasPermission="logPerm" (click)="log()">Log complaint</button>
     </ui-page-header>
-    <app-front-office-nav />
 
     <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
       <ui-stat-card

@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/auth/guards';
-import { MARKS, RESULTS, SETUP_VIEW, VIEW } from './components/exams-nav';
+import { MARKS, RESULTS, SETUP_VIEW, VIEW } from './data-access/exams.perms';
 
 const routes: Routes = [
   {

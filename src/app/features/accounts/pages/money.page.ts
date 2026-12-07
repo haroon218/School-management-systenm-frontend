@@ -17,7 +17,7 @@ import {
   UiSelect,
   UiSkeleton,
 } from '../../../shared/ui';
-import { AccountsNav, SETUP } from '../components/accounts-nav';
+import { SETUP } from '../data-access/accounts.perms';
 import { MoneyDrawer, type MoneyDrawerData } from '../components/money.drawer';
 import { AccountsApi } from '../data-access/accounts.api';
 import type { MoneyAccount } from '../data-access/expenses.models';
@@ -26,7 +26,6 @@ import type { MoneyAccount } from '../data-access/expenses.models';
 @Component({
   selector: 'app-money-page',
   imports: [
-    AccountsNav,
     FormsModule,
     HasPermissionDirective,
     MoneyPipe,
@@ -48,7 +47,6 @@ import type { MoneyAccount } from '../data-access/expenses.models';
     >
       <button *hasPermission="setupPerm" uiButton icon="plus" (click)="edit()">Add account</button>
     </ui-page-header>
-    <app-accounts-nav />
 
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <select

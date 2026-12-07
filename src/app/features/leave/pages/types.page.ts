@@ -13,7 +13,6 @@ import {
   UiEmptyState,
   UiPageHeader,
 } from '../../../shared/ui';
-import { LeaveNav } from '../components/leave-nav';
 import { LeaveTypeDrawer, type LeaveTypeData } from '../components/leave-type.drawer';
 import { LeaveApi } from '../data-access/leave.api';
 import { daysLabel, type LeaveType } from '../data-access/leave.models';
@@ -21,16 +20,7 @@ import { daysLabel, type LeaveType } from '../data-access/leave.models';
 /** `/leave/types` — the school's leave types and yearly quotas. */
 @Component({
   selector: 'app-leave-types-page',
-  imports: [
-    LeaveNav,
-    UiBadge,
-    UiButton,
-    UiCard,
-    UiCellDef,
-    UiDataTable,
-    UiEmptyState,
-    UiPageHeader,
-  ],
+  imports: [UiBadge, UiButton, UiCard, UiCellDef, UiDataTable, UiEmptyState, UiPageHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-page-header
@@ -40,7 +30,6 @@ import { daysLabel, type LeaveType } from '../data-access/leave.models';
     >
       <button uiButton icon="plus" (click)="edit(null)">Add leave type</button>
     </ui-page-header>
-    <app-leave-nav />
 
     @if (error(); as err) {
       <ui-card>

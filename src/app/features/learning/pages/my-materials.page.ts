@@ -15,7 +15,6 @@ import {
   UiSkeleton,
 } from '../../../shared/ui';
 import { ChildSelect } from '../components/child-select';
-import { LearningNav } from '../components/learning-nav';
 import { NoteDrawer, type NoteData } from '../components/note.drawer';
 import { ContentApi } from '../data-access/content.api';
 import { MATERIAL_KINDS, type MyMaterial } from '../data-access/content.models';
@@ -28,7 +27,6 @@ import { FamilyChildren } from '../data-access/family-children';
     ChildSelect,
     DatePipe,
     FormsModule,
-    LearningNav,
     UiButton,
     UiCard,
     UiEmptyState,
@@ -43,7 +41,6 @@ import { FamilyChildren } from '../data-access/family-children';
       title="Study materials"
       description="Notes, files and links from the teachers."
     />
-    <app-learning-nav family />
 
     @if (fam.error() || error(); as err) {
       <ui-card>

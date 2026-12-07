@@ -29,7 +29,7 @@ import {
   UiStatCard,
   todayIso,
 } from '../../../shared/ui';
-import { AttendanceNav, MARK } from '../components/attendance-nav';
+import { MARK } from '../data-access/attendance.perms';
 import { AttendanceApi } from '../data-access/attendance.api';
 import {
   closedLabel,
@@ -44,7 +44,6 @@ type Row = DailySection & { actions?: never };
 @Component({
   selector: 'app-attendance-today-page',
   imports: [
-    AttendanceNav,
     DatePipe,
     FormsModule,
     HasPermissionDirective,
@@ -84,7 +83,6 @@ type Row = DailySection & { actions?: never };
         >Mark attendance</a
       >
     </ui-page-header>
-    <app-attendance-nav />
 
     @if (error(); as err) {
       <ui-card>

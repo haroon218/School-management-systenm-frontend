@@ -14,7 +14,6 @@ import {
   UiPageHeader,
   UiSkeleton,
 } from '../../../shared/ui';
-import { CommsNav } from '../components/comms-nav';
 import { TemplateDrawer, type TemplateDrawerData } from '../components/template.drawer';
 import { CommsApi } from '../data-access/comms.api';
 import {
@@ -33,7 +32,7 @@ const CHANNEL_ICON: Record<Channel, IconName> = { in_app: 'bell', email: 'mail',
 /** `/communication/templates` — the messages each event sends, per channel. */
 @Component({
   selector: 'app-templates-page',
-  imports: [CommsNav, UiBadge, UiButton, UiCard, UiEmptyState, UiIcon, UiPageHeader, UiSkeleton],
+  imports: [UiBadge, UiButton, UiCard, UiEmptyState, UiIcon, UiPageHeader, UiSkeleton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-page-header
@@ -43,7 +42,6 @@ const CHANNEL_ICON: Record<Channel, IconName> = { in_app: 'bell', email: 'mail',
       }} are filled in for each person."
       [breadcrumbs]="[{ label: 'Communication', link: '/communication' }, { label: 'Templates' }]"
     />
-    <app-comms-nav />
 
     @if (error(); as err) {
       <ui-card>

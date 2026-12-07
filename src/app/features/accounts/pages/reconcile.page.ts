@@ -15,7 +15,7 @@ import {
   UiPageHeader,
   UiSkeleton,
 } from '../../../shared/ui';
-import { AccountsNav, SETUP } from '../components/accounts-nav';
+import { SETUP } from '../data-access/accounts.perms';
 import { ReconcileDrawer, type ReconcileDrawerData } from '../components/reconcile.drawer';
 import { AccountsApi } from '../data-access/accounts.api';
 import type { Reconciliation, ReconciliationDetail } from '../data-access/reports.models';
@@ -24,7 +24,6 @@ import type { Reconciliation, ReconciliationDetail } from '../data-access/report
 @Component({
   selector: 'app-reconcile-page',
   imports: [
-    AccountsNav,
     DatePipe,
     HasPermissionDirective,
     MoneyPipe,
@@ -53,7 +52,6 @@ import type { Reconciliation, ReconciliationDetail } from '../data-access/report
         Reconcile
       </button>
     </ui-page-header>
-    <app-accounts-nav />
 
     @if (error(); as err) {
       <ui-card>

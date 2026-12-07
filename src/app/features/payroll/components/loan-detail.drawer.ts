@@ -19,7 +19,7 @@ import {
   RUN_STATUS,
   type Loan,
 } from '../data-access/payroll.models';
-import { LOAN_MANAGE } from './payroll-nav';
+import { LOAN_MANAGE } from './../data-access/payroll.perms';
 
 export interface LoanDetailData {
   load: () => Observable<Loan>;

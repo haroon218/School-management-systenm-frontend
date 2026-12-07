@@ -28,7 +28,6 @@ import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiStatCard } from '../../../shared/ui/stat-card/stat-card';
 import { ToastService } from '../../../shared/ui/toast/toast';
-import { HealthNav } from '../components/health-nav';
 import { VisitDrawer, type VisitFormData } from '../components/visit.drawer';
 import { HealthApi } from '../data-access/health.api';
 import {
@@ -49,7 +48,6 @@ import { RECORD, VIEW } from '../data-access/health.perms';
     DatePipe,
     FormsModule,
     HasPermissionDirective,
-    HealthNav,
     RouterLink,
     UiBadge,
     UiButton,
@@ -74,7 +72,6 @@ import { RECORD, VIEW } from '../data-access/health.perms';
         Record visit
       </button>
     </ui-page-header>
-    <app-health-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-2">
       <label class="sr-only" for="inf-date">Day</label>

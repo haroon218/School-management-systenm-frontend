@@ -21,7 +21,6 @@ import { UiInput, UiSelect } from '../../../shared/ui/form-field/form-field';
 import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
-import { InventoryNav } from '../components/inventory-nav';
 import { SaleDrawer, type SaleFormData } from '../components/sale.drawer';
 import { InventoryApi } from '../data-access/inventory.api';
 import {
@@ -41,7 +40,6 @@ import { SELL } from '../data-access/inventory.perms';
     DatePipe,
     FormsModule,
     HasPermissionDirective,
-    InventoryNav,
     MoneyPipe,
     UiBadge,
     UiButton,
@@ -57,7 +55,6 @@ import { SELL } from '../data-access/inventory.perms';
     <ui-page-header title="Inventory" description="What the school keeps in its stores.">
       <button uiButton icon="plus" *hasPermission="sellPerm" (click)="create()">New sale</button>
     </ui-page-header>
-    <app-inventory-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <input

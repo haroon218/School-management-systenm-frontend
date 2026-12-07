@@ -26,7 +26,7 @@ import {
   UiPageHeader,
   UiSkeleton,
 } from '../../../shared/ui';
-import { AccountsNav, SETUP } from '../components/accounts-nav';
+import { SETUP } from '../data-access/accounts.perms';
 import { ReconcileDrawer, type ReconcileDrawerData } from '../components/reconcile.drawer';
 import { AccountsApi } from '../data-access/accounts.api';
 import { SOURCE_LABEL } from '../data-access/accounts.models';
@@ -40,7 +40,6 @@ import {
 @Component({
   selector: 'app-reconciliation-page',
   imports: [
-    AccountsNav,
     DatePipe,
     HasPermissionDirective,
     MoneyPipe,
@@ -89,7 +88,6 @@ import {
         </ng-container>
       }
     </ui-page-header>
-    <app-accounts-nav />
 
     @if (error(); as err) {
       <ui-card>

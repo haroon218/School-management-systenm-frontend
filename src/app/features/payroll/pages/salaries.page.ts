@@ -17,7 +17,6 @@ import {
   UiStatCard,
   UiSwitch,
 } from '../../../shared/ui';
-import { PayrollNav } from '../components/payroll-nav';
 import { PayrollApi } from '../data-access/payroll.api';
 import type { SalaryRegister, SalaryRow } from '../data-access/payroll.models';
 
@@ -26,7 +25,6 @@ import type { SalaryRegister, SalaryRow } from '../data-access/payroll.models';
   selector: 'app-salaries-page',
   imports: [
     MoneyPipe,
-    PayrollNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -45,7 +43,6 @@ import type { SalaryRegister, SalaryRow } from '../data-access/payroll.models';
       description="Monthly salary in force today for active staff. Open a person to revise it."
       [breadcrumbs]="[{ label: 'Payroll' }]"
     />
-    <app-payroll-nav />
 
     @if (error(); as err) {
       <ui-card>

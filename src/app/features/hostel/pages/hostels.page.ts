@@ -21,7 +21,6 @@ import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { HostelDrawer, type HostelFormData } from '../components/hostel.drawer';
-import { HostelNav } from '../components/hostel-nav';
 import { HostelApi } from '../data-access/hostel.api';
 import { hsError, occupancy, typeLabel, type Hostel } from '../data-access/hostel.models';
 import { MANAGE } from '../data-access/hostel.perms';
@@ -32,7 +31,6 @@ import { MANAGE } from '../data-access/hostel.perms';
   imports: [
     FormsModule,
     HasPermissionDirective,
-    HostelNav,
     RouterLink,
     UiBadge,
     UiButton,
@@ -49,7 +47,6 @@ import { MANAGE } from '../data-access/hostel.perms';
         New hostel
       </button>
     </ui-page-header>
-    <app-hostel-nav />
 
     <label class="mb-4 flex items-center gap-2 text-sm text-fg-muted">
       <input

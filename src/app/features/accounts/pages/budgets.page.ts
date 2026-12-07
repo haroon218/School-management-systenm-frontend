@@ -16,7 +16,7 @@ import {
   UiSelect,
   UiSkeleton,
 } from '../../../shared/ui';
-import { AccountsNav, SETUP } from '../components/accounts-nav';
+import { SETUP } from '../data-access/accounts.perms';
 import { BudgetDrawer, type BudgetDrawerData } from '../components/budget.drawer';
 import { AccountsApi } from '../data-access/accounts.api';
 import type { FiscalYear } from '../data-access/accounts.models';
@@ -30,7 +30,6 @@ import {
 @Component({
   selector: 'app-budgets-page',
   imports: [
-    AccountsNav,
     FormsModule,
     HasPermissionDirective,
     MoneyPipe,
@@ -51,7 +50,6 @@ import {
     >
       <button *hasPermission="setupPerm" uiButton icon="plus" (click)="create()">New budget</button>
     </ui-page-header>
-    <app-accounts-nav />
 
     <div class="mb-4">
       <select

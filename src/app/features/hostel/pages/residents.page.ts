@@ -28,7 +28,6 @@ import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { AllocateDrawer, type AllocateFormData } from '../components/allocate.drawer';
 import { EndStayDrawer, type EndStayData } from '../components/end-stay.drawer';
-import { HostelNav } from '../components/hostel-nav';
 import { HostelApi } from '../data-access/hostel.api';
 import { hsError, type Allocation, type Hostel } from '../data-access/hostel.models';
 import { ALLOCATE } from '../data-access/hostel.perms';
@@ -40,7 +39,6 @@ import { ALLOCATE } from '../data-access/hostel.perms';
     DatePipe,
     FormsModule,
     HasPermissionDirective,
-    HostelNav,
     MoneyPipe,
     RouterLink,
     UiBadge,
@@ -61,7 +59,6 @@ import { ALLOCATE } from '../data-access/hostel.perms';
         Place a student
       </button>
     </ui-page-header>
-    <app-hostel-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <div class="relative min-w-56 flex-1">

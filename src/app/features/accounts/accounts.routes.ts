@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/auth/guards';
-import { EXPENSE_VIEW, VIEW } from './components/accounts-nav';
+import { EXPENSE_VIEW, VIEW } from './data-access/accounts.perms';
 
 /** `/accounts` — general ledger (M14). */
 const routes: Routes = [

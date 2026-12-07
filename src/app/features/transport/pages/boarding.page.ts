@@ -21,7 +21,6 @@ import { UiSelect } from '../../../shared/ui/form-field/form-field';
 import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
-import { TransportNav } from '../components/transport-nav';
 import { TransportApi } from '../data-access/transport.api';
 import {
   trError,
@@ -37,7 +36,6 @@ import {
   imports: [
     DatePipe,
     FormsModule,
-    TransportNav,
     UiButton,
     UiCard,
     UiDatePicker,
@@ -53,7 +51,6 @@ import {
       description="Mark who boarded each trip. Parents see the last two weeks."
       [breadcrumbs]="[{ label: 'Transport', link: '/transport/routes' }, { label: 'Boarding' }]"
     />
-    <app-transport-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <label class="sr-only" for="bd-route">Route</label>

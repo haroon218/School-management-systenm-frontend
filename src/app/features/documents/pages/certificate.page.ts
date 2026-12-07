@@ -24,7 +24,7 @@ import {
   UiSkeleton,
 } from '../../../shared/ui';
 import { CertFrame } from '../components/cert-frame';
-import { DocumentsNav, REVOKE } from '../components/documents-nav';
+import { REVOKE } from '../data-access/documents.perms';
 import { RevokeDialog } from '../components/revoke.dialog';
 import { DocumentsApi } from '../data-access/documents.api';
 import {
@@ -45,7 +45,6 @@ import { saveBlob } from '../data-access/save-blob';
   imports: [
     CertFrame,
     DatePipe,
-    DocumentsNav,
     HasPermissionDirective,
     RouterLink,
     UiBadge,
@@ -94,7 +93,6 @@ import { saveBlob } from '../data-access/save-blob';
           </button>
         }
       </ui-page-header>
-      <app-documents-nav />
       <div class="grid items-start gap-5 lg:grid-cols-[1fr_22rem]">
         <app-cert-frame
           [html]="d.html"

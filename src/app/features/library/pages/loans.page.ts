@@ -14,7 +14,6 @@ import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { UiTabs, type TabItem } from '../../../shared/ui/tabs/tabs';
 import { ToastService } from '../../../shared/ui/toast/toast';
-import { LibraryNav } from '../components/library-nav';
 import { ReturnDrawer, type ReturnFormData } from '../components/return.drawer';
 import { LibraryApi } from '../data-access/library.api';
 import {
@@ -48,7 +47,6 @@ const EMPTY: Record<LoanTab, [string, string]> = {
   selector: 'app-loans-page',
   imports: [
     DatePipe,
-    LibraryNav,
     MoneyPipe,
     UiBadge,
     UiButton,
@@ -65,7 +63,6 @@ const EMPTY: Record<LoanTab, [string, string]> = {
       description="Who has which book, what is overdue and the fines to settle."
       [breadcrumbs]="[{ label: 'Library', link: '/library' }, { label: 'Loans' }]"
     />
-    <app-library-nav />
     <ui-tabs class="mb-4" [tabs]="tabs" [active]="active()" (activeChange)="switch($event)" />
 
     @if (error(); as err) {

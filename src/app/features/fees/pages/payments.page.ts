@@ -22,7 +22,6 @@ import {
   UiSelect,
   type TableColumn,
 } from '../../../shared/ui';
-import { FeesNav } from '../components/fees-nav';
 import { PaymentDrawer, type PaymentDrawerData } from '../components/payment.drawer';
 import { PaymentsListStore, paymentQuery } from '../data-access/payments-list.store';
 import {
@@ -39,7 +38,6 @@ import {
   selector: 'app-payments-page',
   imports: [
     DatePipe,
-    FeesNav,
     FormsModule,
     HasPermissionDirective,
     MoneyPipe,
@@ -77,7 +75,6 @@ import {
         >Collect fees</a
       >
     </ui-page-header>
-    <app-fees-nav />
 
     <ui-filter-bar
       class="mb-4"

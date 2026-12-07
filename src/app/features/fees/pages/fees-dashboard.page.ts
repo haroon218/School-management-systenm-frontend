@@ -25,7 +25,6 @@ import {
   UiSkeleton,
   UiStatCard,
 } from '../../../shared/ui';
-import { FeesNav } from '../components/fees-nav';
 import { PaymentsApi } from '../data-access/payments.api';
 import {
   type AccountantDashboard,
@@ -40,7 +39,6 @@ import {
   selector: 'app-fees-dashboard-page',
   imports: [
     DatePipe,
-    FeesNav,
     HasPermissionDirective,
     MoneyPipe,
     RouterLink,
@@ -76,7 +74,6 @@ import {
         >Collect fees</a
       >
     </ui-page-header>
-    <app-fees-nav />
 
     @if (error(); as err) {
       <ui-card>

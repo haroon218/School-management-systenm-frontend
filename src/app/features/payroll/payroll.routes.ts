@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { permissionGuard } from '../../core/auth/guards';
-import { ANY_PAYROLL, LOAN_VIEW, OWN, RUN_VIEW, SALARY_VIEW } from './components/payroll-nav';
+import { ANY_PAYROLL, LOAN_VIEW, OWN, RUN_VIEW, SALARY_VIEW } from './data-access/payroll.perms';
 
 /** `/payroll` — salary register first, else runs, else your own payslips, else structures. */
 const routes: Routes = [

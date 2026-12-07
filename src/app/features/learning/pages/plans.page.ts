@@ -20,7 +20,6 @@ import {
   addDays,
   todayIso,
 } from '../../../shared/ui';
-import { LearningNav } from '../components/learning-nav';
 import { LessonDrawer, type LessonAction, type LessonData } from '../components/lesson.drawer';
 import { PlanDrawer, type PlanFormData } from '../components/plan.drawer';
 import type { Target } from '../data-access/homework.models';
@@ -43,7 +42,6 @@ import {
     DatePipe,
     FormsModule,
     HasPermissionDirective,
-    LearningNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -62,7 +60,6 @@ import {
     >
       <button *hasPermission="setPerm" uiButton icon="plus" (click)="edit()">Plan a lesson</button>
     </ui-page-header>
-    <app-learning-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <div class="flex items-center gap-1">

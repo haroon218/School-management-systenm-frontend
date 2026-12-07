@@ -16,7 +16,6 @@ import {
   UiSelect,
   UiSkeleton,
 } from '../../../shared/ui';
-import { LearningNav } from '../components/learning-nav';
 import { QuizBuilderDrawer, type QuizBuilderData } from '../components/quiz-builder.drawer';
 import { ContentApi } from '../data-access/content.api';
 import type { Quiz, QuizSummary } from '../data-access/content.models';
@@ -30,7 +29,6 @@ import { CONTENT_SET } from '../data-access/homework.perms';
     DatePipe,
     FormsModule,
     HasPermissionDirective,
-    LearningNav,
     RouterLink,
     UiBadge,
     UiButton,
@@ -49,7 +47,6 @@ import { CONTENT_SET } from '../data-access/homework.perms';
     >
       <button *hasPermission="setPerm" uiButton icon="plus" (click)="create()">New quiz</button>
     </ui-page-header>
-    <app-learning-nav />
 
     <div class="mb-4 flex flex-wrap gap-3">
       <select

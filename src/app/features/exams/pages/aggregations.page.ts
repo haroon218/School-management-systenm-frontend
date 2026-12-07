@@ -24,7 +24,7 @@ import {
   UiSkeleton,
 } from '../../../shared/ui';
 import { AggregationDrawer, type AggregationDrawerData } from '../components/aggregation.drawer';
-import { ExamsNav, MANAGE_RESULTS } from '../components/exams-nav';
+import { MANAGE_RESULTS } from '../data-access/exams.perms';
 import { ExamsApi } from '../data-access/exams.api';
 import type { Lookups } from '../data-access/exams.models';
 import {
@@ -39,7 +39,6 @@ import {
   selector: 'app-aggregations-page',
   imports: [
     DatePipe,
-    ExamsNav,
     HasPermissionDirective,
     RouterLink,
     UiBadge,
@@ -67,7 +66,6 @@ import {
         New combined result
       </button>
     </ui-page-header>
-    <app-exams-nav />
 
     @if (error(); as err) {
       <ui-card>

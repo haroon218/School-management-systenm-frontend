@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/auth/guards';
-import { SUBS_VIEW, VIEW } from './components/timetable-nav';
+import { SUBS_VIEW, VIEW } from './data-access/timetable.perms';
 
 const routes: Routes = [
   {

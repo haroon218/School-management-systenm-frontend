@@ -22,7 +22,7 @@ import {
   UiPageHeader,
   UiSkeleton,
 } from '../../../shared/ui';
-import { DESIGN, DocumentsNav, ISSUE } from '../components/documents-nav';
+import { DESIGN, ISSUE } from '../data-access/documents.perms';
 import { IssueDrawer, type IssueDrawerData } from '../components/issue.drawer';
 import { DocumentsApi } from '../data-access/documents.api';
 import {
@@ -37,7 +37,6 @@ import {
 @Component({
   selector: 'app-templates-page',
   imports: [
-    DocumentsNav,
     HasPermissionDirective,
     RouterLink,
     UiBadge,
@@ -64,7 +63,6 @@ import {
         >New template</a
       >
     </ui-page-header>
-    <app-documents-nav />
 
     @if (error(); as err) {
       <ui-card>

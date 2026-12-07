@@ -31,7 +31,7 @@ import {
   UiStatCard,
   UiTabs,
 } from '../../../shared/ui';
-import { ExamsNav, MANAGE_RESULTS, REMARK } from '../components/exams-nav';
+import { MANAGE_RESULTS, REMARK } from '../data-access/exams.perms';
 import { ResultDrawer, type ResultDrawerData } from '../components/result.drawer';
 import { saveBlob } from '../data-access/download';
 import { ExamsApi } from '../data-access/exams.api';
@@ -70,7 +70,6 @@ const DONE: Record<ResultAction, string> = {
   selector: 'app-results-page',
   imports: [
     DecimalPipe,
-    ExamsNav,
     FormsModule,
     HasPermissionDirective,
     UiBadge,
@@ -120,7 +119,6 @@ const DONE: Record<ResultAction, string> = {
         </span>
       }
     </ui-page-header>
-    <app-exams-nav />
 
     @if (error(); as err) {
       <ui-card>

@@ -32,7 +32,7 @@ import {
   todayIso,
 } from '../../../shared/ui';
 import { CoverDrawer, type CoverDrawerData } from '../components/cover.drawer';
-import { SUBS, TimetableNav } from '../components/timetable-nav';
+import { SUBS } from '../data-access/timetable.perms';
 import { TimetableApi } from '../data-access/timetable.api';
 import {
   type DayLesson,
@@ -56,7 +56,6 @@ type Row = DayLesson & {
     DatePipe,
     FormsModule,
     HasPermissionDirective,
-    TimetableNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -83,7 +82,6 @@ type Row = DayLesson & {
         (ngModelChange)="setDate($event)"
       />
     </ui-page-header>
-    <app-timetable-nav />
 
     @if (error(); as err) {
       <ui-card>

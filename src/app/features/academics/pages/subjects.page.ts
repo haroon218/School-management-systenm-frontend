@@ -21,7 +21,6 @@ import {
   UiSelect,
   type TableColumn,
 } from '../../../shared/ui';
-import { AcademicsNav } from '../components/academics-nav';
 import { SubjectDrawer, type SubjectDrawerData } from '../components/subject.drawer';
 import {
   ACADEMICS_ERRORS,
@@ -38,7 +37,6 @@ const TYPE_LABEL = Object.fromEntries(SUBJECT_TYPES.map((t) => [t.value, t.label
 @Component({
   selector: 'app-subjects-page',
   imports: [
-    AcademicsNav,
     CdkMenuTrigger,
     HasPermissionDirective,
     UiBadge,
@@ -71,7 +69,6 @@ const TYPE_LABEL = Object.fromEntries(SUBJECT_TYPES.map((t) => [t.value, t.label
         Add subject
       </button>
     </ui-page-header>
-    <app-academics-nav />
 
     @if (store.error()) {
       <ui-card>

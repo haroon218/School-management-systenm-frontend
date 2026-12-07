@@ -20,7 +20,7 @@ import {
   UiPageHeader,
   UiSelect,
 } from '../../../shared/ui';
-import { AccountsNav, EXPENSE } from '../components/accounts-nav';
+import { EXPENSE } from '../data-access/accounts.perms';
 import { VendorDrawer, type VendorDrawerData } from '../components/vendor.drawer';
 import { AccountsApi } from '../data-access/accounts.api';
 import type { Vendor } from '../data-access/expenses.models';
@@ -29,7 +29,6 @@ import type { Vendor } from '../data-access/expenses.models';
 @Component({
   selector: 'app-vendors-page',
   imports: [
-    AccountsNav,
     FormsModule,
     HasPermissionDirective,
     MoneyPipe,
@@ -52,7 +51,6 @@ import type { Vendor } from '../data-access/expenses.models';
     >
       <button *hasPermission="managePerm" uiButton icon="plus" (click)="edit()">New vendor</button>
     </ui-page-header>
-    <app-accounts-nav />
 
     <ui-filter-bar
       class="mb-4"

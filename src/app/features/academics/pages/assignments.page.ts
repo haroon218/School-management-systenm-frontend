@@ -13,7 +13,6 @@ import {
   UiSkeleton,
   UiSpinner,
 } from '../../../shared/ui';
-import { AcademicsNav } from '../components/academics-nav';
 import { ACADEMICS_ERRORS } from '../data-access/academics.models';
 import { AssignmentsStore } from '../data-access/assignments.store';
 
@@ -21,7 +20,6 @@ import { AssignmentsStore } from '../data-access/assignments.store';
 @Component({
   selector: 'app-assignments-page',
   imports: [
-    AcademicsNav,
     UiButton,
     UiCard,
     UiCardHeader,
@@ -46,7 +44,6 @@ import { AssignmentsStore } from '../data-access/assignments.store';
       "
       [breadcrumbs]="[{ label: 'Academics', link: '/academics' }, { label: 'Teacher assignments' }]"
     />
-    <app-academics-nav />
 
     @if (store.error() && !store.sections().length) {
       <ui-card>

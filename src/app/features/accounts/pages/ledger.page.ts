@@ -17,7 +17,6 @@ import {
   UiSelect,
   UiSkeleton,
 } from '../../../shared/ui';
-import { AccountsNav } from '../components/accounts-nav';
 import { AccountsApi } from '../data-access/accounts.api';
 import { SOURCE_LABEL, sideOf, type Ledger } from '../data-access/accounts.models';
 
@@ -25,7 +24,6 @@ import { SOURCE_LABEL, sideOf, type Ledger } from '../data-access/accounts.model
 @Component({
   selector: 'app-ledger-page',
   imports: [
-    AccountsNav,
     DatePipe,
     FormsModule,
     MoneyPipe,
@@ -45,7 +43,6 @@ import { SOURCE_LABEL, sideOf, type Ledger } from '../data-access/accounts.model
       description="Opening balance, every posting and the running balance for an account and the accounts under it."
       [breadcrumbs]="[{ label: 'Accounts', link: '/accounts' }, { label: 'Ledger' }]"
     />
-    <app-accounts-nav />
 
     <div class="mb-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_9rem_9rem]">
       <div>

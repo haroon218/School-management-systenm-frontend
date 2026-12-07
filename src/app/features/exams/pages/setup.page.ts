@@ -17,7 +17,7 @@ import {
   UiSelect,
   UiSkeleton,
 } from '../../../shared/ui';
-import { ExamsNav, SETUP } from '../components/exams-nav';
+import { SETUP } from '../data-access/exams.perms';
 import { ScaleDrawer, type ScaleDrawerData } from '../components/scale.drawer';
 import { ExamsApi } from '../data-access/exams.api';
 import {
@@ -34,7 +34,6 @@ import {
 @Component({
   selector: 'app-exams-setup-page',
   imports: [
-    ExamsNav,
     FormsModule,
     HasPermissionDirective,
     NgTemplateOutlet,
@@ -54,7 +53,6 @@ import {
       description="Shared by every branch of the school."
       [breadcrumbs]="[{ label: 'Exams', link: '/exams' }, { label: 'Grading setup' }]"
     />
-    <app-exams-nav />
 
     @if (error(); as err) {
       <ui-card>

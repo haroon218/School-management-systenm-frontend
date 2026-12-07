@@ -13,7 +13,7 @@ import {
   UiPageHeader,
   UiSkeleton,
 } from '../../../shared/ui';
-import { PayrollNav, SETUP } from '../components/payroll-nav';
+import { SETUP } from '../data-access/payroll.perms';
 import { StructureDrawer, type StructureDrawerData } from '../components/structure.drawer';
 import { PayrollApi } from '../data-access/payroll.api';
 import {
@@ -28,7 +28,6 @@ import {
   imports: [
     HasPermissionDirective,
     MoneyPipe,
-    PayrollNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -53,7 +52,6 @@ import {
         Add structure
       </button>
     </ui-page-header>
-    <app-payroll-nav />
 
     @if (error(); as err) {
       <ui-card>

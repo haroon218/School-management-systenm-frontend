@@ -25,7 +25,6 @@ import {
   UiPageHeader,
   UiSkeleton,
 } from '../../../shared/ui';
-import { ExamsNav } from '../components/exams-nav';
 import { ReturnDialog } from '../components/return.dialog';
 import { ExamsApi } from '../data-access/exams.api';
 import {
@@ -57,7 +56,6 @@ const AUTOSAVE_MS = 2500;
   selector: 'app-marks-page',
   imports: [
     DatePipe,
-    ExamsNav,
     RouterLink,
     UiBadge,
     UiButton,
@@ -83,7 +81,6 @@ const AUTOSAVE_MS = 2500;
         { label: 'Marks' },
       ]"
     />
-    <app-exams-nav />
 
     @if (error(); as err) {
       <ui-card>

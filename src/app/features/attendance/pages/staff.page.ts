@@ -26,7 +26,6 @@ import {
   UiSkeleton,
   todayIso,
 } from '../../../shared/ui';
-import { AttendanceNav } from '../components/attendance-nav';
 import { type GridMark, type GridRow, MarkGrid } from '../components/mark-grid';
 import { AttendanceApi } from '../data-access/attendance.api';
 import {
@@ -43,7 +42,6 @@ import {
 @Component({
   selector: 'app-staff-attendance-page',
   imports: [
-    AttendanceNav,
     DatePipe,
     FormsModule,
     MarkGrid,
@@ -72,7 +70,6 @@ import {
         (ngModelChange)="setDate($event)"
       />
     </ui-page-header>
-    <app-attendance-nav />
 
     @if (error(); as err) {
       <ui-card>

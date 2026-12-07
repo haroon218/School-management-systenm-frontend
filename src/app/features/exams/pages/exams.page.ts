@@ -25,7 +25,7 @@ import {
   UiSkeleton,
 } from '../../../shared/ui';
 import { ExamDrawer, type ExamDrawerData } from '../components/exam.drawer';
-import { ExamsNav, MANAGE } from '../components/exams-nav';
+import { MANAGE } from '../data-access/exams.perms';
 import { ExamsApi } from '../data-access/exams.api';
 import {
   EXAM_ERRORS,
@@ -41,7 +41,6 @@ type Filter = 'all' | ExamStatus;
   selector: 'app-exams-page',
   imports: [
     DatePipe,
-    ExamsNav,
     HasPermissionDirective,
     RouterLink,
     UiBadge,
@@ -62,7 +61,6 @@ type Filter = 'all' | ExamStatus;
         New exam
       </button>
     </ui-page-header>
-    <app-exams-nav />
 
     <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter by stage">
       @for (f of filters; track f) {

@@ -29,7 +29,6 @@ import {
   todayIso,
 } from '../../../shared/ui';
 import { fromMinor, toMinor } from '../../../shared/utils/money';
-import { AdmissionsNav } from '../components/admissions-nav';
 import { AdmProblems } from '../components/problems';
 import { AdmissionsApi } from '../data-access/admissions.api';
 import {
@@ -57,7 +56,6 @@ interface Question extends FormField {
   imports: [
     FormsModule,
     RouterLink,
-    AdmissionsNav,
     AdmProblems,
     UiButton,
     UiCard,
@@ -79,7 +77,6 @@ interface Question extends FormField {
         <button uiButton icon="check" [loading]="saving()" (click)="save()">Save form</button>
       }
     </ui-page-header>
-    <app-admissions-nav />
 
     @if (error(); as err) {
       <ui-card>

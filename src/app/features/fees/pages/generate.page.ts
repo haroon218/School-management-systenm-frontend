@@ -29,7 +29,6 @@ import {
   UiStepper,
   statusTone,
 } from '../../../shared/ui';
-import { FeesNav } from '../components/fees-nav';
 import { GenerateStore } from '../data-access/generate.store';
 import {
   INVOICE_ERRORS,
@@ -46,7 +45,6 @@ import {
   selector: 'app-generate-page',
   imports: [
     DatePipe,
-    FeesNav,
     FormsModule,
     MoneyPipe,
     RouterLink,
@@ -77,7 +75,6 @@ import {
         { label: 'Generate' },
       ]"
     />
-    <app-fees-nav />
 
     @if (store.error()) {
       <ui-card>

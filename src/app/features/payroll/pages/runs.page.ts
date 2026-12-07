@@ -19,7 +19,7 @@ import {
   UiPageHeader,
   UiSelect,
 } from '../../../shared/ui';
-import { PayrollNav, RUN_MANAGE } from '../components/payroll-nav';
+import { RUN_MANAGE } from '../data-access/payroll.perms';
 import { RunDrawer, type RunDrawerData } from '../components/run.drawer';
 import { PayrollApi } from '../data-access/payroll.api';
 import {
@@ -37,7 +37,6 @@ import {
     FormsModule,
     HasPermissionDirective,
     MoneyPipe,
-    PayrollNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -56,7 +55,6 @@ import {
     >
       <button *hasPermission="manage" uiButton icon="plus" (click)="create()">New run</button>
     </ui-page-header>
-    <app-payroll-nav />
 
     <div class="mb-4 flex items-center gap-2">
       <select

@@ -23,7 +23,6 @@ import {
   UiSkeleton,
 } from '../../../shared/ui';
 import { fromMinor, toMinor } from '../../../shared/utils/money';
-import { FeesNav } from '../components/fees-nav';
 import { StructureDrawer, type StructureDrawerData } from '../components/structure.drawer';
 import {
   FEES_ERRORS,
@@ -38,7 +37,6 @@ import { StructuresStore, cellKey } from '../data-access/structures.store';
   selector: 'app-structures-page',
   imports: [
     CdkMenuTrigger,
-    FeesNav,
     FormsModule,
     MoneyPipe,
     RouterLink,
@@ -82,7 +80,6 @@ import { StructuresStore, cellKey } from '../data-access/structures.store';
         </ng-template>
       }
     </ui-page-header>
-    <app-fees-nav />
 
     @if (store.readOnly()) {
       <div

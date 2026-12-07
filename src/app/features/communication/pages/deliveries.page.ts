@@ -28,7 +28,6 @@ import {
   UiSelect,
   UiStatCard,
 } from '../../../shared/ui';
-import { CommsNav } from '../components/comms-nav';
 import { CommsApi } from '../data-access/comms.api';
 import {
   DELIVERY_STATUS,
@@ -42,7 +41,6 @@ import {
 @Component({
   selector: 'app-deliveries-page',
   imports: [
-    CommsNav,
     DatePipe,
     FormsModule,
     UiBadge,
@@ -67,7 +65,6 @@ import {
         { label: 'Delivery log' },
       ]"
     />
-    <app-comms-nav />
 
     <div class="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
       <ui-stat-card

@@ -21,7 +21,7 @@ import {
   type Journal,
   type JournalAction,
 } from '../data-access/accounts.models';
-import { APPROVE, DRAFT, SUBMIT } from './accounts-nav';
+import { APPROVE, DRAFT, SUBMIT } from './../data-access/accounts.perms';
 
 export interface JournalDrawerData {
   load: () => Observable<Journal>;

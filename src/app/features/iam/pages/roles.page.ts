@@ -23,7 +23,6 @@ import {
   UiPageHeader,
   UiSkeleton,
 } from '../../../shared/ui';
-import { IamNav } from '../components/iam-nav';
 import { PermissionMatrix } from '../components/permission-matrix';
 import type { Role } from '../data-access/iam.models';
 import { RolesStore } from '../data-access/roles.store';
@@ -41,7 +40,6 @@ const EMPTY: Draft = { name: '', description: '', permissions: [] };
   selector: 'app-roles-page',
   imports: [
     HasPermissionDirective,
-    IamNav,
     PermissionMatrix,
     UiBadge,
     UiButton,
@@ -65,8 +63,6 @@ const EMPTY: Draft = { name: '', description: '', permissions: [] };
         New role
       </button>
     </ui-page-header>
-
-    <app-iam-nav />
 
     @if (store.error()) {
       <ui-card>

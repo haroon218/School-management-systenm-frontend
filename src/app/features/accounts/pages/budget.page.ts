@@ -28,7 +28,7 @@ import {
   UiPageHeader,
   UiSkeleton,
 } from '../../../shared/ui';
-import { AccountsNav, SETUP } from '../components/accounts-nav';
+import { SETUP } from '../data-access/accounts.perms';
 import { BudgetDrawer, type BudgetDrawerData } from '../components/budget.drawer';
 import { AccountsApi } from '../data-access/accounts.api';
 import {
@@ -45,7 +45,6 @@ import {
 @Component({
   selector: 'app-budget-page',
   imports: [
-    AccountsNav,
     DatePipe,
     DecimalPipe,
     FormsModule,
@@ -91,7 +90,6 @@ import {
         </ng-container>
       }
     </ui-page-header>
-    <app-accounts-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-2">
       <div class="w-36">

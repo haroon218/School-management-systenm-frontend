@@ -24,7 +24,6 @@ import { UiPageHeader } from '../../../shared/ui/page-header/page-header';
 import { UiSkeleton } from '../../../shared/ui/skeleton/skeleton';
 import { ToastService } from '../../../shared/ui/toast/toast';
 import { AssignDrawer, type AssignFormData } from '../components/assign.drawer';
-import { TransportNav } from '../components/transport-nav';
 import { TransportApi } from '../data-access/transport.api';
 import { DIRECTION, trError, type Assignment, type Route } from '../data-access/transport.models';
 import { ASSIGN } from '../data-access/transport.perms';
@@ -38,7 +37,6 @@ import { ASSIGN } from '../data-access/transport.perms';
     HasPermissionDirective,
     MoneyPipe,
     RouterLink,
-    TransportNav,
     UiBadge,
     UiButton,
     UiCard,
@@ -66,7 +64,6 @@ import { ASSIGN } from '../data-access/transport.perms';
         Assign student
       </button>
     </ui-page-header>
-    <app-transport-nav />
 
     <div class="mb-4 flex flex-wrap items-center gap-3">
       <label class="sr-only" for="rd-q">Search riders</label>

@@ -18,7 +18,6 @@ import {
   UiPageHeader,
   UiSkeleton,
 } from '../../../shared/ui';
-import { AcademicsNav } from '../components/academics-nav';
 import { ClassDrawer, type ClassDrawerData } from '../components/class.drawer';
 import { CloneDrawer, type CloneDrawerData } from '../components/clone.drawer';
 import { SectionDrawer, type SectionDrawerData } from '../components/section.drawer';
@@ -44,7 +43,6 @@ export function nextSectionName(taken: string[]): string {
 @Component({
   selector: 'app-classes-page',
   imports: [
-    AcademicsNav,
     CdkMenuTrigger,
     HasPermissionDirective,
     UiButton,
@@ -76,7 +74,6 @@ export function nextSectionName(taken: string[]): string {
         <button uiButton icon="plus" (click)="editClass(null)">Add class</button>
       }
     </ui-page-header>
-    <app-academics-nav />
 
     @if (store.readOnly()) {
       <div

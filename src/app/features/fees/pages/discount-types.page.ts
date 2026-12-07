@@ -22,7 +22,6 @@ import {
   DiscountTypeDrawer,
   type DiscountTypeDrawerData,
 } from '../components/discount-type.drawer';
-import { FeesNav } from '../components/fees-nav';
 import { DiscountTypesStore } from '../data-access/discount-types.store';
 import {
   FEES_ERRORS,
@@ -36,7 +35,6 @@ import {
   selector: 'app-discount-types-page',
   imports: [
     CdkMenuTrigger,
-    FeesNav,
     HasPermissionDirective,
     UiBadge,
     UiButton,
@@ -60,7 +58,6 @@ import {
         Add discount type
       </button>
     </ui-page-header>
-    <app-fees-nav />
 
     @if (store.error()) {
       <ui-card>

@@ -1,21 +1,26 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  afterRenderEffect,
   booleanAttribute,
   computed,
   inject,
   input,
   output,
 } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
-import { UiIcon } from '../../shared/ui';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter, map } from 'rxjs';
+import { UiIcon } from '../../shared/ui/icon/icon';
 import { AuthService } from '../auth/auth.service';
 import { TenantContext } from '../auth/tenant-context';
-import { ADMIN_NAV, navVisible } from '../nav/nav.config';
+import { ADMIN_NAV, MODULE_PAGES, type NavItem, type NavPage, navVisible } from '../nav/nav.config';
+import { matches, pathOf } from '../nav/url';
 
 @Component({
   selector: 'app-sidebar',
-  imports: [RouterLink, RouterLinkActive, UiIcon],
+  imports: [RouterLink, UiIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex h-full flex-col border-r border-border bg-surface' },
   template: `
@@ -47,23 +52,55 @@ import { ADMIN_NAV, navVisible } from '../nav/nav.config';
         }
         <ul class="flex flex-col gap-0.5">
           @for (item of section.items; track item.link) {
+            @let on = item.link === activeLink();
+            @let kids = on && !collapsed() ? children() : [];
             <li>
               <a
                 [routerLink]="item.link"
-                routerLinkActive="bg-primary-50 text-primary-700! dark:bg-primary-900/40 dark:text-primary-200! font-medium"
-                [routerLinkActiveOptions]="{
-                  exact: item.link === '/settings' || item.link === '/platform',
-                }"
+                [attr.aria-current]="on && !activeChild() ? 'page' : null"
+                [attr.aria-expanded]="kids.length ? true : null"
                 [attr.title]="collapsed() ? item.label : null"
                 (click)="navigate.emit()"
-                class="group flex items-center gap-3 rounded-md px-3 py-2 text-sm text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg"
+                class="group flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors hover:bg-surface-2 hover:text-fg"
+                [class]="
+                  on
+                    ? 'bg-primary-50 font-medium text-primary-700 dark:bg-primary-900/40 dark:text-primary-200'
+                    : 'text-fg-muted'
+                "
                 [class.justify-center]="collapsed()"
               >
                 <ui-icon [name]="item.icon" [size]="18" class="shrink-0" />
                 @if (!collapsed()) {
-                  <span class="truncate">{{ item.label }}</span>
+                  <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+                  @if (hasChildren(item)) {
+                    <ui-icon
+                      name="chevron-down"
+                      [size]="14"
+                      class="shrink-0 opacity-60 transition-transform"
+                      [class.-rotate-90]="!kids.length"
+                    />
+                  }
                 }
               </a>
+              @if (kids.length) {
+                <ul
+                  class="mt-0.5 mb-1 ml-[1.35rem] flex flex-col gap-0.5 border-l border-border pl-3"
+                >
+                  @for (c of kids; track c.link) {
+                    @let cur = c.link === activeChild();
+                    <li>
+                      <a
+                        [routerLink]="c.link"
+                        [attr.aria-current]="cur ? 'page' : null"
+                        (click)="navigate.emit()"
+                        class="block truncate rounded-md px-2.5 py-1.5 text-[13px] transition-colors hover:bg-surface-2 hover:text-fg"
+                        [class]="cur ? 'bg-surface-2 font-medium text-fg' : 'text-fg-muted'"
+                        >{{ c.label }}</a
+                      >
+                    </li>
+                  }
+                </ul>
+              }
             </li>
           }
         </ul>
@@ -77,6 +114,27 @@ export class Sidebar {
 
   protected readonly ctx = inject(TenantContext);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  private readonly path = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map(() => pathOf(this.router.url)),
+    ),
+    { initialValue: pathOf(this.router.url) },
+  );
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // Keep the current page visible when a long module list pushes it below the fold.
+    afterRenderEffect(() => {
+      this.path();
+      this.host.nativeElement
+        .querySelector('[aria-current=page]')
+        ?.scrollIntoView?.({ block: 'nearest' });
+    });
+  }
 
   /** Hide items the user can't access; drop empty sections. */
   protected readonly sections = computed(() => {
@@ -87,5 +145,49 @@ export class Sidebar {
       ...s,
       items: s.items.filter((i) => navVisible(i, type, (p) => this.auth.canAny(p), modules)),
     })).filter((s) => s.items.length > 0);
+  });
+
+  /** A module's pages the user may open. */
+  private pages(link: string): readonly NavPage[] {
+    this.auth.me(); // recompute when permissions change
+    return (MODULE_PAGES[link] ?? []).filter(
+      (c) => !c.permissions || this.auth.canAny(c.permissions),
+    );
+  }
+
+  protected hasChildren(item: NavItem): boolean {
+    return this.pages(item.link).length > 1;
+  }
+
+  /** The entry for the current page: the longest match, counting the module's own pages. */
+  protected readonly activeLink = computed(() => {
+    const path = this.path();
+    let best = '';
+    let score = 0;
+    for (const s of this.sections()) {
+      for (const i of s.items) {
+        const exact = i.link === '/settings' || i.link === '/platform';
+        const lens = [
+          matches(path, i.link, exact) ? i.link.length : 0,
+          ...this.pages(i.link).map((c) => (matches(path, c.link, c.exact) ? c.link.length : 0)),
+        ];
+        const n = Math.max(...lens);
+        if (n > score) [best, score] = [i.link, n];
+      }
+    }
+    return best;
+  });
+
+  protected readonly children = computed(() => {
+    const kids = this.pages(this.activeLink());
+    return kids.length > 1 ? kids : [];
+  });
+
+  /** The open page among the active module's pages (longest match). */
+  protected readonly activeChild = computed(() => {
+    const path = this.path();
+    return this.children()
+      .filter((c) => matches(path, c.link, c.exact))
+      .reduce((a, c) => (c.link.length > a.length ? c.link : a), '');
   });
 }

@@ -28,7 +28,7 @@ import {
   UiTabs,
 } from '../../../shared/ui';
 import { LimitsDrawer, type LimitsDrawerData } from '../components/limits.drawer';
-import { MANAGE, TimetableNav } from '../components/timetable-nav';
+import { MANAGE } from '../data-access/timetable.perms';
 import { TimetableApi } from '../data-access/timetable.api';
 import {
   type BellSchedule,
@@ -47,7 +47,6 @@ type View = 'teaching' | 'limited' | 'over' | 'all';
 @Component({
   selector: 'app-teacher-limits-page',
   imports: [
-    TimetableNav,
     UiAvatar,
     UiBadge,
     UiButton,
@@ -71,7 +70,6 @@ type View = 'teaching' | 'limited' | 'over' | 'all';
       "
       [breadcrumbs]="[{ label: 'Timetable', link: '/timetable' }, { label: 'Teacher limits' }]"
     />
-    <app-timetable-nav />
 
     @if (error(); as err) {
       <ui-card>

@@ -15,7 +15,7 @@ import {
   UiSkeleton,
 } from '../../../shared/ui';
 import { todayIso } from '../../../shared/ui/date-picker/date-utils';
-import { AccountsNav, SETUP } from '../components/accounts-nav';
+import { SETUP } from '../data-access/accounts.perms';
 import { FiscalYearDrawer, type FiscalYearDrawerData } from '../components/fiscal-year.drawer';
 import { LockDrawer, type LockDrawerData } from '../components/lock.drawer';
 import { AccountsApi } from '../data-access/accounts.api';
@@ -31,7 +31,6 @@ import {
 @Component({
   selector: 'app-fiscal-years-page',
   imports: [
-    AccountsNav,
     DatePipe,
     HasPermissionDirective,
     UiBadge,
@@ -52,7 +51,6 @@ import {
         New fiscal year
       </button>
     </ui-page-header>
-    <app-accounts-nav />
 
     @if (error(); as err) {
       <ui-card>

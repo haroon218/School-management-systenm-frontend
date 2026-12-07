@@ -20,7 +20,6 @@ import {
   UiSelect,
   UiSkeleton,
 } from '../../../shared/ui';
-import { ExamsNav } from '../components/exams-nav';
 import { ExamsApi } from '../data-access/exams.api';
 import type { Lookups } from '../data-access/exams.models';
 import { type CoRecord, type CoSheet, RESULT_ERRORS } from '../data-access/results.models';
@@ -28,16 +27,7 @@ import { type CoRecord, type CoSheet, RESULT_ERRORS } from '../data-access/resul
 /** `/exams/co-scholastic` — class teachers grade conduct, sports, art … per term (or the year). */
 @Component({
   selector: 'app-co-scholastic-page',
-  imports: [
-    ExamsNav,
-    FormsModule,
-    UiButton,
-    UiCard,
-    UiEmptyState,
-    UiPageHeader,
-    UiSelect,
-    UiSkeleton,
-  ],
+  imports: [FormsModule, UiButton, UiCard, UiEmptyState, UiPageHeader, UiSelect, UiSkeleton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-page-header
@@ -45,7 +35,6 @@ import { type CoRecord, type CoSheet, RESULT_ERRORS } from '../data-access/resul
       description="Conduct, sports, art and other areas graded by the class teacher; they print on report cards."
       [breadcrumbs]="[{ label: 'Exams', link: '/exams' }, { label: 'Co-scholastic' }]"
     />
-    <app-exams-nav />
 
     @if (lookupError(); as err) {
       <ui-card>
