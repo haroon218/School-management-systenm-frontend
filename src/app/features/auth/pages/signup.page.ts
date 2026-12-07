@@ -95,6 +95,8 @@ export class SignupPage {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
+  /** Where the school's public links live (this site). */
+  protected readonly host = typeof location === 'undefined' ? '' : location.host;
   protected readonly steps = STEPS;
   protected readonly plans = PLANS;
   protected readonly regions = REGIONS;
