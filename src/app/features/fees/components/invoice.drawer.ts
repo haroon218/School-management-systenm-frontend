@@ -30,6 +30,7 @@ import {
   periodText,
   todayIso,
 } from '../data-access/invoices.models';
+import { problemMessage } from '../../../core/http/problem';
 
 /** A payment with the part of it that went to this invoice. */
 type PaymentShare = Pick<
@@ -440,9 +441,7 @@ export class InvoiceDrawer {
       this.action.set(null);
     } catch (e) {
       const p = toProblem(e);
-      this.formError.set(
-        INVOICE_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Could not save.',
-      );
+      this.formError.set(problemMessage(p, { codes: INVOICE_ERRORS, fallback: 'Could not save.' }));
     } finally {
       this.saving.set(false);
     }

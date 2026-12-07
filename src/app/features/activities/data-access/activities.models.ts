@@ -1,4 +1,5 @@
 import { toProblem } from '../../../core/http/api.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export type ActivityType = 'club' | 'sport' | 'art' | 'music' | 'academic' | 'other';
 
@@ -125,5 +126,5 @@ export interface Child {
 
 export function aError(e: unknown, fallback = 'Something went wrong.'): string {
   const p = toProblem(e);
-  return p.errors?.[0]?.message ?? p.detail ?? fallback;
+  return problemMessage(p, { fallback: fallback });
 }

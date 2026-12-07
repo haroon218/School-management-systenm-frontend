@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { TenantContext } from '../../../core/auth/tenant-context';
 import { toProblem } from '../../../core/http/api.models';
@@ -337,7 +338,12 @@ export class ReportsPage {
     { id: 'cf', label: 'Cash flow' },
     { id: 'db', label: 'Day book' },
   ];
-  protected readonly tab = signal<Tab>('pl');
+  /** `?tab=pl|bs|cf|db` opens a statement directly (links from the report center). */
+  protected readonly tab = signal<Tab>(
+    ((t) => (['pl', 'bs', 'cf', 'db'].includes(t) ? (t as Tab) : 'pl'))(
+      inject(ActivatedRoute).snapshot.queryParamMap.get('tab') ?? '',
+    ),
+  );
   protected readonly branch = signal('');
   protected readonly from = signal<string | null>(null);
   protected readonly to = signal<string | null>(null);

@@ -45,6 +45,7 @@ import {
   type Variable,
   VARIABLES,
 } from '../data-access/documents.models';
+import { problemMessage } from '../../../core/http/problem';
 
 const GROUPS: { label: string; prefix: string }[] = [
   { label: 'Student', prefix: 'student.' },
@@ -449,7 +450,7 @@ export class TemplatePage {
     } catch (e) {
       if (mine === this.previewSeq) {
         const p = toProblem(e);
-        this.previewError.set(p.errors?.[0]?.message ?? p.detail ?? "Couldn't render the preview.");
+        this.previewError.set(problemMessage(p, { fallback: "Couldn't render the preview." }));
       }
     } finally {
       if (mine === this.previewSeq) this.previewing.set(false);
@@ -470,7 +471,7 @@ export class TemplatePage {
     } catch (e) {
       const p = toProblem(e);
       this.serverError.set(
-        DOC_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Something went wrong.',
+        problemMessage(p, { codes: DOC_ERRORS, fallback: 'Something went wrong.' }),
       );
     } finally {
       this.saving.set(false);

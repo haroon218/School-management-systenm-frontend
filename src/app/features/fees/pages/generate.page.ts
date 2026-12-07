@@ -39,6 +39,7 @@ import {
   periodText,
   todayIso,
 } from '../data-access/invoices.models';
+import { problemMessage } from '../../../core/http/problem';
 
 /** /fees/generate — issue a period's invoices for the whole branch or some classes. */
 @Component({
@@ -564,10 +565,7 @@ export class GeneratePage {
     } catch (e) {
       const p = toProblem(e);
       this.error.set(
-        INVOICE_ERRORS[p.code] ??
-          p.errors?.[0]?.message ??
-          p.detail ??
-          'Could not compute the preview.',
+        problemMessage(p, { codes: INVOICE_ERRORS, fallback: 'Could not compute the preview.' }),
       );
       if (
         p.errors?.some((x) =>
@@ -586,7 +584,7 @@ export class GeneratePage {
     } catch (e) {
       const p = toProblem(e);
       this.error.set(
-        INVOICE_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Could not start the run.',
+        problemMessage(p, { codes: INVOICE_ERRORS, fallback: 'Could not start the run.' }),
       );
     }
   }

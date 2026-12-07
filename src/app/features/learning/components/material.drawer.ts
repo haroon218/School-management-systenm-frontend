@@ -16,6 +16,7 @@ import {
 } from '../data-access/content.models';
 import type { Attachment, Target } from '../data-access/homework.models';
 import { AttachmentPicker } from './attachment-picker';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface MaterialFormData {
   targets: Target[];
@@ -221,9 +222,7 @@ export class MaterialDrawer {
       );
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(
-        CONTENT_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t save.',
-      );
+      this.error.set(problemMessage(p, { codes: CONTENT_ERRORS, fallback: 'Couldn’t save.' }));
     } finally {
       this.saving.set(false);
     }

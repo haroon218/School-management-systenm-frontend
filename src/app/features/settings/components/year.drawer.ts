@@ -17,6 +17,7 @@ import {
   UiInput,
 } from '../../../shared/ui';
 import type { AcademicYear, YearInput } from '../data-access/settings.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface YearDrawerData {
   year: AcademicYear | null;
@@ -134,7 +135,7 @@ export class YearDrawer {
     } catch (e) {
       const p = toProblem(e);
       if (p.code === 'year_name_taken') this.form.controls.name.setErrors({ server: p.detail });
-      else this.error.set(p.errors?.[0]?.message ?? p.detail ?? 'Could not save the year.');
+      else this.error.set(problemMessage(p, { fallback: 'Could not save the year.' }));
     } finally {
       this.saving.set(false);
     }

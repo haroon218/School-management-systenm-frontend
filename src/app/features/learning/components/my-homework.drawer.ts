@@ -16,6 +16,7 @@ import {
   type SubmitInput,
 } from '../data-access/homework.models';
 import { AttachmentPicker } from './attachment-picker';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface MyHomeworkData {
   homework: MyHomework;
@@ -180,9 +181,7 @@ export class MyHomeworkDrawer {
       );
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(
-        HOMEWORK_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t hand in.',
-      );
+      this.error.set(problemMessage(p, { codes: HOMEWORK_ERRORS, fallback: 'Couldn’t hand in.' }));
     } finally {
       this.saving.set(false);
     }

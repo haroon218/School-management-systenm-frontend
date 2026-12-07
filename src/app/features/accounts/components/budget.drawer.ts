@@ -16,6 +16,7 @@ import {
   type BudgetInput,
   type DraftBudgetLine,
 } from '../data-access/reports.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface BudgetDrawerData {
   /** Income and expense posting accounts. */
@@ -211,9 +212,7 @@ export class BudgetDrawer {
       );
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(
-        REPORT_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t save.',
-      );
+      this.error.set(problemMessage(p, { codes: REPORT_ERRORS, fallback: 'Couldn’t save.' }));
     } finally {
       this.saving.set(false);
     }

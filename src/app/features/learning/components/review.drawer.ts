@@ -16,6 +16,7 @@ import {
   type ReviewInput,
   type RosterEntry,
 } from '../data-access/homework.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface ReviewData {
   entry: RosterEntry;
@@ -174,9 +175,7 @@ export class ReviewDrawer {
       this.ref.close(await this.data.review(input));
     } catch (err) {
       const p = toProblem(err);
-      this.error.set(
-        HOMEWORK_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t save.',
-      );
+      this.error.set(problemMessage(p, { codes: HOMEWORK_ERRORS, fallback: 'Couldn’t save.' }));
     } finally {
       this.busy.set(null);
     }

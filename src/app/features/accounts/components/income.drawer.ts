@@ -10,6 +10,7 @@ import { UiFormField, UiInput, UiSelect } from '../../../shared/ui/form-field/fo
 import { UiIcon } from '../../../shared/ui/icon/icon';
 import { toMinor } from '../../../shared/utils/money';
 import { EXPENSE_ERRORS, type Income, type IncomeInput } from '../data-access/expenses.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface IncomeDrawerData {
   /** Active income posting accounts. */
@@ -132,9 +133,7 @@ export class IncomeDrawer {
       );
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(
-        EXPENSE_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t save.',
-      );
+      this.error.set(problemMessage(p, { codes: EXPENSE_ERRORS, fallback: 'Couldn’t save.' }));
     } finally {
       this.saving.set(false);
     }

@@ -1,4 +1,5 @@
 import { toProblem } from '../../../core/http/api.models';
+import { problemMessage } from '../../../core/http/problem';
 
 /** Hostel (M18, 4.11a, D070). */
 export type HostelType = 'boys' | 'girls' | 'mixed' | 'staff';
@@ -174,7 +175,7 @@ export const HS_ERRORS: Record<string, string> = {
 
 export function hsError(e: unknown, fallback = 'Something went wrong.'): string {
   const p = toProblem(e);
-  return HS_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? fallback;
+  return problemMessage(p, { codes: HS_ERRORS, fallback: fallback });
 }
 
 // ── Hostel life (4.11b, D071) ──

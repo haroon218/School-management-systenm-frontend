@@ -44,6 +44,7 @@ import {
   noticeErrors,
   TITLE_MAX,
 } from '../data-access/comms.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface NoticeDrawerData {
   notice: Notice | null;
@@ -620,7 +621,7 @@ export class NoticeDrawer {
     } catch (e) {
       const p = toProblem(e);
       this.serverError.set(
-        COMMS_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Something went wrong.',
+        problemMessage(p, { codes: COMMS_ERRORS, fallback: 'Something went wrong.' }),
       );
     } finally {
       this.saving.set(null);

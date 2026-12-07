@@ -25,6 +25,7 @@ import {
   type QuizInput,
 } from '../data-access/content.models';
 import { fromDueAt, sectionsOf, toDueAt, type Target } from '../data-access/homework.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface QuizBuilderData {
   targets: Target[];
@@ -507,9 +508,7 @@ export class QuizBuilderDrawer {
       );
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(
-        CONTENT_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t save.',
-      );
+      this.error.set(problemMessage(p, { codes: CONTENT_ERRORS, fallback: 'Couldn’t save.' }));
     } finally {
       this.saving.set(null);
     }

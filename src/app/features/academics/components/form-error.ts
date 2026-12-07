@@ -1,5 +1,5 @@
 import type { AbstractControl, FormGroup } from '@angular/forms';
-import { toProblem } from '../../../core/http/api.models';
+import { applyProblem } from '../../../core/http/problem';
 import { ACADEMICS_ERRORS } from '../data-access/academics.models';
 
 /** Standard field error text for the academics drawers. */
@@ -15,7 +15,7 @@ export function fieldError(c: AbstractControl): string | null {
 
 /**
  * Puts a save error on the form: conflict codes listed in `codeFields` go to that field, validation errors to their
- * fields, anything else is returned as a banner message.
+ * fields, anything else is returned as a banner message. Thin wrapper over the shared `applyProblem`.
  */
 export function applyError(
   form: FormGroup,
@@ -23,20 +23,5 @@ export function applyError(
   codeFields: Record<string, string>,
   fallback: string,
 ): string | null {
-  const p = toProblem(e);
-  const field = codeFields[p.code];
-  if (field && form.get(field)) {
-    form.get(field)!.setErrors({ server: p.detail });
-    return null;
-  }
-  if (p.errors?.length) {
-    let banner: string | null = null;
-    for (const fe of p.errors) {
-      const c = form.get(fe.field.split('.')[0]);
-      if (c) c.setErrors({ server: fe.message });
-      else banner = fe.message;
-    }
-    return banner;
-  }
-  return ACADEMICS_ERRORS[p.code] ?? p.detail ?? fallback;
+  return applyProblem(form, e, { codeFields, codes: ACADEMICS_ERRORS, fallback });
 }

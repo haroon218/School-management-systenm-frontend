@@ -8,6 +8,7 @@ import { ToastService } from '../../../shared/ui/toast/toast';
 import { UiButton, UiFormField, UiIcon, UiInput, UiSkeleton } from '../../../shared/ui';
 import { AuthAlert, AuthLayout } from '../auth-layout';
 import { AuthApi, type InvitePreview } from '../data-access/auth.api';
+import { problemMessage } from '../../../core/http/problem';
 
 /**
  * /accept-invite?token=… — link from the invite email. A new account chooses a password;
@@ -199,9 +200,7 @@ export class AcceptInvitePage {
         this.error.set(
           prob.code === 'network_error'
             ? 'Cannot reach the server. Check your connection and try again.'
-            : (prob.errors?.[0]?.message ??
-                prob.detail ??
-                'Something went wrong. Please try again.'),
+            : problemMessage(prob, { fallback: 'Something went wrong. Please try again.' }),
         );
     } finally {
       this.saving.set(false);

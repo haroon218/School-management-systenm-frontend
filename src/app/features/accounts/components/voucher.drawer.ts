@@ -19,6 +19,7 @@ import {
   type Journal,
   type VoucherInput,
 } from '../data-access/accounts.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface VoucherDrawerData {
   /** Posting accounts that are active. */
@@ -313,7 +314,7 @@ export class VoucherDrawer {
     } catch (e) {
       const p = toProblem(e);
       this.error.set(
-        ACCOUNT_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t save. Try again.',
+        problemMessage(p, { codes: ACCOUNT_ERRORS, fallback: 'Couldn’t save. Try again.' }),
       );
     } finally {
       this.saving.set(null);

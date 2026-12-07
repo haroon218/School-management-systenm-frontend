@@ -34,6 +34,7 @@ import {
   type Popular,
   type Reservation,
 } from '../data-access/library.models';
+import { problemMessage } from '../../../core/http/problem';
 
 /** `/library/desk` — issue, return and renew by scanning; a borrower's account at a glance. */
 @Component({
@@ -385,7 +386,7 @@ export class DeskPage {
 
   private problem(title: string, e: unknown): void {
     const p = toProblem(e);
-    this.toast.error(title, LIB_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail);
+    this.toast.error(title, problemMessage(p, { codes: LIB_ERRORS }));
   }
 
   protected async quickReturn(): Promise<void> {

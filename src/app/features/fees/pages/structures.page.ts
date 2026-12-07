@@ -31,6 +31,7 @@ import {
   normCategory,
 } from '../data-access/fees.models';
 import { StructuresStore, cellKey } from '../data-access/structures.store';
+import { problemMessage } from '../../../core/http/problem';
 
 /** /fees/setup/structures — class × fee head amounts for the switcher year, plus category variants. */
 @Component({
@@ -365,7 +366,7 @@ export class StructuresPage {
       this.toast.success('Fee structures saved', `${n} ${n === 1 ? 'class' : 'classes'} updated.`);
     } catch (e) {
       const p = toProblem(e);
-      this.toast.error('Could not save', FEES_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail);
+      this.toast.error('Could not save', problemMessage(p, { codes: FEES_ERRORS }));
     }
   }
 
@@ -451,7 +452,7 @@ export class StructuresPage {
     } catch (e) {
       const p = toProblem(e);
       this.variantError.set(
-        FEES_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Could not add the variant.',
+        problemMessage(p, { codes: FEES_ERRORS, fallback: 'Could not add the variant.' }),
       );
     } finally {
       this.addingVariant.set(false);

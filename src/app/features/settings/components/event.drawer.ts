@@ -19,6 +19,7 @@ import {
   type EventInput,
   type EventType,
 } from '../data-access/setup.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface EventDrawerData {
   event: CalendarEvent | null;
@@ -172,7 +173,7 @@ export class EventDrawer {
       this.ref.close(true);
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(p.errors?.[0]?.message ?? p.detail ?? 'Could not save.');
+      this.error.set(problemMessage(p, { fallback: 'Could not save.' }));
     } finally {
       this.saving.set(false);
     }

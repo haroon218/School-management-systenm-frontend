@@ -22,6 +22,7 @@ import {
   type JournalAction,
 } from '../data-access/accounts.models';
 import { APPROVE, DRAFT, SUBMIT } from './../data-access/accounts.perms';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface JournalDrawerData {
   load: () => Observable<Journal>;
@@ -318,7 +319,7 @@ export class JournalDrawer {
       const p = toProblem(e);
       this.toast.error(
         'Couldn’t ' + kind + ' the voucher',
-        ACCOUNT_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail,
+        problemMessage(p, { codes: ACCOUNT_ERRORS }),
       );
     } finally {
       this.busy.set(null);

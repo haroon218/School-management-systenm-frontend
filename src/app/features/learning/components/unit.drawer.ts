@@ -7,6 +7,7 @@ import { UiDrawerShell } from '../../../shared/ui/drawer/drawer';
 import { UiFormField, UiInput } from '../../../shared/ui/form-field/form-field';
 import { UiIcon } from '../../../shared/ui/icon/icon';
 import { PLAN_ERRORS, type SyllabusUnit } from '../data-access/plans.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface UnitFormData {
   heading: string;
@@ -76,7 +77,7 @@ export class UnitDrawer {
       this.ref.close(await this.data.save(this.title.trim(), raw));
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(PLAN_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t save.');
+      this.error.set(problemMessage(p, { codes: PLAN_ERRORS, fallback: 'Couldn’t save.' }));
     } finally {
       this.saving.set(false);
     }

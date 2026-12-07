@@ -17,6 +17,7 @@ import {
   UiSelect,
   UiSwitch,
 } from '../../../shared/ui';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface FieldDef {
   key: string;
@@ -170,7 +171,7 @@ export class LookupFormDrawer {
         if (c) c.setErrors({ server: fe.message });
         else unmapped = true;
       }
-      if (unmapped) this.error.set(p.errors?.[0]?.message ?? p.detail ?? 'Could not save.');
+      if (unmapped) this.error.set(problemMessage(p, { fallback: 'Could not save.' }));
     } finally {
       this.saving.set(false);
     }

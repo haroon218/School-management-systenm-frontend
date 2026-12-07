@@ -19,6 +19,7 @@ import {
   type Target,
 } from '../data-access/homework.models';
 import { AttachmentPicker } from './attachment-picker';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface HomeworkFormData {
   targets: Target[];
@@ -224,9 +225,7 @@ export class HomeworkFormDrawer {
       );
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(
-        HOMEWORK_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t save.',
-      );
+      this.error.set(problemMessage(p, { codes: HOMEWORK_ERRORS, fallback: 'Couldn’t save.' }));
     } finally {
       this.saving.set(null);
     }

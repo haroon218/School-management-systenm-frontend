@@ -7,6 +7,7 @@ import { ToastService } from '../../../shared/ui/toast/toast';
 import { UiButton, UiFormField, UiIcon, UiInput } from '../../../shared/ui';
 import { AuthAlert, AuthLayout } from '../auth-layout';
 import { AuthApi } from '../data-access/auth.api';
+import { problemMessage } from '../../../core/http/problem';
 
 /** /reset-password?token=… — link from the reset email. Signs out every session on success. */
 @Component({
@@ -148,7 +149,7 @@ export class ResetPasswordPage {
           ? 'This reset link is invalid or has expired.'
           : p.code === 'network_error'
             ? 'Cannot reach the server. Check your connection and try again.'
-            : (p.errors?.[0]?.message ?? p.detail ?? 'Something went wrong. Please try again.'),
+            : problemMessage(p, { fallback: 'Something went wrong. Please try again.' }),
       );
     } finally {
       this.loading.set(false);

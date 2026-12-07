@@ -22,6 +22,7 @@ import {
   type SectionSeat,
 } from '../data-access/admissions.models';
 import { AdmProblems } from './problems';
+import { problemMessage } from '../../../core/http/problem';
 
 export type ActionKind = 'test' | 'score' | 'fee' | 'decision' | 'enrol' | 'withdraw';
 
@@ -413,7 +414,7 @@ export class ActionDialog {
       const p = toProblem(e);
       if (p.code === 'class_full') this.full.set(true);
       this.serverError.set(
-        ADM_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Something went wrong.',
+        problemMessage(p, { codes: ADM_ERRORS, fallback: 'Something went wrong.' }),
       );
     } finally {
       this.saving.set(false);

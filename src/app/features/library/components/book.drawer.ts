@@ -9,6 +9,7 @@ import { UiFormField, UiInput, UiSelect } from '../../../shared/ui/form-field/fo
 import { UiIcon } from '../../../shared/ui/icon/icon';
 import { toMinor } from '../../../shared/utils/money';
 import { LIB_ERRORS, parseAuthors, type Book, type BookInput } from '../data-access/library.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface BookFormData {
   book?: Book;
@@ -187,7 +188,7 @@ export class BookDrawer {
       this.ref.close(await this.data.save(input));
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(LIB_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t save.');
+      this.error.set(problemMessage(p, { codes: LIB_ERRORS, fallback: 'Couldn’t save.' }));
     } finally {
       this.saving.set(false);
     }

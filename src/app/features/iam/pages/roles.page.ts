@@ -26,6 +26,7 @@ import {
 import { PermissionMatrix } from '../components/permission-matrix';
 import type { Role } from '../data-access/iam.models';
 import { RolesStore } from '../data-access/roles.store';
+import { problemMessage } from '../../../core/http/problem';
 
 interface Draft {
   name: string;
@@ -320,7 +321,7 @@ export class RolesPage {
     } catch (e) {
       const p = toProblem(e);
       if (p.code === 'role_exists') this.nameError.set(p.detail ?? 'Name already used.');
-      else this.error.set(p.errors?.[0]?.message ?? p.detail ?? 'Could not save the role.');
+      else this.error.set(problemMessage(p, { fallback: 'Could not save the role.' }));
     } finally {
       this.saving.set(false);
     }

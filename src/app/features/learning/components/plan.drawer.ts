@@ -15,6 +15,7 @@ import {
   type LessonPlanInput,
   type SyllabusUnit,
 } from '../data-access/plans.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface PlanFormData {
   targets: Target[];
@@ -242,9 +243,7 @@ export class PlanDrawer {
       );
     } catch (e) {
       const pr = toProblem(e);
-      this.error.set(
-        PLAN_ERRORS[pr.code] ?? pr.errors?.[0]?.message ?? pr.detail ?? 'Couldn’t save.',
-      );
+      this.error.set(problemMessage(pr, { codes: PLAN_ERRORS, fallback: 'Couldn’t save.' }));
     } finally {
       this.saving.set(false);
     }

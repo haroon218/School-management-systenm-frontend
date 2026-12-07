@@ -3,7 +3,7 @@ import { Routes } from '@angular/router';
 import { environment } from '../environments/environment';
 import { AuthService } from './core/auth/auth.service';
 import { authGuard, guestGuard, permissionGuard } from './core/auth/guards';
-import { ADMIN_NAV, navVisible } from './core/nav/nav.config';
+import { ADMIN_NAV, REPORT_PERMISSIONS, navVisible } from './core/nav/nav.config';
 
 /** Every nav item without a real route yet gets a lazy "coming soon" page, so navigation always works. */
 const IMPLEMENTED = new Set([
@@ -201,10 +201,9 @@ export const routes: Routes = [
       },
       {
         path: 'reports',
-        title: 'Reports',
         canMatch: [permissionGuard],
-        data: { permissions: ['reports.dashboard.view'] },
-        loadComponent: () => import('./features/reports/reports.page').then((m) => m.ReportsPage),
+        data: { permissions: REPORT_PERMISSIONS },
+        loadChildren: () => import('./features/reports/reports.routes'),
       },
       {
         path: 'accounts',

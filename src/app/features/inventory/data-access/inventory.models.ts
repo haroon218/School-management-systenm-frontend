@@ -1,5 +1,6 @@
 import { toProblem } from '../../../core/http/api.models';
 import type { BadgeTone } from '../../../shared/ui/badge/badge';
+import { problemMessage } from '../../../core/http/problem';
 
 /** Inventory (M19, 4.12a, D072). */
 export interface Category {
@@ -233,7 +234,7 @@ export const IV_ERRORS: Record<string, string> = {
 
 export function ivError(e: unknown, fallback = 'Something went wrong.'): string {
   const p = toProblem(e);
-  return IV_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? fallback;
+  return problemMessage(p, { codes: IV_ERRORS, fallback: fallback });
 }
 
 // ── Purchase orders (4.12b, D073) ──

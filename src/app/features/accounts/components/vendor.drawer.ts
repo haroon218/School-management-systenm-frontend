@@ -8,6 +8,7 @@ import { UiFormField, UiInput } from '../../../shared/ui/form-field/form-field';
 import { UiIcon } from '../../../shared/ui/icon/icon';
 import { UiSwitch } from '../../../shared/ui/switch/switch';
 import { EXPENSE_ERRORS, type Vendor, type VendorInput } from '../data-access/expenses.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface VendorDrawerData {
   vendor?: Vendor;
@@ -124,9 +125,7 @@ export class VendorDrawer {
       );
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(
-        EXPENSE_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t save.',
-      );
+      this.error.set(problemMessage(p, { codes: EXPENSE_ERRORS, fallback: 'Couldn’t save.' }));
     } finally {
       this.saving.set(false);
     }

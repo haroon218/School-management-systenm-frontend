@@ -25,6 +25,7 @@ import {
   discountValue,
   okPercent,
 } from '../data-access/fees.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface GrantDrawerData {
   types: DiscountType[];
@@ -257,10 +258,7 @@ export class GrantDrawer {
       for (const fe of p.errors ?? []) se[map[fe.field] ?? fe.field] = fe.message;
       this.serverErrors.set(se);
       this.error.set(
-        FEES_ERRORS[p.code] ??
-          p.errors?.[0]?.message ??
-          p.detail ??
-          'Could not grant the discount.',
+        problemMessage(p, { codes: FEES_ERRORS, fallback: 'Could not grant the discount.' }),
       );
     } finally {
       this.saving.set(false);

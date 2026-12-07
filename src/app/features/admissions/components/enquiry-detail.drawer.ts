@@ -31,6 +31,7 @@ import {
   SOURCE_LABEL,
 } from '../data-access/admissions.models';
 import { MANAGE } from './../data-access/admissions.perms';
+import { problemMessage } from '../../../core/http/problem';
 
 /** Closed with the Close button, Escape or the backdrop: undefined (the page reloads either way). */
 export interface EnquiryDetailResult {
@@ -296,10 +297,7 @@ export class EnquiryDetailDrawer {
       return true;
     } catch (e) {
       const p = toProblem(e);
-      this.toast.error(
-        "Couldn't update the enquiry",
-        ADM_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail,
-      );
+      this.toast.error("Couldn't update the enquiry", problemMessage(p, { codes: ADM_ERRORS }));
       return false;
     } finally {
       this.busy.set(false);

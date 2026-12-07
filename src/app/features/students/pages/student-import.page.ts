@@ -35,6 +35,7 @@ import {
   TEMPLATE_CSV,
 } from '../data-access/import.models';
 import { ImportStore } from '../data-access/import.store';
+import { problemMessage } from '../../../core/http/problem';
 
 interface ErrorRow {
   id: string;
@@ -518,7 +519,7 @@ export class StudentImportPage {
     } catch (e) {
       const p = toProblem(e);
       this.error.set(
-        p.errors?.[0]?.message ?? IMPORT_ERRORS[p.code] ?? p.detail ?? 'Could not upload the file.',
+        problemMessage(p, { codes: IMPORT_ERRORS, fallback: 'Could not upload the file.' }),
       );
     }
   }

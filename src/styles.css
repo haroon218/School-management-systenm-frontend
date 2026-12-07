@@ -116,3 +116,31 @@
 @utility animate-pop-in {
   animation: ui-pop-in 150ms ease-out;
 }
+
+/* Printing a page (reports first of all): only the content, on white, without app chrome. */
+@media print {
+  app-sidebar,
+  app-topbar,
+  app-account-banner,
+  app-platform-notices,
+  app-notification-bell {
+    display: none !important;
+  }
+  html,
+  body {
+    background: white !important;
+  }
+  main {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr {
+    break-inside: avoid;
+  }
+  @page {
+    margin: 12mm;
+  }
+}

@@ -32,6 +32,7 @@ import {
   type Quiz,
   type QuizRosterEntry,
 } from '../data-access/content.models';
+import { problemMessage } from '../../../core/http/problem';
 
 /** `/learning/quizzes/:id` — a quiz, its questions and how the class did. */
 @Component({
@@ -287,10 +288,7 @@ export class QuizPage {
       void this.load();
     } catch (e) {
       const p = toProblem(e);
-      this.toast.error(
-        'Couldn’t publish',
-        CONTENT_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail,
-      );
+      this.toast.error('Couldn’t publish', problemMessage(p, { codes: CONTENT_ERRORS }));
     } finally {
       this.publishing.set(false);
     }

@@ -13,6 +13,7 @@ import {
   type MoneyAccountInput,
   type MoneyKind,
 } from '../data-access/expenses.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface MoneyDrawerData {
   account?: MoneyAccount;
@@ -123,9 +124,7 @@ export class MoneyDrawer {
       );
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(
-        EXPENSE_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t save.',
-      );
+      this.error.set(problemMessage(p, { codes: EXPENSE_ERRORS, fallback: 'Couldn’t save.' }));
     } finally {
       this.saving.set(false);
     }

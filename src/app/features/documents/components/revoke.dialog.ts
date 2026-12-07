@@ -6,6 +6,7 @@ import { toProblem } from '../../../core/http/api.models';
 import { UiButton, UiDialogShell, UiFormField, UiInput } from '../../../shared/ui';
 import { DocumentsApi } from '../data-access/documents.api';
 import { DOC_ERRORS, type Issued } from '../data-access/documents.models';
+import { problemMessage } from '../../../core/http/problem';
 
 /** Revoke a certificate with a reason; resolves with the updated certificate. */
 @Component({
@@ -59,9 +60,7 @@ export class RevokeDialog {
       this.ref.close(await firstValueFrom(this.api.revoke(this.data.id, this.reason().trim())));
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(
-        DOC_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Something went wrong.',
-      );
+      this.error.set(problemMessage(p, { codes: DOC_ERRORS, fallback: 'Something went wrong.' }));
     } finally {
       this.saving.set(false);
     }

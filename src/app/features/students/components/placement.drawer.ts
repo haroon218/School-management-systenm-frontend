@@ -17,6 +17,7 @@ import {
   type Enrollment,
   type SectionOption,
 } from '../data-access/students.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface PlacementData {
   studentName: string;
@@ -136,9 +137,7 @@ export class PlacementDrawer {
       const p = toProblem(e);
       if (p.code === 'roll_no_taken') this.rollError.set(p.detail ?? 'Taken.');
       else
-        this.error.set(
-          p.errors?.[0]?.message ?? STUDENT_ERRORS[p.code] ?? p.detail ?? 'Could not save.',
-        );
+        this.error.set(problemMessage(p, { codes: STUDENT_ERRORS, fallback: 'Could not save.' }));
     } finally {
       this.saving.set(false);
     }

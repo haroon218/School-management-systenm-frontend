@@ -19,6 +19,7 @@ import {
   type ReturnCondition,
   type ReturnInput,
 } from '../data-access/library.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface ReturnFormData {
   issue: Issue;
@@ -124,9 +125,7 @@ export class ReturnDrawer {
       this.ref.close(await this.data.save(input));
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(
-        LIB_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t return it.',
-      );
+      this.error.set(problemMessage(p, { codes: LIB_ERRORS, fallback: 'Couldn’t return it.' }));
     } finally {
       this.saving.set(false);
     }

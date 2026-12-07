@@ -1,6 +1,29 @@
 import type { UserType } from '../auth/auth.models';
 import type { IconName } from '../../shared/ui/icon/icons';
 
+/** Holding any of these opens the report center; each report then checks its own (API D092). */
+export const REPORT_PERMISSIONS = [
+  'reports.dashboard.view',
+  'students.student.view',
+  'attendance.student.view',
+  'attendance.student.manage',
+  'attendance.staff.view',
+  'fees.report.view',
+  'fees.invoice.view',
+  'exams.results.view',
+  'hr.employee.view',
+  'hr.leave.manage',
+  'hr.leave.approve',
+  'payroll.run.view',
+  'admissions.application.view',
+  'admissions.enquiry.manage',
+  'accounts.ledger.view',
+  'library.circulation.manage',
+  'transport.view',
+  'hostel.view',
+  'inventory.view',
+];
+
 export interface NavItem {
   label: string;
   icon: IconName;
@@ -477,7 +500,7 @@ export const ADMIN_NAV: NavSection[] = [
         label: 'Reports',
         icon: 'chart',
         link: '/reports',
-        permissions: ['reports.dashboard.view'],
+        permissions: REPORT_PERMISSIONS,
         module: 'M23',
       },
       {

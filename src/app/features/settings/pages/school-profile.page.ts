@@ -39,6 +39,7 @@ import {
   type ProfileUpdate,
   type SchoolProfile,
 } from '../data-access/settings.models';
+import { problemMessage } from '../../../core/http/problem';
 
 /** Brand hue used when a school hasn't picked one (matches the default token palette). */
 const DEFAULT_HUE = 255;
@@ -479,7 +480,7 @@ export class SchoolProfilePage {
           c.markAsTouched();
         } else unmapped = true;
       }
-      if (unmapped) this.error.set(prob.errors?.[0]?.message ?? prob.detail ?? 'Could not save.');
+      if (unmapped) this.error.set(problemMessage(prob, { fallback: 'Could not save.' }));
     } finally {
       this.saving.set(false);
     }

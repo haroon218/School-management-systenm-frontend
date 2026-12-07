@@ -26,6 +26,7 @@ import {
 } from '../data-access/admissions.models';
 import { AnswerFields, type Answers, compactAnswers } from './answer-fields';
 import { AdmProblems } from './problems';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface ApplicationDrawerData {
   application: Application | null;
@@ -324,7 +325,7 @@ export class ApplicationDrawer {
       this.serverError.set(
         p.code === 'duplicate_application'
           ? (p.detail ?? 'Something went wrong.')
-          : (ADM_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Something went wrong.'),
+          : problemMessage(p, { codes: ADM_ERRORS, fallback: 'Something went wrong.' }),
       );
     } finally {
       this.saving.set(false);

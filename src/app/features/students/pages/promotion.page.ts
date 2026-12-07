@@ -44,6 +44,7 @@ import {
   targetClass,
 } from '../data-access/promotion.models';
 import { StudentsApi } from '../data-access/students.api';
+import { problemMessage } from '../../../core/http/problem';
 
 const RESULTS = ['exams.results.view', 'exams.results.manage'];
 
@@ -589,7 +590,7 @@ export class PromotionPage {
       await this.loadOverview();
     } catch (e) {
       const p = toProblem(e);
-      this.toast.error("Couldn't apply", p.errors?.[0]?.message ?? p.detail);
+      this.toast.error("Couldn't apply", problemMessage(p));
     } finally {
       this.applying.set(false);
     }

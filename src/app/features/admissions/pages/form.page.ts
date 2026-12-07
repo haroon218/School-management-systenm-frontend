@@ -42,6 +42,7 @@ import {
   keyFor,
   type Named,
 } from '../data-access/admissions.models';
+import { problemMessage } from '../../../core/http/problem';
 
 interface Question extends FormField {
   /** Options as typed, one per line. */
@@ -491,7 +492,7 @@ export class AdmissionFormPage {
     } catch (e) {
       const p = toProblem(e);
       this.serverError.set(
-        ADM_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Something went wrong.',
+        problemMessage(p, { codes: ADM_ERRORS, fallback: 'Something went wrong.' }),
       );
     } finally {
       this.saving.set(false);

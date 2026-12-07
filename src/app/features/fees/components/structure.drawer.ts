@@ -32,6 +32,7 @@ import {
   evenPercents,
   splitInstallments,
 } from '../data-access/fees.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface StructureDrawerData {
   structure: FeeStructure;
@@ -508,9 +509,7 @@ export class StructureDrawer {
       this.ref.close(saved);
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(
-        FEES_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Could not save.',
-      );
+      this.error.set(problemMessage(p, { codes: FEES_ERRORS, fallback: 'Could not save.' }));
     } finally {
       this.saving.set(false);
     }
@@ -596,7 +595,7 @@ export class StructureDrawer {
     } catch (e) {
       const p = toProblem(e);
       this.planError.set(
-        FEES_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Could not save the plan.',
+        problemMessage(p, { codes: FEES_ERRORS, fallback: 'Could not save the plan.' }),
       );
     } finally {
       this.planSaving.set(false);

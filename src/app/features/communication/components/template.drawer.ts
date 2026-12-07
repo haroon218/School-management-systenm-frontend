@@ -30,6 +30,7 @@ import {
   type TemplateInput,
   templateErrors,
 } from '../data-access/comms.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface TemplateDrawerData {
   event: EventDef;
@@ -208,7 +209,7 @@ export class TemplateDrawer {
     } catch (e) {
       const p = toProblem(e);
       this.serverError.set(
-        COMMS_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Something went wrong.',
+        problemMessage(p, { codes: COMMS_ERRORS, fallback: 'Something went wrong.' }),
       );
     } finally {
       this.saving.set(false);

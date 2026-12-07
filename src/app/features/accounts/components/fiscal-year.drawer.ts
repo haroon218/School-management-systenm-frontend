@@ -8,6 +8,7 @@ import { UiDrawerShell } from '../../../shared/ui/drawer/drawer';
 import { UiFormField, UiInput } from '../../../shared/ui/form-field/form-field';
 import { UiIcon } from '../../../shared/ui/icon/icon';
 import { ACCOUNT_ERRORS, isMonthEnd, type FiscalYearInput } from '../data-access/accounts.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface FiscalYearDrawerData {
   /** Suggested year (the one after the latest). */
@@ -119,7 +120,7 @@ export class FiscalYearDrawer {
     } catch (e) {
       const p = toProblem(e);
       this.error.set(
-        ACCOUNT_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t save. Try again.',
+        problemMessage(p, { codes: ACCOUNT_ERRORS, fallback: 'Couldn’t save. Try again.' }),
       );
     } finally {
       this.saving.set(false);

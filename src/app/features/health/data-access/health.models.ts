@@ -1,4 +1,5 @@
 import { toProblem } from '../../../core/http/api.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export type Outcome = 'returned_to_class' | 'rested' | 'sent_home' | 'referred';
 
@@ -165,5 +166,5 @@ export function splitList(text: string): string[] {
 
 export function hError(e: unknown, fallback = 'Something went wrong.'): string {
   const p = toProblem(e);
-  return p.errors?.[0]?.message ?? p.detail ?? fallback;
+  return problemMessage(p, { fallback: fallback });
 }

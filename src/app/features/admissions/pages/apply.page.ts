@@ -51,6 +51,7 @@ import {
   type Relationship,
   RELATIONSHIP_LABEL,
 } from '../data-access/admissions.models';
+import { problemMessage } from '../../../core/http/problem';
 
 /** `/apply/:school/:branch` — the public, mobile-first online application form (no sign-in). */
 @Component({
@@ -525,7 +526,7 @@ export class ApplyPage {
       this.serverError.set(
         p.code === 'duplicate_application'
           ? (p.detail ?? 'Something went wrong.')
-          : (ADM_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Something went wrong.'),
+          : problemMessage(p, { codes: ADM_ERRORS, fallback: 'Something went wrong.' }),
       );
     } finally {
       this.sending.set(false);
@@ -568,7 +569,7 @@ export class ApplyPage {
           const p = toProblem(e);
           patch({
             status: 'error',
-            error: ADM_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Upload failed',
+            error: problemMessage(p, { codes: ADM_ERRORS, fallback: 'Upload failed' }),
           });
         },
       });

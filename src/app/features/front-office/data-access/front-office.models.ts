@@ -1,4 +1,5 @@
 import { toProblem } from '../../../core/http/api.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export type VisitPurpose =
   'meeting' | 'parent' | 'admission' | 'delivery' | 'vendor' | 'interview' | 'official' | 'other';
@@ -227,7 +228,7 @@ export const allowedPickups = (c: PickupCard): Pickup[] => c.pickups.filter((p) 
 /** The backend's messages are already written for people; fall back to field errors, then a default. */
 export function foError(e: unknown, fallback = 'Something went wrong.'): string {
   const p = toProblem(e);
-  return p.errors?.[0]?.message ?? p.detail ?? fallback;
+  return problemMessage(p, { fallback: fallback });
 }
 
 // ── Complaints (4.6, D064) ──

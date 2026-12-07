@@ -26,6 +26,7 @@ import {
   type MoneyAccount,
 } from '../data-access/expenses.models';
 import { EXPENSE, EXPENSE_APPROVE, EXPENSE_DRAFT } from './../data-access/accounts.perms';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface BillDrawerData {
   load: () => Observable<Bill>;
@@ -393,10 +394,7 @@ export class BillDrawer {
       this.toast.success(done);
     } catch (e) {
       const p = toProblem(e);
-      this.toast.error(
-        'Couldn’t ' + what,
-        EXPENSE_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail,
-      );
+      this.toast.error('Couldn’t ' + what, problemMessage(p, { codes: EXPENSE_ERRORS }));
     } finally {
       this.busy.set(null);
     }

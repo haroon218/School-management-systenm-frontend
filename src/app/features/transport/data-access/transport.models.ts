@@ -1,5 +1,6 @@
 import { toProblem } from '../../../core/http/api.models';
 import type { BadgeTone } from '../../../shared/ui/badge/badge';
+import { problemMessage } from '../../../core/http/problem';
 
 export type CrewRole = 'driver' | 'conductor';
 export type VehicleType = 'bus' | 'van' | 'coaster' | 'car' | 'other';
@@ -309,7 +310,7 @@ export function mapLink(s: Pick<Stop, 'lat' | 'lng'>): string | null {
 /** A readable message for a failed transport call. */
 export function trError(e: unknown, fallback = 'Something went wrong.'): string {
   const p = toProblem(e);
-  return TR_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? fallback;
+  return problemMessage(p, { codes: TR_ERRORS, fallback: fallback });
 }
 
 /** A guardian's child (`GET /my/homework/children`). */

@@ -19,6 +19,7 @@ import {
   type BillInput,
   type DraftBillLine,
 } from '../data-access/expenses.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface BillFormData {
   /** Active expense and asset posting accounts (not bank or cash). */
@@ -262,7 +263,7 @@ export class BillFormDrawer {
     } catch (e) {
       const p = toProblem(e);
       this.error.set(
-        EXPENSE_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t save. Try again.',
+        problemMessage(p, { codes: EXPENSE_ERRORS, fallback: 'Couldn’t save. Try again.' }),
       );
     } finally {
       this.saving.set(null);

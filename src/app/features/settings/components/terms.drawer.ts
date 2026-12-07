@@ -11,6 +11,7 @@ import {
   addDays,
 } from '../../../shared/ui';
 import { checkTerms, type AcademicYear, type Term } from '../data-access/settings.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface TermsDrawerData {
   year: AcademicYear;
@@ -153,7 +154,7 @@ export class TermsDrawer {
       this.ref.close(true);
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(p.errors?.[0]?.message ?? p.detail ?? 'Could not save the terms.');
+      this.error.set(problemMessage(p, { fallback: 'Could not save the terms.' }));
     } finally {
       this.saving.set(false);
     }

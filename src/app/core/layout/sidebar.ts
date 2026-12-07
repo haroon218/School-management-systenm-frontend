@@ -7,6 +7,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -53,53 +54,62 @@ import { matches, pathOf } from '../nav/url';
         <ul class="flex flex-col gap-0.5">
           @for (item of section.items; track item.link) {
             @let on = item.link === activeLink();
-            @let kids = on && !collapsed() ? children() : [];
+            @let group = !collapsed() && hasChildren(item);
+            @let open = group && expanded() === item.link;
             <li>
-              <a
-                [routerLink]="item.link"
-                [attr.aria-current]="on && !activeChild() ? 'page' : null"
-                [attr.aria-expanded]="kids.length ? true : null"
-                [attr.title]="collapsed() ? item.label : null"
-                (click)="navigate.emit()"
-                class="group flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors hover:bg-surface-2 hover:text-fg"
-                [class]="
-                  on
-                    ? 'bg-primary-50 font-medium text-primary-700 dark:bg-primary-900/40 dark:text-primary-200'
-                    : 'text-fg-muted'
-                "
-                [class.justify-center]="collapsed()"
-              >
-                <ui-icon [name]="item.icon" [size]="18" class="shrink-0" />
-                @if (!collapsed()) {
-                  <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
-                  @if (hasChildren(item)) {
-                    <ui-icon
-                      name="chevron-down"
-                      [size]="14"
-                      class="shrink-0 opacity-60 transition-transform"
-                      [class.-rotate-90]="!kids.length"
-                    />
-                  }
-                }
-              </a>
-              @if (kids.length) {
-                <ul
-                  class="mt-0.5 mb-1 ml-[1.35rem] flex flex-col gap-0.5 border-l border-border pl-3"
+              @if (group) {
+                <button
+                  type="button"
+                  [attr.aria-expanded]="open"
+                  [attr.aria-controls]="'nav-' + item.link"
+                  (click)="toggle(item.link)"
+                  class="group flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-surface-2 hover:text-fg"
+                  [class]="on ? activeCls : 'text-fg-muted'"
                 >
-                  @for (c of kids; track c.link) {
-                    @let cur = c.link === activeChild();
-                    <li>
-                      <a
-                        [routerLink]="c.link"
-                        [attr.aria-current]="cur ? 'page' : null"
-                        (click)="navigate.emit()"
-                        class="block truncate rounded-md px-2.5 py-1.5 text-[13px] transition-colors hover:bg-surface-2 hover:text-fg"
-                        [class]="cur ? 'bg-surface-2 font-medium text-fg' : 'text-fg-muted'"
-                        >{{ c.label }}</a
-                      >
-                    </li>
+                  <ui-icon [name]="item.icon" [size]="18" class="shrink-0" />
+                  <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+                  <ui-icon
+                    name="chevron-down"
+                    [size]="14"
+                    class="shrink-0 opacity-60 transition-transform"
+                    [class.-rotate-90]="!open"
+                  />
+                </button>
+                @if (open) {
+                  <ul
+                    [id]="'nav-' + item.link"
+                    class="mt-0.5 mb-1 ml-[1.35rem] flex flex-col gap-0.5 border-l border-border pl-3"
+                  >
+                    @for (c of pages(item.link); track c.link) {
+                      @let cur = on && c.link === activeChild();
+                      <li>
+                        <a
+                          [routerLink]="c.link"
+                          [attr.aria-current]="cur ? 'page' : null"
+                          (click)="navigate.emit()"
+                          class="block truncate rounded-md px-2.5 py-1.5 text-[13px] transition-colors hover:bg-surface-2 hover:text-fg"
+                          [class]="cur ? 'bg-surface-2 font-medium text-fg' : 'text-fg-muted'"
+                          >{{ c.label }}</a
+                        >
+                      </li>
+                    }
+                  </ul>
+                }
+              } @else {
+                <a
+                  [routerLink]="landing(item)"
+                  [attr.aria-current]="on ? 'page' : null"
+                  [attr.title]="collapsed() ? item.label : null"
+                  (click)="navigate.emit()"
+                  class="group flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors hover:bg-surface-2 hover:text-fg"
+                  [class]="on ? activeCls : 'text-fg-muted'"
+                  [class.justify-center]="collapsed()"
+                >
+                  <ui-icon [name]="item.icon" [size]="18" class="shrink-0" />
+                  @if (!collapsed()) {
+                    <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
                   }
-                </ul>
+                </a>
               }
             </li>
           }
@@ -126,6 +136,21 @@ export class Sidebar {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  protected readonly activeCls =
+    'bg-primary-50 font-medium text-primary-700 dark:bg-primary-900/40 dark:text-primary-200';
+
+  /** The module whose pages are listed (one at a time). Follows navigation; the header toggles it. */
+  protected readonly expanded = linkedSignal(() => this.activeLink());
+
+  protected toggle(link: string): void {
+    this.expanded.update((cur) => (cur === link ? '' : link));
+  }
+
+  /** Where a plain entry leads: a module's only page when it has one (e.g. a role that sees just one). */
+  protected landing(item: NavItem): string {
+    return this.pages(item.link)[0]?.link ?? item.link;
+  }
+
   constructor() {
     // Keep the current page visible when a long module list pushes it below the fold.
     afterRenderEffect(() => {
@@ -148,7 +173,7 @@ export class Sidebar {
   });
 
   /** A module's pages the user may open. */
-  private pages(link: string): readonly NavPage[] {
+  protected pages(link: string): readonly NavPage[] {
     this.auth.me(); // recompute when permissions change
     return (MODULE_PAGES[link] ?? []).filter(
       (c) => !c.permissions || this.auth.canAny(c.permissions),
@@ -178,15 +203,10 @@ export class Sidebar {
     return best;
   });
 
-  protected readonly children = computed(() => {
-    const kids = this.pages(this.activeLink());
-    return kids.length > 1 ? kids : [];
-  });
-
   /** The open page among the active module's pages (longest match). */
   protected readonly activeChild = computed(() => {
     const path = this.path();
-    return this.children()
+    return this.pages(this.activeLink())
       .filter((c) => matches(path, c.link, c.exact))
       .reduce((a, c) => (c.link.length > a.length ? c.link : a), '');
   });

@@ -21,6 +21,7 @@ import {
   SOURCE_LABEL,
 } from '../data-access/admissions.models';
 import { AdmProblems } from './problems';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface EnquiryDrawerData {
   enquiry: Enquiry | null;
@@ -252,7 +253,7 @@ export class EnquiryDrawer {
     } catch (e) {
       const p = toProblem(e);
       this.serverError.set(
-        ADM_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Something went wrong.',
+        problemMessage(p, { codes: ADM_ERRORS, fallback: 'Something went wrong.' }),
       );
     } finally {
       this.saving.set(false);

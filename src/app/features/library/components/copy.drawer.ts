@@ -13,6 +13,7 @@ import {
   type CopyInput,
   type CopyStatus,
 } from '../data-access/library.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export interface CopyFormData {
   copy: Copy;
@@ -113,7 +114,7 @@ export class CopyDrawer {
       );
     } catch (e) {
       const p = toProblem(e);
-      this.error.set(LIB_ERRORS[p.code] ?? p.errors?.[0]?.message ?? p.detail ?? 'Couldn’t save.');
+      this.error.set(problemMessage(p, { codes: LIB_ERRORS, fallback: 'Couldn’t save.' }));
     } finally {
       this.saving.set(false);
     }

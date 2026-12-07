@@ -1,4 +1,5 @@
 import { toProblem } from '../../../core/http/api.models';
+import { problemMessage } from '../../../core/http/problem';
 
 export type Severity = 'minor' | 'moderate' | 'major';
 export type IncidentStatus = 'open' | 'resolved';
@@ -160,5 +161,5 @@ export interface Child {
 
 export function bError(e: unknown, fallback = 'Something went wrong.'): string {
   const p = toProblem(e);
-  return p.errors?.[0]?.message ?? p.detail ?? fallback;
+  return problemMessage(p, { fallback: fallback });
 }

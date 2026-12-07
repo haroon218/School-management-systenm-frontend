@@ -50,6 +50,7 @@ import {
   newIdempotencyKey,
   planAllocation,
 } from '../data-access/payments.models';
+import { problemMessage } from '../../../core/http/problem';
 
 /** /fees/collect — the fast cashier screen: find a student, tick invoices, take the payment, print. */
 @Component({
@@ -647,7 +648,7 @@ export class CollectPage {
       this.serverErrors.set(fields);
       if (!Object.keys(fields).length)
         this.formError.set(
-          p.errors?.[0]?.message ?? p.detail ?? 'The payment was not saved. Try again.',
+          problemMessage(p, { fallback: 'The payment was not saved. Try again.' }),
         );
       // A changed or failed request is a new attempt only after it was rejected by the server.
       if (p.status && p.status < 500) this.idempotencyKey = newIdempotencyKey();

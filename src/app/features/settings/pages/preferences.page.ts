@@ -36,6 +36,7 @@ import {
   type LateFeePolicy,
   type NumberSequence,
 } from '../data-access/setup.models';
+import { problemMessage } from '../../../core/http/problem';
 
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const KIND_LABEL: Record<string, string> = {
@@ -784,7 +785,7 @@ export class PreferencesPage {
       this.toast.success('Preferences saved');
     } catch (e) {
       const p = toProblem(e);
-      this.toast.error('Couldn’t save', p.errors?.[0]?.message ?? p.detail);
+      this.toast.error('Couldn’t save', problemMessage(p));
     } finally {
       this.saving.set(false);
     }
@@ -829,7 +830,7 @@ export class PreferencesPage {
       this.toast.success(`${this.kindLabel(s.kind)} format saved`, this.preview(d));
     } catch (e) {
       const p = toProblem(e);
-      this.toast.error('Couldn’t save', p.errors?.[0]?.message ?? p.detail);
+      this.toast.error('Couldn’t save', problemMessage(p));
     } finally {
       this.savingSeq.set(null);
     }
