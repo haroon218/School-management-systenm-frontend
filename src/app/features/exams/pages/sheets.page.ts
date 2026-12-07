@@ -194,6 +194,7 @@ export class SheetsPage {
   protected readonly error = signal<string | null>(null);
   protected readonly show = signal<Show>('todo');
   private seq = 0;
+  private switched = false;
 
   /** Open sheets first: the to-do list hides exams that aren't taking marks. */
   protected readonly groups = computed(() => {
@@ -254,7 +255,14 @@ export class SheetsPage {
     this.sheets.set(null);
     try {
       const list = await firstValueFrom(this.api.sheets(branch, year, !this.everyone()));
-      if (mine === this.seq) this.sheets.set(list);
+      if (mine !== this.seq) return;
+      // Approvers with nothing of their own to fill in (owners, principals) start on everyone's sheets.
+      if (!list.length && !this.everyone() && this.canSeeAll && !this.switched) {
+        this.switched = true;
+        this.go(true);
+        return;
+      }
+      this.sheets.set(list);
     } catch (e) {
       if (mine === this.seq) this.error.set(toProblem(e).detail ?? 'Something went wrong.');
     }
