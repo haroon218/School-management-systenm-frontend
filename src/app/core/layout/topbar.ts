@@ -13,12 +13,14 @@ import { AuthService } from '../auth/auth.service';
 import { TenantContext } from '../auth/tenant-context';
 import { ThemeService } from '../theme/theme.service';
 import { NotificationBell } from './notification-bell';
+import { QuickSearch } from './quick-search';
 
 @Component({
   selector: 'app-topbar',
   imports: [
     CdkMenuTrigger,
     NotificationBell,
+    QuickSearch,
     UiAvatar,
     UiButton,
     UiIcon,
@@ -30,7 +32,7 @@ import { NotificationBell } from './notification-bell';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class:
-      'sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-surface/70 px-4 backdrop-blur-xl backdrop-saturate-150 sm:px-6',
+      'sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-surface px-4 sm:px-6',
   },
   template: `
     <button
@@ -53,23 +55,7 @@ import { NotificationBell } from './notification-bell';
     ></button>
 
     @if (inSchool()) {
-      <label class="relative hidden max-w-sm flex-1 md:block">
-        <span class="sr-only">Search</span>
-        <ui-icon
-          name="search"
-          [size]="16"
-          class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-fg-subtle"
-        />
-        <input
-          type="search"
-          placeholder="Search students, staff, invoices…"
-          class="h-10 w-full rounded-full border border-border bg-surface/80 pr-14 pl-10 shadow-xs text-sm placeholder:text-fg-subtle focus:border-primary-500 focus:bg-surface focus:ring-3 focus:ring-primary-500/20 focus:outline-none"
-        />
-        <kbd
-          class="absolute top-1/2 right-3 -translate-y-1/2 rounded-md border border-border bg-surface px-1.5 text-[10px] text-fg-subtle"
-          >⌘K</kbd
-        >
-      </label>
+      <app-quick-search class="hidden max-w-md flex-1 md:block" />
     }
 
     <div class="ml-auto flex items-center gap-2">
@@ -162,7 +148,7 @@ import { NotificationBell } from './notification-bell';
       @if (auth.me(); as me) {
         <button
           type="button"
-          class="flex items-center gap-2 rounded-full border border-border bg-surface/80 p-0.5 shadow-xs transition-colors hover:bg-surface-2 sm:pr-3"
+          class="flex items-center gap-2 rounded-md p-1 transition-colors hover:bg-surface-2 sm:pr-2"
           [cdkMenuTriggerFor]="userMenu"
           aria-label="Account menu"
         >

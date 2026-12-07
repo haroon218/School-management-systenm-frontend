@@ -30,41 +30,34 @@ import { matches, pathOf } from '../nav/url';
   selector: 'app-sidebar',
   imports: [RouterLink, UiIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'nav-ink relative flex h-full flex-col text-nav-muted' },
+  host: { class: 'flex h-full flex-col border-r border-border bg-surface' },
   template: `
     <div class="flex h-16 shrink-0 items-center gap-3 px-4" [class.justify-center]="collapsed()">
-      <span
-        class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/95 shadow-md ring-1 ring-white/20"
-      >
-        <img src="brand/edvora-emblem-sm.png" alt="EDVORA" style="width: 1.9rem" />
-      </span>
+      <img src="brand/edvora-emblem-sm.png" alt="EDVORA" class="shrink-0" style="width: 2.5rem" />
       @if (!collapsed()) {
         <div class="min-w-0">
           @if (ctx.tenant(); as t) {
-            <p class="truncate text-sm font-semibold text-nav-fg">{{ t.name }}</p>
-            <p class="flex items-center gap-1.5 truncate text-xs text-nav-subtle">
-              <span class="size-1.5 shrink-0 rounded-full bg-success"></span
-              >{{ ctx.branch()?.name }}
-            </p>
+            <p class="truncate text-sm font-semibold text-fg">{{ t.name }}</p>
+            <p class="truncate text-xs text-fg-subtle">{{ ctx.branch()?.name }}</p>
           } @else {
-            <p class="truncate text-sm font-semibold text-nav-fg">EDVORA</p>
-            <p class="truncate text-xs text-nav-subtle">Platform console</p>
+            <p class="truncate text-sm font-semibold text-fg">EDVORA</p>
+            <p class="truncate text-xs text-fg-subtle">Platform console</p>
           }
         </div>
       }
     </div>
 
-    <div class="mx-4 h-px bg-nav-line"></div>
+    <div class="mx-4 h-px bg-border"></div>
     <nav class="nav-scroll flex-1 overflow-y-auto px-3 pb-6" aria-label="Main">
       @for (section of sections(); track section.title) {
         @if (!collapsed()) {
           <p
-            class="mt-5 mb-1.5 px-3 text-[10.5px] font-semibold tracking-[0.12em] text-nav-subtle uppercase"
+            class="mt-5 mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-fg-subtle uppercase"
           >
             {{ section.title }}
           </p>
         } @else {
-          <div class="mx-3 my-3 h-px bg-nav-line"></div>
+          <div class="mx-3 my-3 h-px bg-border"></div>
         }
         <ul class="flex flex-col gap-0.5">
           @for (item of section.items; track item.link) {
@@ -78,7 +71,7 @@ import { matches, pathOf } from '../nav/url';
                   [attr.aria-expanded]="open"
                   [attr.aria-controls]="'nav-' + item.link"
                   (click)="toggle(item.link)"
-                  class="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-all duration-150"
+                  class="group flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors"
                   [class]="on ? groupCls : idleCls"
                 >
                   <ui-icon [name]="item.icon" [size]="18" class="shrink-0" />
@@ -93,7 +86,7 @@ import { matches, pathOf } from '../nav/url';
                 @if (open) {
                   <ul
                     [id]="'nav-' + item.link"
-                    class="nav-open mt-1 mb-1.5 ml-[1.35rem] flex flex-col gap-0.5 border-l border-nav-line pl-3"
+                    class="nav-open mt-1 mb-1.5 ml-[1.35rem] flex flex-col gap-0.5 border-l border-border pl-3"
                   >
                     @for (c of pages(item.link); track c.link) {
                       @let cur = on && c.link === activeChild();
@@ -102,8 +95,8 @@ import { matches, pathOf } from '../nav/url';
                           [routerLink]="c.link"
                           [attr.aria-current]="cur ? 'page' : null"
                           (click)="navigate.emit()"
-                          class="relative block truncate rounded-lg px-2.5 py-1.5 text-[13px] transition-all duration-150"
-                          [class]="cur ? 'nav-active font-medium' : idleCls"
+                          class="block truncate rounded-md px-2.5 py-1.5 text-[13px] transition-colors"
+                          [class]="cur ? childOnCls : idleCls"
                           >{{ c.label }}</a
                         >
                       </li>
@@ -116,8 +109,8 @@ import { matches, pathOf } from '../nav/url';
                   [attr.aria-current]="on ? 'page' : null"
                   [attr.title]="collapsed() ? item.label : null"
                   (click)="navigate.emit()"
-                  class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-all duration-150"
-                  [class]="on ? 'nav-active font-medium' : idleCls"
+                  class="group flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors"
+                  [class]="on ? onCls : idleCls"
                   [class.justify-center]="collapsed()"
                 >
                   <ui-icon [name]="item.icon" [size]="18" class="shrink-0" />
@@ -132,23 +125,23 @@ import { matches, pathOf } from '../nav/url';
       }
     </nav>
     @if (!collapsed() && ctx.tenant() && (canReports() || canSupport())) {
-      <div class="flex gap-1.5 border-t border-nav-line p-3">
+      <div class="flex flex-col gap-0.5 border-t border-border px-3 py-2">
         @if (canReports()) {
           <a
             routerLink="/reports"
             (click)="navigate.emit()"
-            class="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-nav-hover px-2 py-2 text-xs font-medium text-nav-fg transition-colors hover:bg-white/15"
+            class="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-fg-muted hover:bg-surface-2 hover:text-fg"
           >
-            <ui-icon name="chart" [size]="14" /> Reports
+            <ui-icon name="chart" [size]="18" /> Reports
           </a>
         }
         @if (canSupport()) {
           <a
             routerLink="/support"
             (click)="navigate.emit()"
-            class="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-nav-hover px-2 py-2 text-xs font-medium text-nav-fg transition-colors hover:bg-white/15"
+            class="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-fg-muted hover:bg-surface-2 hover:text-fg"
           >
-            <ui-icon name="sparkles" [size]="14" /> Help
+            <ui-icon name="info" [size]="18" /> Help & support
           </a>
         }
       </div>
@@ -157,7 +150,7 @@ import { matches, pathOf } from '../nav/url';
   styles: `
     .nav-scroll {
       scrollbar-width: thin;
-      scrollbar-color: oklch(1 0 0 / 0.15) transparent;
+      scrollbar-color: var(--border-strong) transparent;
     }
     .nav-open {
       animation: open 180ms var(--ease-out-soft);
@@ -189,15 +182,20 @@ export class Sidebar {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Resting entry, open module header (its page carries the lit pill). */
-  protected readonly idleCls =
-    'text-nav-muted hover:bg-nav-hover hover:text-nav-fg hover:translate-x-0.5';
+  protected readonly idleCls = 'text-fg-muted hover:bg-surface-2 hover:text-fg';
+  /** Current page: tinted row with a bar on the rail edge. */
+  protected readonly onCls =
+    'relative bg-primary-50 font-medium text-primary-700 before:absolute before:inset-y-1.5 before:-left-3 before:w-[3px] before:rounded-r-full before:bg-primary-600 dark:bg-primary-900/30 dark:text-primary-200';
+  /** Current page inside an open module: the bar sits on the module's guide line. */
+  protected readonly childOnCls =
+    'relative bg-primary-50 font-medium text-primary-700 before:absolute before:inset-y-1 before:-left-[13px] before:w-0.5 before:rounded-full before:bg-primary-600 dark:bg-primary-900/30 dark:text-primary-200';
   protected readonly canReports = computed(
     () => !!this.auth.me() && this.auth.canAny(REPORT_PERMISSIONS),
   );
   protected readonly canSupport = computed(
     () => !!this.auth.me() && this.auth.canAny(['school.support.contact']),
   );
-  protected readonly groupCls = 'bg-nav-hover font-medium text-nav-fg';
+  protected readonly groupCls = 'font-medium text-fg hover:bg-surface-2';
 
   /** The module whose pages are listed (one at a time). Follows navigation; the header toggles it. */
   protected readonly expanded = linkedSignal(() => this.activeLink());

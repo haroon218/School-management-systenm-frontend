@@ -39,7 +39,7 @@ import { Topbar } from './topbar';
         aria-hidden="true"
       ></div>
       <aside
-        class="fixed inset-y-0 left-0 z-50 w-72 overflow-hidden rounded-r-2xl shadow-lg lg:hidden"
+        class="fixed inset-y-0 left-0 z-50 w-72 shadow-lg lg:hidden"
         style="animation: drawer-in 200ms ease-out"
       >
         <app-sidebar (navigate)="drawerOpen.set(false)" />

@@ -19,14 +19,6 @@ const ICON_TONES: Record<StatTone, string> = {
   info: 'bg-info-soft text-info',
 };
 
-const GLOW_TONES: Record<StatTone, string> = {
-  primary: 'bg-primary-100 dark:bg-primary-900/50',
-  success: 'bg-success-soft',
-  warning: 'bg-warning-soft',
-  danger: 'bg-danger-soft',
-  info: 'bg-info-soft',
-};
-
 /**
  * KPI tile for dashboards.
  *   <ui-stat-card label="Students" value="1,248" icon="users" [delta]="4.2" deltaLabel="vs last month" />
@@ -36,24 +28,13 @@ const GLOW_TONES: Record<StatTone, string> = {
   imports: [UiIcon, UiSkeleton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class:
-      'group relative isolate block overflow-hidden rounded-xl border border-border bg-surface p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md',
+    class: 'block rounded-xl border border-border bg-surface p-5 shadow-xs',
   },
   template: `
-    <span
-      class="pointer-events-none absolute -top-10 -right-10 -z-10 size-32 rounded-full opacity-70 blur-2xl transition-opacity group-hover:opacity-100 {{
-        glowTone()
-      }}"
-      aria-hidden="true"
-    ></span>
     <div class="flex items-start justify-between gap-3">
       <p class="text-xs font-medium tracking-wide text-fg-muted uppercase">{{ label() }}</p>
       @if (icon()) {
-        <span
-          class="flex size-10 items-center justify-center rounded-xl ring-1 ring-inset ring-current/10 {{
-            iconTone()
-          }}"
-        >
+        <span class="flex size-10 items-center justify-center rounded-xl {{ iconTone() }}">
           <ui-icon [name]="icon()!" [size]="18" />
         </span>
       }
@@ -98,7 +79,6 @@ export class UiStatCard {
   readonly loading = input(false, { transform: booleanAttribute });
 
   protected readonly iconTone = computed(() => ICON_TONES[this.tone()]);
-  protected readonly glowTone = computed(() => GLOW_TONES[this.tone()]);
   protected readonly positive = computed(() => {
     const up = (this.delta() ?? 0) >= 0;
     return this.invertDelta() ? !up : up;

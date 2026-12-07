@@ -46,16 +46,6 @@
 
   --shadow-color: 265 20% 20%;
 
-  /* Navigation rail + signed-out hero: deep ink tinted by the school's brand hue. */
-  --nav-bg: oklch(0.24 0.055 var(--brand-h));
-  --nav-bg-2: oklch(0.17 0.045 var(--brand-h));
-  --nav-fg: oklch(0.97 0.01 var(--brand-h));
-  --nav-muted: oklch(0.78 0.04 var(--brand-h));
-  --nav-subtle: oklch(0.62 0.05 var(--brand-h));
-  --nav-hover: oklch(1 0 0 / 0.07);
-  --nav-line: oklch(1 0 0 / 0.09);
-  --nav-glow: oklch(0.7 0.17 var(--brand-h));
-  --app-glow: oklch(0.93 0.05 var(--brand-h) / 0.55);
   color-scheme: light;
 }
 
@@ -76,9 +66,5 @@
   --danger-soft: oklch(0.3 0.08 25);
   --info-soft: oklch(0.3 0.06 235);
   --shadow-color: 265 30% 2%;
-  --nav-bg: oklch(0.19 0.03 var(--brand-h));
-  --nav-bg-2: oklch(0.14 0.02 var(--brand-h));
-  --nav-line: oklch(1 0 0 / 0.07);
-  --app-glow: oklch(0.35 0.08 var(--brand-h) / 0.35);
   color-scheme: dark;
 }

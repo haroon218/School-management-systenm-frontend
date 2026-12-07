@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, afterNextRender, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/auth/auth.service';
 import { toProblem } from '../../../core/http/api.models';
+import { storage } from '../../../shared/utils/storage';
 import { UiButton, UiCheckbox, UiFormField, UiIcon, UiInput } from '../../../shared/ui';
 import { AuthAlert, AuthLayout } from '../auth-layout';
 
@@ -33,12 +34,29 @@ export class LoginPage {
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly showPassword = signal(false);
+  protected readonly capsLock = signal(false);
+
+  /** The email or phone used last time on this device, when the user asked us to remember it. */
+  private readonly remembered = storage.get(LAST_LOGIN);
 
   protected readonly form = this.fb.group({
-    login: ['', [Validators.required, Validators.maxLength(254)]],
+    login: [this.remembered ?? '', [Validators.required, Validators.maxLength(254)]],
     password: ['', [Validators.required, Validators.minLength(8)]],
-    remember: [true],
+    remember: [this.remembered !== null],
   });
+
+  constructor() {
+    // Start where the user has to type: the password when we already know who they are.
+    afterNextRender(() => this.focus(this.remembered ? 'password' : 'login'));
+  }
+
+  protected onKey(e: KeyboardEvent): void {
+    this.capsLock.set(e.getModifierState?.('CapsLock') ?? false);
+  }
+
+  private focus(id: 'login' | 'password'): void {
+    document.getElementById(id)?.focus();
+  }
 
   protected fieldError(name: 'login' | 'password'): string | null {
     const c = this.form.controls[name];
@@ -52,16 +70,21 @@ export class LoginPage {
   protected async submit(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.focus(this.form.controls.login.invalid ? 'login' : 'password');
       return;
     }
     this.loading.set(true);
     this.error.set(null);
     try {
-      const { login, password } = this.form.getRawValue();
+      const { login, password, remember } = this.form.getRawValue();
       await this.auth.login({ login, password });
+      storage.set(LAST_LOGIN, remember ? login.trim() : null);
       await this.goNext();
     } catch (e) {
       this.error.set(loginErrorMessage(toProblem(e)));
+      // Keep the email, clear the password and put the cursor back in it.
+      this.form.controls.password.reset('');
+      this.focus('password');
     } finally {
       this.loading.set(false);
     }
@@ -79,6 +102,8 @@ export class LoginPage {
     return this.router.navigateByUrl(returnUrl);
   }
 }
+
+const LAST_LOGIN = 'last-login';
 
 /** Maps backend auth error codes (docs/API_CONVENTIONS.md) to friendly copy. */
 export function loginErrorMessage(p: { code: string; status: number; detail?: string }): string {
