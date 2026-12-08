@@ -19,6 +19,7 @@ import {
   type ExamInput,
   type Lookups,
 } from '../data-access/exams.models';
+import { type Session, sessionErrors } from '../data-access/seating.models';
 
 export interface ExamDrawerData {
   lookups: Lookups;
@@ -145,6 +146,67 @@ export interface ExamDrawerData {
             />
           </ui-form-field>
         </div>
+        <fieldset>
+          <legend class="mb-1 flex w-full items-center justify-between text-sm font-medium text-fg">
+            Sessions
+            @if (sessions().length < 4) {
+              <button
+                type="button"
+                class="text-xs font-medium text-primary-600 hover:underline"
+                (click)="addSession()"
+              >
+                Add session
+              </button>
+            }
+          </legend>
+          <p class="mb-2 text-xs text-fg-muted">
+            Named sittings, e.g. Morning 09:00–12:00. Papers pick their time from these.
+          </p>
+          @for (x of sessions(); track $index; let i = $index) {
+            <div class="mb-2 flex flex-wrap items-start gap-2">
+              <input
+                uiInput
+                class="min-w-28 flex-1"
+                maxlength="30"
+                placeholder="Morning"
+                [attr.aria-label]="'Session ' + (i + 1) + ' name'"
+                [name]="'sn' + i"
+                [ngModel]="x.name"
+                (ngModelChange)="setSession(i, { name: $event })"
+              />
+              <input
+                uiInput
+                type="time"
+                class="w-32"
+                [attr.aria-label]="'Session ' + (i + 1) + ' starts'"
+                [name]="'ss' + i"
+                [ngModel]="x.start"
+                (ngModelChange)="setSession(i, { start: $event })"
+              />
+              <input
+                uiInput
+                type="time"
+                class="w-32"
+                [attr.aria-label]="'Session ' + (i + 1) + ' ends'"
+                [name]="'se' + i"
+                [ngModel]="x.end"
+                (ngModelChange)="setSession(i, { end: $event })"
+              />
+              <button
+                uiButton
+                type="button"
+                variant="ghost"
+                size="icon"
+                icon="trash"
+                [attr.aria-label]="'Remove session ' + (x.name || i + 1)"
+                (click)="removeSession(i)"
+              ></button>
+              @if (tried() && sessionProblems()[i]; as msg) {
+                <p class="w-full text-xs text-danger">{{ msg }}</p>
+              }
+            </div>
+          }
+        </fieldset>
         <ui-form-field
           label="Grading scale"
           for="ex-scale"
@@ -234,6 +296,8 @@ export class ExamDrawer {
   protected readonly start = signal<string | null>(this.e?.start_date ?? null);
   protected readonly end = signal<string | null>(this.e?.end_date ?? null);
   protected readonly due = signal<string | null>(this.e?.marks_due_on ?? null);
+  protected readonly sessions = signal<Session[]>((this.e?.sessions ?? []).map((x) => ({ ...x })));
+  protected readonly sessionProblems = computed(() => sessionErrors(this.sessions()));
   protected readonly scaleId = signal(
     this.e?.grading_scale_id ??
       this.data.lookups.grading_scales.find((s) => s.is_default)?.id ??
@@ -257,9 +321,27 @@ export class ExamDrawer {
     if (s && e && e < s) out.push('The exam must end on or after it starts.');
     const d = this.due();
     if (s && d && d < s) out.push('The marks deadline can’t be before the exam starts.');
+    if (Object.keys(this.sessionProblems()).length) out.push('Fix the sessions.');
     if (this.serverError()) out.push(this.serverError()!);
     return out;
   });
+
+  protected addSession(): void {
+    const n = this.sessions().length;
+    const preset = [
+      { name: 'Morning', start: '09:00', end: '12:00' },
+      { name: 'Afternoon', start: '13:00', end: '16:00' },
+    ][n] ?? { name: '', start: '', end: '' };
+    this.sessions.update((l) => [...l, preset]);
+  }
+
+  protected setSession(i: number, patch: Partial<Session>): void {
+    this.sessions.update((l) => l.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  }
+
+  protected removeSession(i: number): void {
+    this.sessions.update((l) => l.filter((_, j) => j !== i));
+  }
 
   protected toggle(id: string): void {
     this.classIds.update((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
@@ -285,6 +367,7 @@ export class ExamDrawer {
         grading_scale_id: this.scaleId() || null,
         block_defaulters: this.block(),
         marks_due_on: this.due() || null,
+        sessions: this.sessions().map((x) => ({ ...x, name: x.name.trim() })),
         class_ids: this.classIds(),
         ...(this.e ? {} : { with_papers: this.withPapers() }),
       });

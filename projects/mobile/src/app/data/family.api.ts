@@ -14,6 +14,7 @@ import type {
   Health,
   MyAttendance,
   MyEvent,
+  MyExam,
   MyLibrary,
   MyTransport,
   StorePurchase,
@@ -128,6 +129,14 @@ export class FamilyApi {
 
   result(id: string): Observable<StudentResult> {
     return this.demo((d) => d.result(id)) ?? this.get<StudentResult>(`/my/results/${id}`);
+  }
+
+  /** The child's date sheets, latest first, with their seat. */
+  exams(studentId: string): Observable<MyExam[]> {
+    return (
+      this.demo((d) => d.exams(studentId)) ??
+      this.get<MyExam[]>('/my/exams', { student_id: studentId }).pipe(map((r) => r ?? []))
+    );
   }
 
   /** The report card PDF (not in demo mode). */

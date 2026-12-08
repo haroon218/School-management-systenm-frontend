@@ -1,5 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  arrangeSeats,
+  type DateSheetCheck,
+  type Roster,
+  type Seating,
+  type SeatingOptions,
+  type SeatingRoomInput,
+  type Session,
+  usableSeats,
+} from './seating.models';
+import {
   type AssessmentCode,
   type AssessmentType,
   type Band,
@@ -212,6 +222,11 @@ interface DemoExam {
   class_ids: string[];
   papers: Paper[];
   updated_at: string;
+  sessions?: Session[];
+  date_sheet_published_at?: string | null;
+  seating?: SeatingOptions;
+  seating_rooms?: SeatingRoomInput[];
+  seats?: { room_id: string; enrollment_id: string; seat_no: number; row: number; col: number }[];
 }
 
 interface DemoStudent {
@@ -803,6 +818,7 @@ export class ExamsDemoBackend {
       grading_scale_name: s.name,
       block_defaulters: e.block_defaulters,
       marks_due_on: e.marks_due_on ?? null,
+      date_sheet_published_at: e.date_sheet_published_at ?? null,
       classes: e.class_ids.length,
       papers: e.papers.length,
       updated_at: e.updated_at,
@@ -869,6 +885,7 @@ export class ExamsDemoBackend {
       paper_list: e.papers,
       sheets: this.progress(e),
       transitions: TRANSITIONS[e.status] ?? [],
+      sessions: e.sessions ?? [],
     };
   }
 
@@ -904,6 +921,7 @@ export class ExamsDemoBackend {
       grading_scale_id: input.grading_scale_id ?? this.scales.find((s) => s.is_default)!.id,
       block_defaulters: input.block_defaulters,
       marks_due_on: input.marks_due_on ?? null,
+      sessions: input.sessions ?? [],
       class_ids: [...input.class_ids],
       papers: [],
       updated_at: new Date().toISOString(),
@@ -932,6 +950,7 @@ export class ExamsDemoBackend {
       grading_scale_id: input.grading_scale_id ?? e.grading_scale_id,
       block_defaulters: input.block_defaulters,
       marks_due_on: input.marks_due_on ?? null,
+      sessions: input.sessions ?? [],
       class_ids: [...input.class_ids],
       papers: e.papers.filter((p) => input.class_ids.includes(p.class_id)),
       updated_at: new Date().toISOString(),
@@ -961,6 +980,7 @@ export class ExamsDemoBackend {
       }
       e.status = to;
       e.updated_at = new Date().toISOString();
+      if (to !== 'draft') e.date_sheet_published_at ??= e.updated_at;
     }
     return this.get(id);
   }
@@ -1478,6 +1498,311 @@ export class ExamsDemoBackend {
     const sheet = this.sheet(paperId, sectionId);
     if (!sheet.editable) throw fail(409, sheet.edit_block, "This sheet can't be edited.");
     return parseMarkCsv(text, sheet);
+  }
+
+  // ── Date sheet checks, seating and invigilation (E3) ──
+
+  private examStudents(e: DemoExam) {
+    return e.class_ids.flatMap((cid) => {
+      const cname = CLASSES.find((c) => c[0] === cid)![1];
+      const secs = sectionsOf(cid);
+      return this.studentsOf(cid)
+        .map((st) => ({
+          ...st,
+          class_id: cid,
+          class_name: cname,
+          section_name: secs.find((x) => x.id === st.section_id)?.name ?? '',
+        }))
+        .sort(
+          (a, b) =>
+            a.section_name.localeCompare(b.section_name) ||
+            a.roll_no.padStart(12, '0').localeCompare(b.roll_no.padStart(12, '0')),
+        );
+    });
+  }
+
+  dateSheetChecks(id: string): DateSheetCheck[] {
+    const e = this.exam(id);
+    const out: DateSheetCheck[] = [];
+    const byDay = new Map<string, Paper[]>();
+    for (const p of e.papers) {
+      if (!p.date) continue;
+      const k = `${p.class_id}|${p.date}`;
+      byDay.set(k, [...(byDay.get(k) ?? []), p]);
+    }
+    for (const list of byDay.values()) {
+      if (list.length < 2) continue;
+      const cls = CLASSES.find((c) => c[0] === list[0].class_id)?.[1];
+      out.push({
+        kind: 'same_day',
+        paper_ids: list.map((p) => p.id),
+        message: `${cls} sits ${list.length} papers on ${list[0].date} (${list.map((p) => p.subject_name).join(', ')}).`,
+      });
+    }
+    const noTime = e.papers.filter((p) => p.date && !p.start_time);
+    if (noTime.length)
+      out.push({
+        kind: 'no_time',
+        paper_ids: noTime.map((p) => p.id),
+        message: `${noTime.length} ${noTime.length === 1 ? 'paper has' : 'papers have'} a date but no time.`,
+      });
+    const noInv = e.papers.filter((p) => p.date && p.start_time && !p.invigilators.length);
+    if (noInv.length)
+      out.push({
+        kind: 'no_invigilator',
+        paper_ids: noInv.map((p) => p.id),
+        message: `${noInv.length} timed ${noInv.length === 1 ? 'paper has' : 'papers have'} no invigilator.`,
+      });
+    const students = this.examStudents(e).length;
+    if (e.seating_rooms?.length) {
+      const total = e.seating_rooms.reduce(
+        (n, r) => n + usableSeats(r.rows, r.cols, !!e.seating?.gap).length,
+        0,
+      );
+      if (total < students)
+        out.push({
+          kind: 'seating_short',
+          paper_ids: [],
+          message: `The seating rooms hold ${total} but ${students} students sit the exam.`,
+        });
+    }
+    return out;
+  }
+
+  notifyDateSheet(id: string): { students: number } {
+    const e = this.exam(id);
+    if (e.status === 'draft')
+      throw fail(409, 'date_sheet_draft', 'Schedule the exam before sending its date sheet.');
+    return { students: this.examStudents(e).length };
+  }
+
+  seating(id: string): Seating {
+    const e = this.exam(id);
+    const opts = e.seating ?? { mix: true, gap: false, order: 'roll' };
+    const who = new Map(this.examStudents(e).map((s) => [s.enrollment_id, s]));
+    const rooms = (e.seating_rooms ?? []).map((r) => {
+      const room = ROOMS.find((x) => x[0] === r.room_id)!;
+      return {
+        room_id: r.room_id,
+        name: room[1],
+        code: room[2],
+        capacity: room[3],
+        rows: r.rows,
+        cols: r.cols,
+        usable: usableSeats(r.rows, r.cols, opts.gap).length,
+        seats: (e.seats ?? [])
+          .filter((x) => x.room_id === r.room_id && who.has(x.enrollment_id))
+          .map((x) => {
+            const st = who.get(x.enrollment_id)!;
+            return {
+              seat_no: x.seat_no,
+              row: x.row,
+              col: x.col,
+              enrollment_id: st.enrollment_id,
+              student_id: st.student_id,
+              full_name: st.full_name,
+              admission_no: st.admission_no,
+              roll_no: st.roll_no,
+              class_id: st.class_id,
+              class_name: st.class_name,
+              section_name: st.section_name,
+            };
+          })
+          .sort((a, b) => a.seat_no - b.seat_no),
+      };
+    });
+    return {
+      options: opts,
+      rooms,
+      students: who.size,
+      seated: rooms.reduce((n, r) => n + r.seats.length, 0),
+      editable: ['draft', 'scheduled', 'ongoing'].includes(e.status),
+    };
+  }
+
+  private seatingOpen(e: DemoExam): void {
+    if (!['draft', 'scheduled', 'ongoing'].includes(e.status))
+      throw fail(409, 'seating_closed', 'Seating can only change before marks entry starts.');
+  }
+
+  saveSeatingRooms(id: string, rooms: SeatingRoomInput[]): Seating {
+    const e = this.exam(id);
+    this.seatingOpen(e);
+    if (new Set(rooms.map((r) => r.room_id)).size !== rooms.length)
+      throw fail(422, 'validation', 'A room is listed twice.');
+    if (rooms.some((r) => r.rows < 1 || r.rows > 50 || r.cols < 1 || r.cols > 30))
+      throw fail(422, 'validation', 'Rows run from 1 to 50 and seats in a row from 1 to 30.');
+    e.seating_rooms = rooms.map((r) => ({ ...r }));
+    e.seats = [];
+    return this.seating(id);
+  }
+
+  generateSeating(id: string, opts: SeatingOptions): Seating {
+    const e = this.exam(id);
+    this.seatingOpen(e);
+    if (!e.seating_rooms?.length)
+      throw fail(409, 'no_seating_rooms', 'Add the rooms students sit in first.');
+    const students = this.examStudents(e);
+    if (!students.length) throw fail(409, 'no_students', 'No students sit this exam yet.');
+    const key = (s: (typeof students)[number]) =>
+      opts.order === 'name'
+        ? s.full_name.toLowerCase()
+        : opts.order === 'admission'
+          ? s.admission_no.padStart(20, '0')
+          : `${s.section_name}|${s.roll_no.padStart(12, '0')}`;
+    const ordered = e.class_ids.flatMap((c) =>
+      students.filter((s) => s.class_id === c).sort((a, b) => key(a).localeCompare(key(b))),
+    );
+    const { placed, short } = arrangeSeats(
+      e.seating_rooms.map((r) => ({ id: r.room_id, rows: r.rows, cols: r.cols })),
+      ordered,
+      opts.mix,
+      opts.gap,
+    );
+    if (short)
+      throw fail(
+        409,
+        'seating_short',
+        `${ordered.length} students sit the exam but the rooms seat ${ordered.length - short}. Add a room or more rows.`,
+      );
+    e.seating = { ...opts };
+    e.seats = placed.map((p) => ({
+      room_id: p.room,
+      enrollment_id: p.student.enrollment_id,
+      seat_no: p.seat_no,
+      row: p.row,
+      col: p.col,
+    }));
+    return this.seating(id);
+  }
+
+  clearSeating(id: string): Seating {
+    const e = this.exam(id);
+    this.seatingOpen(e);
+    e.seats = [];
+    return this.seating(id);
+  }
+
+  /** Timed papers grouped by sitting, with the rooms each uses (seating first, else the paper's room). */
+  private sittingsOf(e: DemoExam) {
+    const roomName = (id: string) => ROOMS.find((r) => r[0] === id)?.[1] ?? '';
+    const classOf = new Map(this.examStudents(e).map((s) => [s.enrollment_id, s.class_id]));
+    const classRooms = new Map<string, Map<string, number>>();
+    for (const st of e.seats ?? []) {
+      const c = classOf.get(st.enrollment_id);
+      if (!c) continue;
+      const m = classRooms.get(c) ?? new Map<string, number>();
+      m.set(st.room_id, (m.get(st.room_id) ?? 0) + 1);
+      classRooms.set(c, m);
+    }
+    const out: {
+      date: string;
+      start: string;
+      end: string;
+      papers: Paper[];
+      rooms: Map<string, { name: string; students: number; papers: Paper[] }>;
+    }[] = [];
+    for (const p of e.papers) {
+      if (!p.date || !p.start_time) continue;
+      let sp = out.find(
+        (x) => x.date === p.date && x.start === p.start_time && x.end === p.end_time,
+      );
+      if (!sp) {
+        sp = { date: p.date, start: p.start_time, end: p.end_time, papers: [], rooms: new Map() };
+        out.push(sp);
+      }
+      sp.papers.push(p);
+      const add = (room: string, n: number) => {
+        const r = sp!.rooms.get(room) ?? { name: roomName(room), students: 0, papers: [] };
+        r.students += n;
+        r.papers.push(p);
+        sp!.rooms.set(room, r);
+      };
+      const seated = classRooms.get(p.class_id);
+      if (seated?.size) for (const [room, n] of seated) add(room, n);
+      else if (p.room_id) add(p.room_id, this.studentsOf(p.class_id).length);
+    }
+    return out.sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  }
+
+  invigilation(id: string): Roster {
+    const e = this.exam(id);
+    const load = new Map<string, { employee_id: string; full_name: string; duties: number }>();
+    const sittings = this.sittingsOf(e).map((sp) => ({
+      date: sp.date,
+      start: sp.start,
+      end: sp.end,
+      papers: sp.papers.map(
+        (p) => `${CLASSES.find((c) => c[0] === p.class_id)?.[1]} ${p.subject_name}`,
+      ),
+      rooms: [...sp.rooms].map(([room, r]) => {
+        const staff = new Map<string, string>();
+        for (const p of r.papers)
+          for (const v of p.invigilators)
+            if ((v.room_id ?? p.room_id) === room) staff.set(v.employee_id, v.full_name);
+        for (const [sid, name] of staff) {
+          const l = load.get(sid) ?? { employee_id: sid, full_name: name, duties: 0 };
+          l.duties++;
+          load.set(sid, l);
+        }
+        return {
+          room_id: room,
+          room_name: r.name,
+          students: r.students,
+          staff: [...staff].map(([sid, name]) => ({ id: sid, name })),
+        };
+      }),
+    }));
+    return {
+      sittings,
+      load: [...load.values()].sort(
+        (a, b) => b.duties - a.duties || a.full_name.localeCompare(b.full_name),
+      ),
+    };
+  }
+
+  autoInvigilate(id: string, staffIds: string[], perRoom: number): Roster {
+    const e = this.exam(id);
+    if (perRoom < 1 || perRoom > 3)
+      throw fail(422, 'validation', 'Put one to three invigilators in a room.');
+    if (!staffIds.length) throw fail(422, 'validation', 'Pick the staff who can invigilate.');
+    const plans = this.sittingsOf(e);
+    if (!plans.length)
+      throw fail(
+        409,
+        'no_timed_papers',
+        'Give papers a date and time before planning invigilation.',
+      );
+    const pool = STAFF.filter((s) => staffIds.includes(s[0])).map((s) => ({
+      id: s[0],
+      name: s[1],
+    }));
+    const duties = new Map<string, number>();
+    let short = 0;
+    for (const p of e.papers) p.invigilators = [];
+    for (const sp of plans) {
+      const used = new Set<string>();
+      for (const [room, r] of sp.rooms) {
+        for (let n = 0; n < perRoom; n++) {
+          const best = pool
+            .filter((c) => !used.has(c.id))
+            .sort(
+              (a, b) =>
+                (duties.get(a.id) ?? 0) - (duties.get(b.id) ?? 0) || a.name.localeCompare(b.name),
+            )[0];
+          if (!best) {
+            short++;
+            break;
+          }
+          used.add(best.id);
+          duties.set(best.id, (duties.get(best.id) ?? 0) + 1);
+          for (const p of r.papers)
+            if (!p.invigilators.some((v) => v.employee_id === best.id))
+              p.invigilators.push({ employee_id: best.id, full_name: best.name, room_id: room });
+        }
+      }
+    }
+    return { ...this.invigilation(id), short };
   }
 
   private locateAny(paperId: string): { e: DemoExam; p: Paper } {

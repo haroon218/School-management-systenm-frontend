@@ -36,6 +36,12 @@ interface Glance {
 /** Shortcuts under "Explore". */
 const SHORTCUTS = [
   { label: 'Timetable', icon: 'time-outline', tone: 'tone-info', link: '/tabs/home/timetable' },
+  {
+    label: 'Exams',
+    icon: 'calendar-number-outline',
+    tone: 'tone-info',
+    link: '/tabs/home/exams',
+  },
   { label: 'Results', icon: 'ribbon-outline', tone: 'tone-warning', link: '/tabs/home/results' },
   { label: 'Materials', icon: 'reader-outline', tone: 'tone-teal', link: '/tabs/home/materials' },
   { label: 'Transport', icon: 'bus-outline', tone: 'tone-primary', link: '/tabs/home/transport' },

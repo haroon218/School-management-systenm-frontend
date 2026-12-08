@@ -6,7 +6,12 @@ import {
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from '@angular/core';
-import { RouteReuseStrategy, Router, provideRouter, withComponentInputBinding } from '@angular/router';
+import {
+  RouteReuseStrategy,
+  Router,
+  provideRouter,
+  withComponentInputBinding,
+} from '@angular/router';
 import { IonicRouteStrategy, Platform, provideIonicAngular } from '@ionic/angular';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth.interceptor';

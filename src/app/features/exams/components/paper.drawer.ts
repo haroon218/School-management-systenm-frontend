@@ -1,3 +1,4 @@
+import type { Session } from '../data-access/seating.models';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -28,6 +29,8 @@ export interface PaperDrawerData {
   hasMarks: boolean;
   min?: string;
   max?: string;
+  /** The exam's sessions: picking one fills the times. */
+  sessions?: Session[];
   save: (paper: PaperInput) => Promise<unknown>;
 }
 
@@ -71,6 +74,30 @@ export interface PaperDrawerData {
               (ngModelChange)="patch({ date: $event || null })"
             />
           </ui-form-field>
+          @if (data.sessions?.length) {
+            <div class="sm:col-span-3" role="group" aria-label="Session">
+              <span class="mb-1.5 block text-sm font-medium text-fg">Session</span>
+              <div class="flex flex-wrap gap-2">
+                @for (x of data.sessions; track x.name) {
+                  @let on = p().start_time === x.start && p().end_time === x.end;
+                  <button
+                    type="button"
+                    class="rounded-full border px-3 py-1 text-sm transition-colors"
+                    [class]="
+                      on
+                        ? 'border-primary-600 bg-primary-600 text-white'
+                        : 'border-border bg-surface text-fg hover:bg-surface-2'
+                    "
+                    [attr.aria-pressed]="on"
+                    (click)="patch({ start_time: x.start, end_time: x.end })"
+                  >
+                    {{ x.name }}
+                    <span class="tabular-nums opacity-75">{{ x.start }}–{{ x.end }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+          }
           <ui-form-field label="Starts" for="pp-start">
             <input
               uiInput

@@ -30,10 +30,14 @@ import {
   UiSkeleton,
   UiStepper,
   UiTabs,
+  UiIcon,
 } from '../../../shared/ui';
 import { ExamDrawer, type ExamDrawerData } from '../components/exam.drawer';
 import { APPROVE, MANAGE, RESULTS } from '../data-access/exams.perms';
 import { PaperDrawer, type PaperDrawerData } from '../components/paper.drawer';
+import { InvigilationPanel } from '../components/invigilation.panel';
+import { SeatingPanel } from '../components/seating.panel';
+import { CHECK_LABEL, type DateSheetCheck } from '../data-access/seating.models';
 import { ExamsApi } from '../data-access/exams.api';
 import {
   EXAM_ERRORS,
@@ -82,7 +86,10 @@ const toInput = (p: Paper): PaperInput => ({
     UiButton,
     UiCard,
     UiEmptyState,
+    UiIcon,
     UiPageHeader,
+    SeatingPanel,
+    InvigilationPanel,
     UiSelect,
     UiSkeleton,
     UiStepper,
@@ -92,6 +99,7 @@ const toInput = (p: Paper): PaperInput => ({
   template: `
     @let e = exam();
     <ui-page-header
+      class="print:hidden"
       [title]="e?.name ?? 'Exam'"
       [description]="
         e
@@ -131,7 +139,7 @@ const toInput = (p: Paper): PaperInput => ({
       <ui-card class="mb-4"><ui-skeleton class="h-20 w-full" /></ui-card>
       <ui-card><ui-skeleton class="h-72 w-full" /></ui-card>
     } @else {
-      <ui-card class="mb-4">
+      <ui-card class="mb-4 print:hidden">
         <ui-stepper [steps]="steps" [active]="stepIndex()" label="Exam stage" />
         <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-border pt-4">
           <p class="min-w-0 flex-1 text-sm text-fg-muted">
@@ -186,9 +194,60 @@ const toInput = (p: Paper): PaperInput => ({
         </div>
       </ui-card>
 
-      <ui-tabs [tabs]="tabs()" [active]="tab()" (activeChange)="tab.set($event)" class="mb-4" />
+      <ui-tabs
+        [tabs]="tabs()"
+        [active]="tab()"
+        (activeChange)="tab.set($event)"
+        class="mb-4 print:hidden"
+      />
 
       @if (tab() === 'sheet') {
+        @let ck = checks();
+        @if (ck.length || (e.status !== 'draft' && canEditSheet())) {
+          <ui-card class="mb-4">
+            <div class="flex flex-wrap items-start gap-3">
+              <div class="min-w-0 flex-1">
+                <h2 class="text-base font-semibold text-fg">
+                  @if (ck.length) {
+                    {{ ck.length }} {{ ck.length === 1 ? 'thing' : 'things' }} to check
+                  } @else {
+                    Date sheet looks good
+                  }
+                </h2>
+                @if (e.date_sheet_published_at) {
+                  <p class="text-sm text-fg-muted">
+                    Families were told on {{ e.date_sheet_published_at | date: 'MMM d, y' }}.
+                  </p>
+                }
+              </div>
+              @if (e.status !== 'draft' && canEditSheet()) {
+                <button
+                  uiButton
+                  variant="outline"
+                  size="sm"
+                  icon="send"
+                  [loading]="notifying()"
+                  (click)="notifyFamilies()"
+                >
+                  Send to families
+                </button>
+              }
+            </div>
+            @if (ck.length) {
+              <ul class="mt-3 space-y-1.5">
+                @for (c of ck; track $index) {
+                  <li class="flex items-start gap-2 text-sm">
+                    <ui-icon name="warning" [size]="16" class="mt-0.5 shrink-0 text-warning" />
+                    <span
+                      ><span class="font-medium text-fg">{{ checkLabel[c.kind] }}:</span>
+                      <span class="text-fg-muted"> {{ c.message }}</span></span
+                    >
+                  </li>
+                }
+              </ul>
+            }
+          </ui-card>
+        }
         @if (!e.class_list.length) {
           <ui-card>
             <ui-empty-state
@@ -316,6 +375,15 @@ const toInput = (p: Paper): PaperInput => ({
             }
           </ui-card>
         }
+      } @else if (tab() === 'seating') {
+        <app-seating-panel [exam]="e" [lookups]="lookupSig()" [canManage]="canManage" />
+      } @else if (tab() === 'invigilation') {
+        <app-invigilation-panel
+          [exam]="e"
+          [lookups]="lookupSig()"
+          [canManage]="canManage"
+          (changed)="reloadQuiet()"
+        />
       } @else {
         @let m = matrix();
         @let n = counts();
@@ -468,8 +536,62 @@ export class ExamPage {
   protected readonly counts = computed(() => sheetCounts(this.exam()?.sheets ?? []));
   protected readonly tabs = computed<TabItem[]>(() => [
     { id: 'sheet', label: 'Date sheet', count: this.exam()?.papers },
+    { id: 'seating', label: 'Seating' },
+    { id: 'invigilation', label: 'Invigilation' },
     { id: 'marks', label: 'Mark sheets', count: this.exam()?.sheets.length },
   ]);
+  protected readonly checkLabel = CHECK_LABEL;
+  protected readonly checks = signal<DateSheetCheck[]>([]);
+  protected readonly notifying = signal(false);
+  protected readonly lookupSig = signal<Lookups | null>(null);
+  protected readonly canManage = this.auth.canAny(MANAGE);
+
+  private readonly loadChecks = effect(() => {
+    const e = this.exam();
+    if (!e || !this.canManage) return;
+    untracked(() => void this.refreshChecks(e.id));
+  });
+
+  private async refreshChecks(id: string): Promise<void> {
+    try {
+      const list = await firstValueFrom(this.api.dateSheetChecks(id));
+      if (this.exam()?.id === id) this.checks.set(list);
+    } catch {
+      this.checks.set([]);
+    }
+  }
+
+  /** Reloads the exam without the skeleton (after the roster rewrote invigilators). */
+  protected async reloadQuiet(): Promise<void> {
+    try {
+      this.exam.set(await firstValueFrom(this.api.get(this.id())));
+    } catch {
+      /* the page keeps what it has */
+    }
+  }
+
+  protected async notifyFamilies(): Promise<void> {
+    const ok = await this.dialogs.confirm({
+      title: 'Send the date sheet to families?',
+      message:
+        'Every family with a child in this exam gets the date sheet in the app and by email.',
+      confirmText: 'Send',
+    });
+    if (!ok) return;
+    this.notifying.set(true);
+    try {
+      const r = await firstValueFrom(this.api.notifyDateSheet(this.exam()!.id));
+      this.toast.success(
+        'Date sheet sent',
+        `${r.students} ${r.students === 1 ? 'student' : 'students'}' families told.`,
+      );
+    } catch (err) {
+      const p = toProblem(err);
+      this.toast.error("Couldn't send the date sheet", EXAM_ERRORS[p.code] ?? p.detail);
+    } finally {
+      this.notifying.set(false);
+    }
+  }
   protected readonly canEditSheet = computed(() => {
     const e = this.exam();
     return (
@@ -502,6 +624,7 @@ export class ExamPage {
   private async ensureLookups(): Promise<Lookups> {
     const e = this.exam()!;
     this.lookups ??= await firstValueFrom(this.api.lookups(e.branch_id, e.academic_year_id));
+    this.lookupSig.set(this.lookups);
     return this.lookups;
   }
 
@@ -629,6 +752,7 @@ export class ExamPage {
         PaperDrawer,
         {
           lookups: this.lookups!,
+          sessions: e.sessions,
           title,
           paper,
           hasMarks,

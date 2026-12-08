@@ -1,5 +1,6 @@
 /** Mirrors the backend M10 exams API (`/exams/*`, 2.3). Marks are JSON numbers with at most two decimals. */
 
+import type { Session } from './seating.models';
 import type { BadgeTone } from '../../../shared/ui';
 
 export interface Band {
@@ -118,6 +119,8 @@ export interface ExamSummary {
   classes: number;
   papers: number;
   updated_at: string;
+  /** When families were first sent the date sheet (E3). */
+  date_sheet_published_at?: string | null;
 }
 
 export interface Component {
@@ -189,6 +192,7 @@ export interface ExamDetail extends ExamSummary {
   paper_list: Paper[];
   sheets: SheetProgress[];
   transitions: ExamStatus[];
+  sessions: Session[];
 }
 
 export interface ExamInput {
@@ -202,6 +206,7 @@ export interface ExamInput {
   grading_scale_id: string | null;
   block_defaulters: boolean;
   marks_due_on?: string | null;
+  sessions?: Session[];
   class_ids: string[];
   with_papers?: boolean;
 }

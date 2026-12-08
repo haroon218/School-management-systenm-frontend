@@ -488,3 +488,25 @@ export interface Incident {
   resolution: string;
   actions: { id: string; action: string; details: string; starts_on: string; ends_on: string }[];
 }
+
+/** One paper on a child's date sheet (E3). */
+export interface MyPaper {
+  subject: string;
+  date: string | null;
+  start: string;
+  end: string;
+  room: string;
+}
+
+/** A published date sheet with the child's seat (seat_no 0 = not seated yet). */
+export interface MyExam {
+  id: string;
+  name: string;
+  status: string;
+  start_date: string | null;
+  end_date: string | null;
+  class_name: string;
+  seat_no: number;
+  seat_room: string;
+  papers: MyPaper[];
+}

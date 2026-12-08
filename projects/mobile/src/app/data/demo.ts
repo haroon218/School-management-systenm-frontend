@@ -20,6 +20,7 @@ import type {
   MyHomework,
   MyHomeworkSummary,
   MyMaterial,
+  MyExam,
   MyResult,
   MyTimetable,
   Notice,
@@ -514,6 +515,35 @@ export class FamilyDemo {
         })),
       },
     };
+  }
+
+  /** Each child has the coming mid-term date sheet; Ahmed is seated, Ayesha not yet. */
+  exams(studentId: string): MyExam[] {
+    const k = this.kid(studentId);
+    const subjects =
+      studentId === 'stu-1'
+        ? ['English', 'Mathematics', 'Urdu', 'Science']
+        : ['English', 'Mathematics', 'Urdu', 'Science', 'Social Studies'];
+    const seated = studentId === 'stu-1';
+    return [
+      {
+        id: 'ex-mid-' + studentId,
+        name: 'Mid-term examination',
+        status: 'scheduled',
+        start_date: day(7),
+        end_date: day(7 + subjects.length - 1),
+        class_name: `${k.class_name} ${k.section_name}`,
+        seat_no: seated ? 14 : 0,
+        seat_room: seated ? 'Assembly Hall' : '',
+        papers: subjects.map((subject, i) => ({
+          subject,
+          date: day(7 + i),
+          start: '09:00',
+          end: '11:00',
+          room: seated ? 'Assembly Hall' : 'Room 12',
+        })),
+      },
+    ];
   }
 
   results(studentId: string): MyResult[] {

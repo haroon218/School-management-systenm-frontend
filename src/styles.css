@@ -123,7 +123,8 @@
   app-topbar,
   app-account-banner,
   app-platform-notices,
-  app-notification-bell {
+  app-notification-bell,
+  ui-toaster {
     display: none !important;
   }
   html,

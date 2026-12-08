@@ -9,6 +9,13 @@ import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import { ExamsDemoBackend } from './exams.demo';
 import { markTemplateCsv } from './exams.models';
 import type {
+  DateSheetCheck,
+  Roster,
+  Seating,
+  SeatingOptions,
+  SeatingRoomInput,
+} from './seating.models';
+import type {
   AssessmentType,
   ExamDetail,
   ExamInput,
@@ -251,6 +258,63 @@ export class ExamsApi {
       this.demo((d) => d.returnSheet(paperId, sectionId, reason)) ??
       this.req<MarkSheet>('POST', `/exams/papers/${paperId}/sections/${sectionId}/return`, {
         reason,
+      })
+    );
+  }
+
+  // ── Date sheet checks, seating and invigilation (E3) ──
+
+  dateSheetChecks(id: string): Observable<DateSheetCheck[]> {
+    return (
+      this.demo((d) => d.dateSheetChecks(id)) ??
+      this.req<DateSheetCheck[]>('GET', `/exams/${id}/date-sheet/checks`)
+    );
+  }
+
+  /** Re-sends the date sheet to families (once a day). */
+  notifyDateSheet(id: string): Observable<{ students: number }> {
+    return (
+      this.demo((d) => d.notifyDateSheet(id)) ??
+      this.req<{ students: number }>('POST', `/exams/${id}/date-sheet/notify`)
+    );
+  }
+
+  seating(id: string): Observable<Seating> {
+    return this.demo((d) => d.seating(id)) ?? this.req<Seating>('GET', `/exams/${id}/seating`);
+  }
+
+  saveSeatingRooms(id: string, rooms: SeatingRoomInput[]): Observable<Seating> {
+    return (
+      this.demo((d) => d.saveSeatingRooms(id, rooms)) ??
+      this.req<Seating>('PUT', `/exams/${id}/seating/rooms`, { rooms })
+    );
+  }
+
+  generateSeating(id: string, options: SeatingOptions): Observable<Seating> {
+    return (
+      this.demo((d) => d.generateSeating(id, options)) ??
+      this.req<Seating>('POST', `/exams/${id}/seating/generate`, options)
+    );
+  }
+
+  clearSeating(id: string): Observable<Seating> {
+    return (
+      this.demo((d) => d.clearSeating(id)) ?? this.req<Seating>('DELETE', `/exams/${id}/seating`)
+    );
+  }
+
+  invigilation(id: string): Observable<Roster> {
+    return (
+      this.demo((d) => d.invigilation(id)) ?? this.req<Roster>('GET', `/exams/${id}/invigilation`)
+    );
+  }
+
+  autoInvigilate(id: string, staffIds: string[], perRoom: number): Observable<Roster> {
+    return (
+      this.demo((d) => d.autoInvigilate(id, staffIds, perRoom)) ??
+      this.req<Roster>('POST', `/exams/${id}/invigilation/auto`, {
+        staff_ids: staffIds,
+        per_room: perRoom,
       })
     );
   }

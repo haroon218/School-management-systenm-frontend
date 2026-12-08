@@ -27,6 +27,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/timetable.page').then((m) => m.TimetablePage),
       },
       {
+        path: 'home/exams',
+        loadComponent: () => import('./pages/exams.page').then((m) => m.ExamsPage),
+      },
+      {
         path: 'home/results',
         loadComponent: () => import('./pages/results.page').then((m) => m.ResultsPage),
       },
