@@ -3,6 +3,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { toProblem } from '../../../core/http/api.models';
+import { type BankRemark, suggestRemarks } from '../data-access/cards.models';
 import { UiBadge, UiButton, UiDrawerShell, UiFormField, UiInput } from '../../../shared/ui';
 import {
   OUTCOME,
@@ -22,6 +23,8 @@ export interface ResultDrawerData {
   save: (input: RemarksInput) => Promise<StudentResult>;
   /** Opens the printable report card; the drawer closes first. */
   openCard: (id: string) => void;
+  /** Ready-made remarks, suggested by the result's percentage (E7). */
+  bank?: BankRemark[];
 }
 
 /** One student's result: subject marks, ranks, and the teacher's and principal's remarks. */
@@ -125,24 +128,54 @@ export interface ResultDrawerData {
             id="rs-teacher"
             name="teacher"
             rows="3"
-            maxlength="1000"
+            maxlength="500"
             [disabled]="data.locked || !data.canTeacher"
             [ngModel]="teacher()"
             (ngModelChange)="teacher.set($event)"
           ></textarea>
         </ui-form-field>
+        @if (!data.locked && data.canTeacher && suggest('teacher').length) {
+          <p class="-mt-2 flex flex-wrap gap-1.5" [attr.aria-label]="'Suggested remarks'">
+            @for (b of suggest('teacher'); track b.id) {
+              <button
+                type="button"
+                class="max-w-full truncate rounded-full border border-border px-2.5 py-0.5 text-left text-xs text-fg-muted hover:bg-surface-2 hover:text-fg"
+                [title]="b.body"
+                (click)="teacher.set(b.body)"
+              >
+                {{ b.body }}
+              </button>
+            }
+          </p>
+        }
+
         <ui-form-field label="Principal’s remarks" for="rs-principal">
           <textarea
             uiInput
             id="rs-principal"
             name="principal"
             rows="3"
-            maxlength="1000"
+            maxlength="500"
             [disabled]="data.locked || !data.canPrincipal"
             [ngModel]="principal()"
             (ngModelChange)="principal.set($event)"
           ></textarea>
         </ui-form-field>
+        @if (!data.locked && data.canPrincipal && suggest('principal').length) {
+          <p class="-mt-2 flex flex-wrap gap-1.5" [attr.aria-label]="'Suggested remarks'">
+            @for (b of suggest('principal'); track b.id) {
+              <button
+                type="button"
+                class="max-w-full truncate rounded-full border border-border px-2.5 py-0.5 text-left text-xs text-fg-muted hover:bg-surface-2 hover:text-fg"
+                [title]="b.body"
+                (click)="principal.set(b.body)"
+              >
+                {{ b.body }}
+              </button>
+            }
+          </p>
+        }
+
         @if (error(); as e) {
           <p role="alert" class="text-sm text-danger">{{ e }}</p>
         }
@@ -175,6 +208,10 @@ export class ResultDrawer {
   protected readonly teacher = signal(this.data.result.teacher_remarks);
   protected readonly principal = signal(this.data.result.principal_remarks);
   protected readonly saving = signal(false);
+
+  protected suggest(kind: 'teacher' | 'principal'): BankRemark[] {
+    return suggestRemarks(this.data.bank ?? [], this.data.result.percentage, kind).slice(0, 3);
+  }
   protected readonly error = signal<string | null>(null);
 
   protected card(): void {

@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { catchError, firstValueFrom, type Observable, of } from 'rxjs';
 import { toProblem } from '../../../core/http/api.models';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
@@ -39,6 +40,7 @@ import { type IdName, RULE_ERRORS, ruleSummary, type RuleSet } from '../data-acc
     FormsModule,
     HasPermissionDirective,
     NgTemplateOutlet,
+    RouterLink,
     UiBadge,
     UiButton,
     UiCard,
@@ -54,7 +56,11 @@ import { type IdName, RULE_ERRORS, ruleSummary, type RuleSet } from '../data-acc
       title="Grading setup"
       description="Grading scales, result rules and assessment types, shared by every branch."
       [breadcrumbs]="[{ label: 'Exams', link: '/exams' }, { label: 'Grading setup' }]"
-    />
+    >
+      <a uiButton variant="outline" icon="file-text" routerLink="/exams/report-card-design">
+        Report card design
+      </a>
+    </ui-page-header>
 
     @if (error(); as err) {
       <ui-card>

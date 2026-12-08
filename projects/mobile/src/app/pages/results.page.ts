@@ -86,6 +86,9 @@ import { OUTCOME } from '../data/labels';
                   @if (r.grade) {
                     <span class="grade">Grade {{ r.grade }}</span>
                   }
+                  @if (r.acknowledged_at === null) {
+                    <span class="m-pill tone-warning">Please acknowledge</span>
+                  }
                 </span>
               </span>
               <ion-icon class="go" name="chevron-forward" aria-hidden="true" />

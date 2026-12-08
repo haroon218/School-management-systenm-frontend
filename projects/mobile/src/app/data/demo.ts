@@ -486,6 +486,8 @@ export class FamilyDemo {
       result: 'pass' as const,
       section_rank: rank,
       published_at: published,
+      // The older result was acknowledged already; the latest one waits for the family.
+      acknowledged_at: id === 'res-2' ? published : (null as string | null),
       detail: {
         id,
         full_name: k.full_name,
@@ -502,6 +504,8 @@ export class FamilyDemo {
         teacher_remarks: `${k.full_name.split(' ')[0]} works hard and takes part in class.`,
         principal_remarks: '',
         published_at: published,
+        acknowledged_at: id === 'res-2' ? published : (null as string | null),
+        ack_comment: '',
         subjects: subjects.map(([name, marks, g], i) => ({
           subject_id: `${id}-s${i}`,
           subject_name: name,
@@ -557,6 +561,17 @@ export class FamilyDemo {
     const r = this.resultList.find((x) => x.id === id);
     if (!r) throw fail(404, 'not_found', 'Result not found.');
     return r.detail;
+  }
+
+  acknowledgeResult(id: string, comment: string): { acknowledged_at: string; comment: string } {
+    const r = this.resultList.find((x) => x.id === id);
+    if (!r) throw fail(404, 'not_found', 'Result not found.');
+    if (comment.trim().length > 500)
+      throw fail(422, 'validation', 'Keep the note under 500 characters.');
+    const at = new Date().toISOString();
+    r.acknowledged_at = at;
+    r.detail = { ...r.detail, acknowledged_at: at, ack_comment: comment.trim() };
+    return { acknowledged_at: at, comment: comment.trim() };
   }
 
   private readonly hw: (MyHomework & { student_id: string })[] = [

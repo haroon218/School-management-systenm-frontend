@@ -10,6 +10,8 @@ import {
   IonToolbar,
   ToastController,
 } from '@ionic/angular';
+import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ErrorState, LoadingState } from '../components/states';
 import { Ring } from '../components/ui';
@@ -23,7 +25,9 @@ import { OUTCOME } from '../data/labels';
 @Component({
   selector: 'm-result-page',
   imports: [
+    DatePipe,
     ErrorState,
+    FormsModule,
     IonBackButton,
     IonButton,
     IonButtons,
@@ -120,6 +124,39 @@ import { OUTCOME } from '../data/labels';
             </blockquote>
           }
         }
+        <div class="m-section"><h3>Report card</h3></div>
+        @if (r.acknowledged_at) {
+          <p class="acked tone-success m-rise" data-testid="result-acknowledged">
+            <ion-icon name="checkmark-circle" aria-hidden="true" />
+            <span>
+              You told the school you’ve seen this on {{ r.acknowledged_at | date: 'd MMM y' }}.
+              @if (r.ack_comment) {
+                <span class="note">“{{ r.ack_comment }}”</span>
+              }
+            </span>
+          </p>
+        } @else {
+          <div class="m-card ask m-rise">
+            <p>Let the school know you’ve seen this report card.</p>
+            <label for="ack-note">Note for the school (optional)</label>
+            <textarea
+              id="ack-note"
+              rows="3"
+              maxlength="500"
+              placeholder="e.g. Thank you. We will work on Urdu at home."
+              [(ngModel)]="note"
+            ></textarea>
+            <ion-button
+              expand="block"
+              class="m-cta"
+              data-testid="acknowledge-result"
+              [disabled]="acking()"
+              (click)="acknowledge(r)"
+            >
+              I’ve seen this report card
+            </ion-button>
+          </div>
+        }
         @if (!demo()) {
           <div class="ion-padding">
             <ion-button expand="block" class="m-cta" [disabled]="opening()" (click)="openCard()">
@@ -145,6 +182,8 @@ export class ResultPage implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly opening = signal(false);
   protected readonly outcome = OUTCOME;
+  protected readonly acking = signal(false);
+  protected note = '';
 
   ngOnInit(): void {
     void this.load();
@@ -156,6 +195,28 @@ export class ResultPage implements OnInit {
       this.result.set(await firstValueFrom(this.api.result(this.id())));
     } catch (e) {
       this.error.set(problemText(e));
+    }
+  }
+
+  protected async acknowledge(r: StudentResult): Promise<void> {
+    this.acking.set(true);
+    try {
+      const a = await firstValueFrom(this.api.acknowledgeResult(r.id, this.note.trim()));
+      this.result.set({ ...r, acknowledged_at: a.acknowledged_at, ack_comment: a.comment });
+      const t = await this.toast.create({
+        message: 'Thank you — the school can see it.',
+        duration: 2500,
+      });
+      await t.present();
+    } catch (e) {
+      const t = await this.toast.create({
+        message: problemText(e),
+        duration: 3000,
+        color: 'danger',
+      });
+      await t.present();
+    } finally {
+      this.acking.set(false);
     }
   }
 

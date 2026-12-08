@@ -26,6 +26,13 @@ const routes: Routes = [
     loadComponent: () => import('./pages/setup.page').then((m) => m.ExamsSetupPage),
   },
   {
+    path: 'report-card-design',
+    title: 'Report card design',
+    canMatch: [permissionGuard],
+    data: { permissions: SETUP_VIEW },
+    loadComponent: () => import('./pages/card-design.page').then((m) => m.CardDesignPage),
+  },
+  {
     path: 'combined',
     title: 'Combined results',
     canMatch: [permissionGuard],

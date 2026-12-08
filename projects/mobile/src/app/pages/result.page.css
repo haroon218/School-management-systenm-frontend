@@ -99,3 +99,55 @@
 .pad {
   height: 24px;
 }
+
+.ask {
+  margin: 0 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ask p {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--fg-muted);
+}
+.ask label {
+  font-size: 13px;
+  font-weight: 650;
+}
+.ask textarea {
+  font: inherit;
+  font-size: 15.5px;
+  color: var(--fg);
+  background: var(--surface-2);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  resize: vertical;
+}
+.ask textarea:focus {
+  outline: none;
+  border-color: var(--ion-color-primary);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--ion-color-primary) 16%, transparent);
+}
+.acked {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 16px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  font-weight: 650;
+  background: var(--chip-bg);
+  color: var(--chip-fg);
+}
+.acked ion-icon {
+  font-size: 22px;
+  flex-shrink: 0;
+}
+.acked .note {
+  display: block;
+  margin-top: 4px;
+  font-weight: 500;
+}

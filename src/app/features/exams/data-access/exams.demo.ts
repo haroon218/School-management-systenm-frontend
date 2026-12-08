@@ -12,6 +12,20 @@ import {
 import type { AdmitCards, AdmitFilter } from './admit.models';
 import type { Analysis, AnalysisFilter } from './analysis.models';
 import { analyzeDemo, compareDemo, gradeOrder } from './analysis.demo';
+import {
+  type BankRemark,
+  type BankRemarkInput,
+  bankErrors,
+  BUILTIN_LAYOUT,
+  type BulkRemarkRow,
+  type CardLayout,
+  DEFAULT_SIGNATURES,
+  type Layout,
+  layoutErrors,
+  type LayoutInput,
+  layoutPayload,
+  toLayoutInput,
+} from './cards.models';
 import type { CandidateInput, CandidateList, ExamKind, PoolStudent } from './reexam.models';
 import {
   type AssessmentCode,
@@ -44,6 +58,7 @@ import {
   percent,
   type ScaleInput,
   type SheetProgress,
+  sortBands,
   type SheetStatus,
   type StudentMark,
   type TypeInput,
@@ -777,6 +792,198 @@ export class ExamsDemoBackend {
     if (!s) throw fail(404, 'not_found', 'Rule set not found.');
     if (s.is_default) throw fail(409, 'default_rule_set', "The default rules can't be deleted.");
     this.ruleSets = this.ruleSets.filter((x) => x.id !== id);
+  }
+
+  // ── Report card designer (E7) ──
+
+  private layouts: Layout[] = [
+    {
+      ...toLayoutInput(null),
+      id: 'rcl-std',
+      name: 'Standard',
+      is_default: true,
+      updated_at: '2026-04-01T09:00:00Z',
+    },
+    {
+      ...toLayoutInput(null),
+      id: 'rcl-junior',
+      name: 'Junior school',
+      blocks: [
+        'marks',
+        'summary',
+        'rank',
+        'attendance',
+        'graph',
+        'graded',
+        'co_scholastic',
+        'remarks',
+        'grade_key',
+        'signatures',
+      ],
+      footer_note: 'Please sign and return the acknowledgement in the parent app.',
+      class_level_ids: ['lvl-junior'],
+      updated_at: '2026-04-01T09:00:00Z',
+    },
+  ];
+
+  private bank: BankRemark[] = [
+    {
+      id: 'rb-1',
+      body: 'Outstanding work this term. Keep it up!',
+      kind: 'both',
+      min_percent: 90,
+      max_percent: 100,
+    },
+    {
+      id: 'rb-2',
+      body: 'Very good progress; reads and writes with confidence.',
+      kind: 'teacher',
+      min_percent: 75,
+      max_percent: 89.99,
+    },
+    {
+      id: 'rb-3',
+      body: 'Good effort. More practice in weaker subjects will help.',
+      kind: 'teacher',
+      min_percent: 50,
+      max_percent: 74.99,
+    },
+    {
+      id: 'rb-4',
+      body: 'Needs regular practice at home; please meet the class teacher.',
+      kind: 'both',
+      min_percent: 0,
+      max_percent: 49.99,
+    },
+    {
+      id: 'rb-5',
+      body: 'Well done. We are proud of your achievement.',
+      kind: 'principal',
+      min_percent: 80,
+      max_percent: 100,
+    },
+  ];
+
+  private issueDates = new Map<string, string | null>();
+
+  listLayouts(): Layout[] {
+    return this.layouts;
+  }
+
+  saveLayout(id: string | null, input: LayoutInput): Layout {
+    const errs = Object.values(layoutErrors(input));
+    if (errs.length) throw fail(422, 'validation', errs[0]!);
+    const f = layoutPayload(input);
+    if (this.layouts.some((l) => l.id !== id && l.name.toLowerCase() === f.name.toLowerCase()))
+      throw fail(422, 'name_taken', 'Another layout has this name.');
+    const cur = id ? this.layouts.find((l) => l.id === id) : undefined;
+    if (id && !cur) throw fail(404, 'not_found', 'Report card layout not found.');
+    if (!id && this.layouts.length >= 20)
+      throw fail(409, 'too_many_layouts', 'A school can have up to 20 report card layouts.');
+    if (cur?.is_default && !f.is_default)
+      throw fail(409, 'default_layout', 'Make another layout the default instead.');
+    const isDefault = f.is_default || !this.layouts.length;
+    const next: Layout = {
+      ...f,
+      id: id ?? this.id('rcl'),
+      is_default: isDefault,
+      blocks: [...new Set(f.blocks)],
+      signatures:
+        f.blocks.includes('signatures') && !f.signatures.length
+          ? [...DEFAULT_SIGNATURES]
+          : f.signatures,
+      class_level_ids: [...new Set(f.class_level_ids)],
+      updated_at: new Date().toISOString(),
+    };
+    this.layouts = this.layouts.map((l) => ({
+      ...l,
+      is_default: isDefault ? false : l.is_default,
+      class_level_ids: l.class_level_ids.filter((x) => !next.class_level_ids.includes(x)),
+    }));
+    this.layouts = cur
+      ? this.layouts.map((l) => (l.id === id ? next : l))
+      : [...this.layouts, next];
+    return next;
+  }
+
+  deleteLayout(id: string): void {
+    const l = this.layouts.find((x) => x.id === id);
+    if (!l) throw fail(404, 'not_found', 'Report card layout not found.');
+    if (l.is_default) throw fail(409, 'default_layout', "The default layout can't be deleted.");
+    this.layouts = this.layouts.filter((x) => x.id !== id);
+  }
+
+  /** Every demo class is in the junior level. */
+  private layoutFor(): CardLayout {
+    const l =
+      this.layouts.find((x) => x.class_level_ids.includes('lvl-junior')) ??
+      this.layouts.find((x) => x.is_default);
+    return l
+      ? {
+          id: l.id,
+          name: l.name,
+          blocks: l.blocks,
+          heading: l.heading,
+          footer_note: l.footer_note,
+          signatures: l.signatures,
+        }
+      : BUILTIN_LAYOUT;
+  }
+
+  remarkBank(): BankRemark[] {
+    return [...this.bank].sort(
+      (a, b) =>
+        b.max_percent - a.max_percent ||
+        b.min_percent - a.min_percent ||
+        a.body.localeCompare(b.body),
+    );
+  }
+
+  saveBankRemark(id: string | null, input: BankRemarkInput): BankRemark {
+    const errs = Object.values(bankErrors(input));
+    if (errs.length) throw fail(422, 'validation', errs[0]!);
+    if (id && !this.bank.some((b) => b.id === id))
+      throw fail(404, 'not_found', 'Remark not found.');
+    if (!id && this.bank.length >= 300)
+      throw fail(409, 'too_many_remarks', 'The remarks bank holds up to 300 remarks.');
+    const next: BankRemark = { ...input, body: input.body.trim(), id: id ?? this.id('rb') };
+    this.bank = id ? this.bank.map((b) => (b.id === id ? next : b)) : [...this.bank, next];
+    return next;
+  }
+
+  deleteBankRemark(id: string): void {
+    if (!this.bank.some((b) => b.id === id)) throw fail(404, 'not_found', 'Remark not found.');
+    this.bank = this.bank.filter((b) => b.id !== id);
+  }
+
+  bulkRemarks(items: BulkRemarkRow[]): { updated: number } {
+    if (!items.length || items.length > 300)
+      throw fail(422, 'validation', 'Send between 1 and 300 remarks.');
+    const found = items.map((it) => ({ it, ...this.findResult(it.result_id) }));
+    for (const { status, it } of found) {
+      if (status === 'locked') throw fail(409, 'results_locked', 'These results are locked.');
+      for (const v of [it.teacher_remarks, it.principal_remarks])
+        if (v != null && v.trim().length > 500)
+          throw fail(422, 'validation', 'Keep remarks under 500 characters.');
+    }
+    let updated = 0;
+    for (const { it, r } of found) {
+      const t = it.teacher_remarks?.trim() ?? r.teacher_remarks;
+      const pr = it.principal_remarks?.trim() ?? r.principal_remarks;
+      if (t !== r.teacher_remarks || pr !== r.principal_remarks) updated++;
+      r.teacher_remarks = t;
+      r.principal_remarks = pr;
+    }
+    return { updated };
+  }
+
+  setIssueDate(source: string, date: string | null): { issue_date: string | null } {
+    if (!this.exams.some((e) => e.id === source) && !this.aggs.some((a) => a.id === source))
+      throw fail(404, 'not_found', 'Exam not found.');
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date))
+      throw fail(422, 'validation', 'Enter a date as YYYY-MM-DD.');
+    this.issueDates.set(source, date || null);
+    return { issue_date: date || null };
   }
 
   listTypes(): AssessmentType[] {
@@ -1951,6 +2158,7 @@ export class ExamsDemoBackend {
       sections: classIds.flatMap((c) => sectionsOf(c).map((s) => ({ ...s, class_id: c }))),
       ...resultStats(results),
       results,
+      report_issue_date: this.issueDates.get(id) ?? null,
     };
   }
 
@@ -2411,6 +2619,17 @@ export class ExamsDemoBackend {
       co_scholastic: ExamsDemoBackend.CO_AREAS.filter((a) => co[a]).map((a) => ({
         area: a,
         grade: co[a],
+      })),
+      achievements: [],
+      layout: this.layoutFor(),
+      issued_on: this.issueDates.get(source) ?? r.published_at?.slice(0, 10) ?? null,
+      grade_key: sortBands(
+        this.bands(exam?.grading_scale_id ?? agg?.grading_scale_id ?? '').bands,
+      ).map((b) => ({
+        grade: b.grade,
+        min_percent: b.min_percent,
+        max_percent: b.max_percent,
+        remark: b.remark,
       })),
     };
   }

@@ -127,6 +127,19 @@ export class FamilyApi {
     );
   }
 
+  /** Tell the school the family has seen a published report card (with an optional note). */
+  acknowledgeResult(
+    id: string,
+    comment: string,
+  ): Observable<{ acknowledged_at: string; comment: string }> {
+    return (
+      this.demo((d) => d.acknowledgeResult(id, comment)) ??
+      this.post<{ acknowledged_at: string; comment: string }>(`/my/results/${id}/acknowledge`, {
+        comment,
+      })
+    );
+  }
+
   result(id: string): Observable<StudentResult> {
     return this.demo((d) => d.result(id)) ?? this.get<StudentResult>(`/my/results/${id}`);
   }

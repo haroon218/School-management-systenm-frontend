@@ -125,4 +125,17 @@ describe('FamilyDemo', () => {
     expect(d.unread().notifications).toBe(0);
     expect(code(() => d.readNotification('nope'))).toBe('not_found');
   });
+
+  it('lets a family acknowledge a published report card with a note', () => {
+    const d = new FamilyDemo();
+    const [latest, older] = d.results('stu-1');
+    expect(latest!.acknowledged_at).toBeNull();
+    expect(older!.acknowledged_at).toBeTruthy();
+    expect(code(() => d.acknowledgeResult(latest!.id, 'x'.repeat(501)))).toBe('validation');
+    const a = d.acknowledgeResult(latest!.id, ' Thank you. ');
+    expect(a.comment).toBe('Thank you.');
+    expect(d.results('stu-1')[0]!.acknowledged_at).toBe(a.acknowledged_at);
+    expect(d.result(latest!.id)).toMatchObject({ ack_comment: 'Thank you.' });
+    expect(code(() => d.acknowledgeResult('nope', ''))).toBe('not_found');
+  });
 });

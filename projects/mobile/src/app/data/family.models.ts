@@ -171,6 +171,8 @@ export interface MyResult {
   result: ResultOutcome;
   section_rank: number | null;
   published_at: string;
+  /** When a guardian confirmed seeing the report card. */
+  acknowledged_at?: string | null;
 }
 
 export interface ResultSubject {
@@ -203,6 +205,9 @@ export interface StudentResult {
   principal_remarks: string;
   published_at: string | null;
   subjects: ResultSubject[];
+  /** When a guardian confirmed seeing the report card, and their note for the school. */
+  acknowledged_at?: string | null;
+  ack_comment?: string;
 }
 
 export type WorkStatus = 'pending' | 'missing' | 'submitted' | 'late' | 'graded' | 'returned';

@@ -1,6 +1,7 @@
 /** Mirrors the backend M10 results API (2.4, D036/D037): results, aggregations, report cards, co-scholastic grades. */
 
 import type { BadgeTone } from '../../../shared/ui';
+import type { CardLayout } from './cards.models';
 import { type Band, gradeFor, type IdName, percent } from './exams.models';
 
 export type ResultOutcome = 'pass' | 'fail' | 'compartment' | 'withheld';
@@ -53,6 +54,9 @@ export interface StudentResult {
   principal_remarks: string;
   published_at: string | null;
   subjects: ResultSubject[];
+  /** When a guardian confirmed seeing the report card, and their note (E7). */
+  acknowledged_at?: string | null;
+  ack_comment?: string;
 }
 
 export interface ResultStats {
@@ -64,6 +68,8 @@ export interface ResultStats {
   pass_rate: number;
   average: number;
   highest: number;
+  /** Report cards a guardian has acknowledged (E7). */
+  acknowledged?: number;
 }
 
 export interface SubjectStat {
@@ -93,6 +99,8 @@ export interface ResultSheet {
   stats: ResultStats;
   subjects: SubjectStat[];
   results: StudentResult[];
+  /** Printed on report cards; null = each result's publish date (E7). */
+  report_issue_date?: string | null;
 }
 
 export interface RemarksInput {
@@ -116,6 +124,8 @@ export interface Aggregation {
   computed_at: string | null;
   published_at: string | null;
   updated_at: string;
+  /** Printed on report cards; null = the publish date (E7). */
+  report_issue_date?: string | null;
 }
 
 export interface AggExam {
@@ -186,6 +196,12 @@ export interface ReportCard {
   columns: { exam_id: string; name: string; weight: number }[];
   component_scores: Record<string, (number | null)[]>;
   co_scholastic: { area: string; grade: string }[];
+  achievements?: { title: string; level: string; position: string; achieved_on: string }[];
+  /** What the card prints (E7); missing = the built-in layout. */
+  layout?: CardLayout;
+  /** The issue date, else the publish date. */
+  issued_on?: string | null;
+  grade_key?: { grade: string; min_percent: number; max_percent: number; remark: string }[];
 }
 
 export type Suggestion = 'promote' | 'graduate' | 'detain' | 'review';
@@ -461,11 +477,13 @@ export function resultStats(rs: StudentResult[]): { stats: ResultStats; subjects
     pass_rate: 0,
     average: 0,
     highest: 0,
+    acknowledged: 0,
   };
   let sum = 0;
   let ranked = 0;
   const subs = new Map<string, SubjectStat & { sum: number; passed: number }>();
   for (const r of rs) {
+    if (r.acknowledged_at) stats.acknowledged!++;
     if (r.result === 'pass') stats.passed++;
     else if (r.result === 'fail') stats.failed++;
     else if (r.result === 'compartment') stats.compartment++;

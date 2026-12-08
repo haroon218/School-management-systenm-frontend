@@ -1,4 +1,4 @@
-import { DecimalPipe, formatDate } from '@angular/common';
+import { DatePipe, DecimalPipe, formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -25,12 +25,16 @@ import {
   UiButton,
   UiCard,
   UiEmptyState,
+  UiIcon,
+  UiInput,
   UiPageHeader,
   UiSelect,
   UiSkeleton,
   UiStatCard,
   UiTabs,
 } from '../../../shared/ui';
+import { RemarksDrawer, type RemarksDrawerData } from '../components/remarks.drawer';
+import { ackLine, type BankRemark } from '../data-access/cards.models';
 import { MANAGE_RESULTS, REMARK } from '../data-access/exams.perms';
 import { ResultDrawer, type ResultDrawerData } from '../components/result.drawer';
 import { saveBlob } from '../data-access/download';
@@ -70,6 +74,7 @@ const DONE: Record<ResultAction, string> = {
   selector: 'app-results-page',
   imports: [
     RouterLink,
+    DatePipe,
     DecimalPipe,
     FormsModule,
     HasPermissionDirective,
@@ -77,6 +82,8 @@ const DONE: Record<ResultAction, string> = {
     UiButton,
     UiCard,
     UiEmptyState,
+    UiIcon,
+    UiInput,
     UiPageHeader,
     UiSelect,
     UiSkeleton,
@@ -197,6 +204,42 @@ const DONE: Record<ResultAction, string> = {
           />
         </div>
 
+        <div
+          class="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md border border-border px-4 py-2.5 text-sm"
+        >
+          @if (canManage) {
+            <span class="flex items-center gap-2">
+              <label for="rs-issue" class="whitespace-nowrap text-fg-muted"
+                >Report cards issued on</label
+              >
+              <input
+                uiInput
+                id="rs-issue"
+                type="date"
+                class="w-40"
+                [ngModel]="s.report_issue_date ?? ''"
+                (ngModelChange)="setIssueDate($event)"
+              />
+              @if (!s.report_issue_date) {
+                <span class="text-xs text-fg-muted">blank = publish date</span>
+              }
+            </span>
+          } @else {
+            <span class="text-fg-muted">
+              Report cards issued on
+              {{
+                s.report_issue_date ? (s.report_issue_date | date: 'MMM d, y') : 'the publish date'
+              }}
+            </span>
+          }
+          @if (s.published_at) {
+            <span class="flex items-center gap-1.5 text-fg-muted">
+              <ui-icon name="user-check" [size]="16" />
+              {{ ackText() }}
+            </span>
+          }
+        </div>
+
         <ui-tabs [tabs]="tabs()" [active]="tab()" (activeChange)="pick($event)" class="mb-4" />
 
         @switch (tab()) {
@@ -234,6 +277,18 @@ const DONE: Record<ResultAction, string> = {
                   </div>
                 }
                 <span class="flex-1"></span>
+                @if (s.results.length && s.status !== 'locked') {
+                  <button
+                    uiButton
+                    variant="outline"
+                    size="sm"
+                    icon="message-square"
+                    *hasPermission="remark"
+                    (click)="writeRemarks()"
+                  >
+                    Write remarks
+                  </button>
+                }
                 @if (sectionId()) {
                   <button
                     uiButton
@@ -287,6 +342,14 @@ const DONE: Record<ResultAction, string> = {
                             >
                               {{ r.full_name }}
                             </button>
+                            @if (r.acknowledged_at) {
+                              <ui-icon
+                                name="circle-check"
+                                [size]="14"
+                                class="ml-1 inline align-[-2px] text-success"
+                                aria-label="Acknowledged by a guardian"
+                              />
+                            }
                             <span class="block text-xs text-fg-muted">
                               Roll {{ r.roll_no || '—' }} · {{ r.admission_no }}
                               @if (r.teacher_remarks) {
@@ -473,6 +536,10 @@ export class ResultsPage {
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
   protected readonly manageResults = MANAGE_RESULTS;
+  protected readonly remark = REMARK;
+  protected readonly canManage = this.auth.canAny(MANAGE_RESULTS);
+  /** The remarks bank, loaded when first needed (null = not loaded). */
+  private bank: BankRemark[] | null = null;
   protected readonly action = ACTION;
   protected readonly outcome = OUTCOME;
   protected readonly suggestion = SUGGESTION;
@@ -489,6 +556,13 @@ export class ResultsPage {
   protected readonly promotion = signal<PromotionSuggestion[] | null>(null);
   protected readonly promoError = signal<string | null>(null);
   private seq = 0;
+
+  protected readonly ackText = computed(() => {
+    const s = this.sheet();
+    if (!s) return '';
+    const published = s.results.filter((r) => r.published_at).length;
+    return ackLine(s.stats.acknowledged ?? 0, published) || 'No published report cards.';
+  });
 
   protected readonly hasGpa = computed(() => !!this.sheet()?.results.some((r) => r.gpa != null));
 
@@ -607,8 +681,52 @@ export class ResultsPage {
     }
   }
 
-  protected open(r: StudentResult): void {
+  /** The remarks bank for suggestions; a role that can't read it writes remarks without them. */
+  private async loadBank(): Promise<BankRemark[]> {
+    if (!this.bank)
+      this.bank = await firstValueFrom(this.api.remarkBank()).catch(() => [] as BankRemark[]);
+    return this.bank;
+  }
+
+  protected async writeRemarks(): Promise<void> {
     const s = this.sheet()!;
+    const bank = await this.loadBank();
+    this.drawer
+      .open<boolean, RemarksDrawerData, RemarksDrawer>(
+        RemarksDrawer,
+        {
+          results: s.results,
+          bank,
+          canTeacher: this.auth.canAny(REMARK),
+          canPrincipal: this.auth.canAny(MANAGE_RESULTS),
+          save: async (rows) => {
+            const { updated } = await firstValueFrom(this.api.bulkRemarks(rows));
+            await this.load();
+            return updated;
+          },
+        },
+        '40rem',
+      )
+      .closed.subscribe((ok) => ok && this.toast.success('Remarks saved'));
+  }
+
+  protected async setIssueDate(v: string): Promise<void> {
+    const s = this.sheet()!;
+    const date = v || null;
+    if (date === (s.report_issue_date ?? null)) return;
+    try {
+      const out = await firstValueFrom(this.api.setIssueDate(s.source, s.id, date));
+      this.sheet.update((x) => (x ? { ...x, report_issue_date: out.issue_date } : x));
+      this.toast.success(date ? 'Issue date saved' : 'Issue date cleared');
+    } catch (e) {
+      const p = toProblem(e);
+      this.toast.error("Couldn't save the issue date", RESULT_ERRORS[p.code] ?? p.detail);
+    }
+  }
+
+  protected async open(r: StudentResult): Promise<void> {
+    const s = this.sheet()!;
+    const bank = this.auth.canAny(REMARK) ? await this.loadBank() : [];
     const canManage = this.auth.canAny(MANAGE_RESULTS);
     this.drawer
       .open<boolean, ResultDrawerData, ResultDrawer>(
@@ -626,6 +744,7 @@ export class ResultsPage {
             return saved;
           },
           openCard: (id) => void this.router.navigate(['/exams/report-cards', id]),
+          bank,
         },
         '34rem',
       )

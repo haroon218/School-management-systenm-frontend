@@ -51,6 +51,14 @@ import type {
   StudentResult,
 } from './results.models';
 import type { IdName, RuleSet, RuleSetInput } from './rules.models';
+import {
+  type BankRemark,
+  type BankRemarkInput,
+  type BulkRemarkRow,
+  type Layout,
+  type LayoutInput,
+  layoutPayload,
+} from './cards.models';
 
 const silent = () => new HttpContext().set(SILENT_ERRORS, true);
 
@@ -129,6 +137,76 @@ export class ExamsApi {
   }
 
   /** Class levels and subjects for the rule set picker (school-wide). */
+  // ── Report card designer (E7) ──
+
+  layouts(): Observable<Layout[]> {
+    return (
+      this.demo((d) => d.listLayouts()) ?? this.req<Layout[]>('GET', '/exams/report-card-layouts')
+    );
+  }
+
+  saveLayout(id: string | null, input: LayoutInput): Observable<Layout> {
+    const body = layoutPayload(input);
+    return (
+      this.demo((d) => d.saveLayout(id, body)) ??
+      (id
+        ? this.req<Layout>('PUT', `/exams/report-card-layouts/${id}`, body)
+        : this.req<Layout>('POST', '/exams/report-card-layouts', body))
+    );
+  }
+
+  deleteLayout(id: string): Observable<void> {
+    return (
+      this.demo((d) => d.deleteLayout(id)) ??
+      this.req<void>('DELETE', `/exams/report-card-layouts/${id}`)
+    );
+  }
+
+  remarkBank(): Observable<BankRemark[]> {
+    return this.demo((d) => d.remarkBank()) ?? this.req<BankRemark[]>('GET', '/exams/remark-bank');
+  }
+
+  saveBankRemark(id: string | null, input: BankRemarkInput): Observable<BankRemark> {
+    const body = { ...input, body: input.body.trim() };
+    return (
+      this.demo((d) => d.saveBankRemark(id, body)) ??
+      (id
+        ? this.req<BankRemark>('PUT', `/exams/remark-bank/${id}`, body)
+        : this.req<BankRemark>('POST', '/exams/remark-bank', body))
+    );
+  }
+
+  deleteBankRemark(id: string): Observable<void> {
+    return (
+      this.demo((d) => d.deleteBankRemark(id)) ??
+      this.req<void>('DELETE', `/exams/remark-bank/${id}`)
+    );
+  }
+
+  /** Many results' remarks at once (all or none). */
+  bulkRemarks(items: BulkRemarkRow[]): Observable<{ updated: number }> {
+    return (
+      this.demo((d) => d.bulkRemarks(items)) ??
+      this.req<{ updated: number }>('PUT', '/exams/results/remarks', { items })
+    );
+  }
+
+  /** The date printed on an exam's or aggregation's report cards (null = the publish date). */
+  setIssueDate(
+    source: 'exam' | 'aggregation',
+    id: string,
+    date: string | null,
+  ): Observable<{ issue_date: string | null }> {
+    const path =
+      source === 'exam'
+        ? `/exams/${id}/report-cards/issue-date`
+        : `/exams/aggregations/${id}/report-cards/issue-date`;
+    return (
+      this.demo((d) => d.setIssueDate(id, date)) ??
+      this.req<{ issue_date: string | null }>('PUT', path, { issue_date: date })
+    );
+  }
+
   classLevels(): Observable<IdName[]> {
     return this.demo((d) => d.classLevels()) ?? this.req<IdName[]>('GET', '/class-levels');
   }
