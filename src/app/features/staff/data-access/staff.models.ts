@@ -81,6 +81,8 @@ export interface Employee extends EmployeeSummary {
   exit_date: string | null;
   qualifications: Qualification[] | null;
   emergency_contact: EmergencyContact | null;
+  /** The school's custom fields (D093), keyed by field key. */
+  custom_fields?: Record<string, unknown> | null;
   updated_at: string;
 }
 
@@ -103,6 +105,7 @@ export interface EmployeeInput {
   joining_date?: string;
   qualifications?: Qualification[];
   emergency_contact?: EmergencyContact;
+  custom_fields?: Record<string, unknown>;
 }
 
 export interface StaffFilters {

@@ -10,6 +10,8 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { catchError, of } from 'rxjs';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TenantContext } from '../../../core/auth/tenant-context';
@@ -71,6 +73,7 @@ import {
 } from '../data-access/students.models';
 
 /** /students/:id — the student 360° view. */
+import { CustomFieldsApi, customText } from '../../../shared/custom-fields';
 @Component({
   selector: 'app-student-detail-page',
   imports: [
@@ -251,6 +254,13 @@ import {
                 <dd class="text-fg">{{ s.admission_date ? fmt(s.admission_date) : '—' }}</dd>
                 <dt class="text-fg-muted">Previous school</dt>
                 <dd class="text-fg">{{ s.previous_school ?? '—' }}</dd>
+                @for (f of customDefs(); track f.key) {
+                  @let v = customText(f, s.custom_fields?.[f.key]);
+                  <dt class="text-fg-muted">{{ f.label }}</dt>
+                  <dd class="break-words" [class.text-fg]="v" [class.text-fg-subtle]="!v">
+                    {{ v || '—' }}
+                  </dd>
+                }
               </dl>
             </ui-card>
             <ui-card>
@@ -697,6 +707,14 @@ export class StudentDetailPage {
   readonly id = input.required<string>();
 
   protected readonly store = inject(StudentStore);
+  /** The school's custom student fields (D093), shown with the personal details. */
+  protected readonly customDefs = toSignal(
+    inject(CustomFieldsApi)
+      .active('student')
+      .pipe(catchError(() => of([]))),
+    { initialValue: [] },
+  );
+  protected readonly customText = customText;
   protected readonly ctx = inject(TenantContext);
   private readonly auth = inject(AuthService);
   private readonly drawers = inject(DrawerService);

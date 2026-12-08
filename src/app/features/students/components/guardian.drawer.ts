@@ -5,6 +5,11 @@ import { firstValueFrom } from 'rxjs';
 import { toProblem } from '../../../core/http/api.models';
 import { toE164 } from '../../../shared/utils/phone';
 import {
+  CustomFieldsEditor,
+  applyCustomErrors,
+  useCustomFields,
+} from '../../../shared/custom-fields';
+import {
   UiButton,
   UiCombobox,
   UiDrawerShell,
@@ -40,6 +45,7 @@ export interface GuardianDrawerData {
 @Component({
   selector: 'app-guardian-drawer',
   imports: [
+    CustomFieldsEditor,
     ReactiveFormsModule,
     UiButton,
     UiCombobox,
@@ -141,6 +147,11 @@ export interface GuardianDrawerData {
                 <input uiInput id="gd-occ" formControlName="occupation" />
               </ui-form-field>
             </div>
+            <app-custom-fields-editor
+              idPrefix="g-"
+              [fields]="custom.fields()"
+              [group]="custom.group()"
+            />
           }
         }
 
@@ -196,6 +207,8 @@ export class GuardianDrawer {
   protected readonly error = signal<string | null>(null);
   protected readonly findError = signal<string | null>(null);
   private hits = new Map<string, GuardianSummary>();
+  /** The school's custom guardian fields, for a new guardian. */
+  protected readonly custom = useCustomFields('guardian');
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     existing: [''],
@@ -282,7 +295,9 @@ export class GuardianDrawer {
     } else {
       for (const k of ['full_name', 'phone', 'email'] as const)
         this.form.controls[k].markAsTouched();
-      if (['full_name', 'phone', 'email'].some((k) => this.form.get(k)!.invalid)) return;
+      const customOk = this.custom.check();
+      if (['full_name', 'phone', 'email'].some((k) => this.form.get(k)!.invalid) || !customOk)
+        return;
       draft = {
         kind: 'new',
         fields: {
@@ -291,6 +306,7 @@ export class GuardianDrawer {
           alt_phone: toE164(v.alt_phone) || null,
           email: v.email.trim() || null,
           occupation: v.occupation.trim() || null,
+          custom_fields: this.custom.value(),
         },
         ...flags,
       };
@@ -305,7 +321,7 @@ export class GuardianDrawer {
       await this.data.save(draft);
       this.ref.close(draft);
     } catch (e) {
-      const p = toProblem(e);
+      const p = applyCustomErrors(this.custom.group(), toProblem(e));
       if (p.errors?.length) {
         for (const fe of p.errors) {
           const c = this.form.get(fe.field.split('.').at(-1)!);

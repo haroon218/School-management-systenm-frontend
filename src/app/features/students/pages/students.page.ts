@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { catchError, map, of } from 'rxjs';
+import { CustomFieldsApi, customText } from '../../../shared/custom-fields';
 import { Router, RouterLink } from '@angular/router';
 import { TenantContext } from '../../../core/auth/tenant-context';
 import { CsvExport } from '../../../shared/data/csv-export';
@@ -28,6 +31,9 @@ import {
 } from '../data-access/students.models';
 
 /** /students — the student directory for the switcher branch and year. */
+/** A list row plus the text of its listed custom fields (`cf_<key>`). */
+type StudentRow = StudentSummary & { [k: `cf_${string}`]: string | null };
+
 @Component({
   selector: 'app-students-page',
   imports: [
@@ -149,8 +155,8 @@ import {
     } @else {
       <ui-card flush>
         <ui-data-table
-          [columns]="columns"
-          [rows]="store.items()"
+          [columns]="columns()"
+          [rows]="rows()"
           [loading]="store.loading()"
           clickable
           (rowClick)="open($event)"
@@ -237,12 +243,36 @@ export class StudentsPage {
   protected readonly tone = statusTone;
   protected readonly pageSize = PAGE_SIZE;
   private readonly today = todayIso();
-  protected readonly columns: TableColumn<StudentSummary>[] = [
+  /** Custom fields marked "show in lists" (D093) become extra columns on wide screens. */
+  private readonly listFields = toSignal(
+    inject(CustomFieldsApi)
+      .active('student')
+      .pipe(
+        map((defs) => defs.filter((d) => d.in_list).slice(0, 3)),
+        catchError(() => of([])),
+      ),
+    { initialValue: [] },
+  );
+  protected readonly columns = computed<TableColumn<StudentRow>[]>(() => [
     { key: 'full_name', header: 'Student' },
     { key: 'enrollment', header: 'Class' },
     { key: 'dob', header: 'Gender · age', class: 'hidden md:table-cell' },
+    ...this.listFields().map((f) => ({
+      key: `cf_${f.key}` as const,
+      header: f.label,
+      class: 'hidden lg:table-cell text-fg',
+    })),
     { key: 'status', header: 'Status', class: 'w-32' },
-  ];
+  ]);
+  protected readonly rows = computed<StudentRow[]>(() => {
+    const defs = this.listFields();
+    if (!defs.length) return this.store.items() as StudentRow[];
+    return this.store.items().map((r) => {
+      const row: StudentRow = { ...r };
+      for (const f of defs) row[`cf_${f.key}`] = customText(f, r.custom_fields?.[f.key]) || null;
+      return row;
+    });
+  });
 
   protected activeCount(): number {
     const f = this.store.filters();

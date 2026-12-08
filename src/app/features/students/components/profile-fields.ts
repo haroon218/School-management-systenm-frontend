@@ -8,6 +8,7 @@ import {
   type ValidationErrors,
 } from '@angular/forms';
 import { UiDatePicker, UiFormField, UiInput, UiSelect, todayIso } from '../../../shared/ui';
+import { CustomFieldsEditor, type CustomFieldsState } from '../../../shared/custom-fields';
 import {
   BLOOD_GROUPS,
   GENDERS,
@@ -75,7 +76,7 @@ export function profileError(c: AbstractControl): string | null {
 /** Profile inputs; `admission` shows admission number/date (new students only). */
 @Component({
   selector: 'app-profile-fields',
-  imports: [ReactiveFormsModule, UiDatePicker, UiFormField, UiInput, UiSelect],
+  imports: [CustomFieldsEditor, ReactiveFormsModule, UiDatePicker, UiFormField, UiInput, UiSelect],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col gap-4' },
   template: `
@@ -154,11 +155,22 @@ export function profileError(c: AbstractControl): string | null {
         <textarea uiInput id="pf-med" rows="2" formControlName="medical_notes"></textarea>
       </ui-form-field>
     </ng-container>
+    @if (custom(); as c) {
+      <app-custom-fields-editor
+        class="mt-2 block border-t border-border pt-4"
+        [class.hidden]="!c.fields().length"
+        heading="More details"
+        [fields]="c.fields()"
+        [group]="c.group()"
+      />
+    }
   `,
 })
 export class ProfileFields {
   readonly form = input.required<ProfileForm>();
   readonly admission = input(false);
+  /** The school's custom student fields, shown under the standard ones. */
+  readonly custom = input<CustomFieldsState | null>(null);
   protected readonly genders = GENDERS;
   protected readonly bloodGroups = BLOOD_GROUPS;
   protected readonly today = todayIso();

@@ -8,6 +8,7 @@ import {
   type Student,
   type StudentProfileInput,
 } from '../data-access/students.models';
+import { applyCustomErrors, useCustomFields } from '../../../shared/custom-fields';
 import { ProfileFields, applyProfileError, profileForm, profileValue } from './profile-fields';
 
 export interface StudentEditData {
@@ -34,7 +35,7 @@ export interface StudentEditData {
         </div>
       }
       <form (ngSubmit)="submit()" novalidate>
-        <app-profile-fields [form]="form" />
+        <app-profile-fields [form]="form" [custom]="custom" />
         <button type="submit" class="hidden" tabindex="-1" aria-hidden="true"></button>
       </form>
       <div drawer-footer>
@@ -48,12 +49,14 @@ export class StudentEditDrawer {
   protected readonly data = inject<StudentEditData>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
   protected readonly form = profileForm(inject(NonNullableFormBuilder), this.data.student);
+  protected readonly custom = useCustomFields('student', this.data.student.custom_fields);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
   protected async submit(): Promise<void> {
     this.form.markAllAsTouched();
-    if (this.form.invalid) return;
+    const customOk = this.custom.check();
+    if (this.form.invalid || !customOk) return;
     const { admission_no: _a, ...patch } = profileValue(this.form);
     this.saving.set(true);
     this.error.set(null);
@@ -68,10 +71,11 @@ export class StudentEditDrawer {
         previous_school: patch.previous_school ?? '',
         medical_notes: patch.medical_notes ?? '',
         admission_date: patch.admission_date ?? undefined,
+        custom_fields: this.custom.value(true),
       } as Partial<StudentProfileInput>);
       this.ref.close(true);
     } catch (e) {
-      const p = toProblem(e);
+      const p = applyCustomErrors(this.custom.group(), toProblem(e));
       this.error.set(
         applyProfileError(this.form, p) ?? STUDENT_ERRORS[p.code] ?? p.detail ?? 'Could not save.',
       );

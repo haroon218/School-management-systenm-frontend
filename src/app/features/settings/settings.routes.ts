@@ -64,6 +64,13 @@ const routes: Routes = [
     data: { permissions: ['school.settings.manage'] },
     loadComponent: () => import('./pages/preferences.page').then((m) => m.PreferencesPage),
   },
+  {
+    path: 'custom-fields',
+    title: 'Custom fields',
+    canMatch: [permissionGuard],
+    data: { permissions: ['school.settings.manage'] },
+    loadComponent: () => import('./pages/custom-fields.page').then((m) => m.CustomFieldsPage),
+  },
 ];
 
 export default routes;

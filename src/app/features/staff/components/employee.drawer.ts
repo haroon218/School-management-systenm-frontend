@@ -8,6 +8,11 @@ import {
   Validators,
 } from '@angular/forms';
 import { toProblem } from '../../../core/http/api.models';
+import {
+  CustomFieldsEditor,
+  applyCustomErrors,
+  useCustomFields,
+} from '../../../shared/custom-fields';
 import { toE164 } from '../../../shared/utils/phone';
 import {
   UiButton,
@@ -44,6 +49,7 @@ export interface EmployeeDrawerData {
 @Component({
   selector: 'app-employee-drawer',
   imports: [
+    CustomFieldsEditor,
     ReactiveFormsModule,
     UiButton,
     UiDatePicker,
@@ -176,6 +182,17 @@ export interface EmployeeDrawerData {
           </div>
         </fieldset>
 
+        @if (custom.fields().length) {
+          <fieldset>
+            <legend class="mb-3 text-sm font-semibold text-fg">More details</legend>
+            <app-custom-fields-editor
+              idPrefix="em-"
+              [fields]="custom.fields()"
+              [group]="custom.group()"
+            />
+          </fieldset>
+        }
+
         <fieldset class="flex flex-col gap-3" formArrayName="qualifications">
           <legend class="mb-3 text-sm font-semibold text-fg">Qualifications</legend>
           @for (q of form.controls.qualifications.controls; track q; let i = $index) {
@@ -252,6 +269,7 @@ export class EmployeeDrawer {
   protected readonly emp = this.data.employee;
   protected readonly types = EMPLOYMENT_TYPES;
   protected readonly today = todayIso();
+  protected readonly custom = useCustomFields('employee', this.emp?.custom_fields);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -346,25 +364,29 @@ export class EmployeeDrawer {
 
   protected async submit(): Promise<void> {
     this.form.markAllAsTouched();
-    if (this.form.invalid) return;
+    const customOk = this.custom.check();
+    if (this.form.invalid || !customOk) return;
     const v = this.value();
     let body: EmployeeInput;
     if (this.emp) {
       // The code is fixed once issued (PATCH doesn't take it).
       body = employeePatch(this.emp, { ...v, employee_code: undefined });
+      const custom = this.custom.value(true);
+      if (custom) body.custom_fields = custom;
       if (!Object.keys(body).length) {
         this.ref.close();
         return;
       }
-    } else body = this.createBody(v);
+    } else body = { ...this.createBody(v), custom_fields: this.custom.value() };
     this.saving.set(true);
     this.error.set(null);
     try {
       const saved = await this.data.save(body);
       this.ref.close(saved ?? true);
     } catch (e) {
-      const p = toProblem(e);
-      let shown = false;
+      const raw = toProblem(e);
+      const p = applyCustomErrors(this.custom.group(), raw);
+      let shown = p !== raw;
       for (const fe of p.errors ?? []) {
         const c = (this.form.controls as Record<string, AbstractControl>)[fe.field];
         if (c) {

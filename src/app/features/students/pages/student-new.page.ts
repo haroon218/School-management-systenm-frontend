@@ -4,6 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router } from '@angular/router';
 import { TenantContext } from '../../../core/auth/tenant-context';
 import { toProblem } from '../../../core/http/api.models';
+import { applyCustomErrors, useCustomFields } from '../../../shared/custom-fields';
 import {
   DrawerService,
   ToastService,
@@ -75,7 +76,7 @@ import {
       @switch (step()) {
         @case (0) {
           <h2 class="mb-4 text-base font-semibold text-fg">Student details</h2>
-          <app-profile-fields [form]="profile" [admission]="true" />
+          <app-profile-fields [form]="profile" [admission]="true" [custom]="custom" />
         }
         @case (1) {
           <div class="mb-4 flex items-center justify-between gap-3">
@@ -254,6 +255,7 @@ export class StudentNewPage {
   protected readonly error = signal<string | null>(null);
 
   protected readonly profile = profileForm(this.fb);
+  protected readonly custom = useCustomFields('student');
   protected readonly placement = this.fb.group({
     class_id: [''],
     section_id: [''],
@@ -286,7 +288,8 @@ export class StudentNewPage {
     this.error.set(null);
     if (i === 0) {
       this.profile.markAllAsTouched();
-      return this.profile.valid;
+      const customOk = this.custom.check();
+      return this.profile.valid && customOk;
     }
     if (i === 1) {
       const problem = checkGuardians(this.guardians());
@@ -379,6 +382,7 @@ export class StudentNewPage {
         ? { academic_year_id: this.ctx.academicYearId()!, ...v }
         : null,
     );
+    req.custom_fields = this.custom.value();
     this.saving.set(true);
     this.error.set(null);
     try {
@@ -386,9 +390,12 @@ export class StudentNewPage {
       this.toast.success(`${s.full_name} admitted`, `Admission no. ${s.admission_no}`);
       void this.router.navigate(['/students', s.id]);
     } catch (e) {
-      const p = toProblem(e);
+      const p = applyCustomErrors(this.custom.group(), toProblem(e));
       const banner = applyProfileError(this.profile, p);
-      if (
+      if (this.custom.group().invalid && !p.errors?.length) {
+        this.step.set(0);
+        this.error.set('Check the highlighted details.');
+      } else if (
         p.code === 'admission_no_taken' ||
         (p.errors?.length && !banner && this.profile.invalid)
       ) {

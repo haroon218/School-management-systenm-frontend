@@ -61,6 +61,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     permissions: ['school.settings.manage'],
   },
   {
+    title: 'Custom fields',
+    description: 'Extra fields on student, guardian and staff records.',
+    icon: 'clipboard',
+    link: '/settings/custom-fields',
+    permissions: ['school.settings.manage'],
+  },
+  {
     title: 'Users & roles',
     description: 'Invite people and decide what each role can do.',
     icon: 'shield',

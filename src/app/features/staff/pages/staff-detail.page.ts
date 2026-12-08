@@ -9,6 +9,9 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { catchError, of } from 'rxjs';
+import { CustomFieldsApi, customText } from '../../../shared/custom-fields';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TenantContext } from '../../../core/auth/tenant-context';
@@ -187,6 +190,13 @@ import { EMPLOYEE_STATUS, TYPE_LABEL, tenure } from '../data-access/staff.models
                     —
                   }
                 </dd>
+                @for (f of customDefs(); track f.key) {
+                  @let v = customText(f, e.custom_fields?.[f.key]);
+                  <dt class="text-fg-muted">{{ f.label }}</dt>
+                  <dd class="break-words" [class.text-fg]="v" [class.text-fg-subtle]="!v">
+                    {{ v || '—' }}
+                  </dd>
+                }
               </dl>
             </ui-card>
             <ui-card class="lg:col-span-2">
@@ -281,6 +291,14 @@ import { EMPLOYEE_STATUS, TYPE_LABEL, tenure } from '../data-access/staff.models
 export class StaffDetailPage {
   readonly id = input.required<string>();
   protected readonly store = inject(EmployeeStore);
+  /** The school's custom staff fields (D093). */
+  protected readonly customDefs = toSignal(
+    inject(CustomFieldsApi)
+      .active('employee')
+      .pipe(catchError(() => of([]))),
+    { initialValue: [] },
+  );
+  protected readonly customText = customText;
   protected readonly ctx = inject(TenantContext);
   private readonly auth = inject(AuthService);
   private readonly drawer = inject(DrawerService);

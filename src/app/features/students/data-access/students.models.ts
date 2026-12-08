@@ -60,6 +60,7 @@ export interface StudentSummary {
   status: StudentStatus;
   photo_file_id: string | null;
   enrollment: EnrollmentRef | null;
+  custom_fields?: Record<string, unknown> | null;
   created_at: string;
 }
 
@@ -132,6 +133,8 @@ export interface Student {
   guardians: GuardianLink[];
   enrollments: Enrollment[];
   siblings: Sibling[];
+  /** The school's custom fields (D093), keyed by field key. */
+  custom_fields?: Record<string, unknown> | null;
   created_at: string;
   updated_at: string;
 }
@@ -151,6 +154,7 @@ export interface GuardianFields {
   alt_phone?: string | null;
   email?: string | null;
   occupation?: string | null;
+  custom_fields?: Record<string, unknown>;
 }
 
 export interface LinkFlags {
@@ -174,6 +178,7 @@ export interface StudentProfileInput {
   medical_notes: string | null;
   admission_date: string | null;
   category: string | null;
+  custom_fields?: Record<string, unknown>;
 }
 
 export interface StudentCreateRequest extends Partial<StudentProfileInput> {
@@ -281,6 +286,7 @@ function cleanFields(f: GuardianFields): GuardianFields {
     const v = f[k]?.trim();
     if (v) out[k] = v;
   }
+  if (f.custom_fields) out.custom_fields = f.custom_fields;
   return out;
 }
 
