@@ -131,6 +131,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/admissions/pages/apply.page').then((m) => m.ApplyPage),
   },
   {
+    // Public admit card check (the QR code on every admit card links here, E4).
+    path: 'verify-admit/:school/:code',
+    title: 'Check an admit card',
+    loadComponent: () =>
+      import('./features/exams/pages/verify-admit.page').then((m) => m.VerifyAdmitPage),
+  },
+  {
     // Public certificate verification (the QR code on every certificate links here).
     path: 'verify/:school/:code',
     title: 'Verify a certificate',

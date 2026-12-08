@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, defer, delay, map } from 'rxjs';
+import { Observable, catchError, defer, delay, map } from 'rxjs';
 import { environment } from '../../environments/environment';
 import type { Child } from '../core/models';
 import { Session } from '../core/session';
@@ -137,6 +137,29 @@ export class FamilyApi {
       this.demo((d) => d.exams(studentId)) ??
       this.get<MyExam[]>('/my/exams', { student_id: studentId }).pipe(map((r) => r ?? []))
     );
+  }
+
+  /** A child's admit card PDF (not in demo mode); a held card's problem body is parsed back from the blob. */
+  admitCardPdf(examId: string, studentId: string): Observable<Blob> {
+    return this.http
+      .get(`${this.api}/my/exams/${examId}/admit-card.pdf`, {
+        params: { student_id: studentId },
+        responseType: 'blob',
+      })
+      .pipe(
+        catchError(async (e: unknown) => {
+          if (e instanceof HttpErrorResponse && e.error instanceof Blob) {
+            let body: unknown = null;
+            try {
+              body = JSON.parse(await e.error.text());
+            } catch {
+              /* not JSON */
+            }
+            if (body) throw new HttpErrorResponse({ status: e.status, error: body });
+          }
+          throw e;
+        }),
+      );
   }
 
   /** The report card PDF (not in demo mode). */

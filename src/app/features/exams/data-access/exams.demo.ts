@@ -9,6 +9,7 @@ import {
   type Session,
   usableSeats,
 } from './seating.models';
+import type { AdmitCards, AdmitFilter } from './admit.models';
 import {
   type AssessmentCode,
   type AssessmentType,
@@ -227,6 +228,8 @@ interface DemoExam {
   seating?: SeatingOptions;
   seating_rooms?: SeatingRoomInput[];
   seats?: { room_id: string; enrollment_id: string; seat_no: number; row: number; col: number }[];
+  admit_instructions?: string;
+  admit_released?: Record<string, string>;
 }
 
 interface DemoStudent {
@@ -2379,5 +2382,79 @@ export class ExamsDemoBackend {
         next_class_name: suggestion === 'promote' ? next[1] : '',
       };
     });
+  }
+
+  // ── Admit cards (E4) ──
+
+  /** Every seventh student owes fees in the demo, so holds show up. */
+  private overdueOf(index: number): number {
+    return index % 7 === 3 ? 450000 + (index % 3) * 125000 : 0;
+  }
+
+  admitCards(id: string, filter: AdmitFilter = {}): AdmitCards {
+    const e = this.exam(id);
+    const seats = new Map((e.seats ?? []).map((x) => [x.enrollment_id, x]));
+    const released = e.admit_released ?? {};
+    const students = this.examStudents(e)
+      .map((st, i) => {
+        const seat = seats.get(st.enrollment_id);
+        const overdue = e.block_defaulters ? this.overdueOf(i) : 0;
+        const rel = st.enrollment_id in released;
+        return {
+          enrollment_id: st.enrollment_id,
+          student_id: st.student_id,
+          full_name: st.full_name,
+          admission_no: st.admission_no,
+          roll_no: st.roll_no,
+          class_id: st.class_id,
+          class_name: st.class_name,
+          section_id: st.section_id,
+          section_name: st.section_name,
+          seat_no: seat?.seat_no ?? 0,
+          seat_room: seat ? (ROOMS.find((r) => r[0] === seat.room_id)?.[1] ?? '') : '',
+          has_photo: i % 5 !== 4,
+          overdue_minor: overdue,
+          held: e.block_defaulters && overdue > 0 && !rel,
+          released: rel,
+          released_reason: released[st.enrollment_id] ?? '',
+        };
+      })
+      .filter(
+        (s) =>
+          (!filter.class_id || s.class_id === filter.class_id) &&
+          (!filter.section_id || s.section_id === filter.section_id),
+      );
+    return {
+      instructions: e.admit_instructions ?? '',
+      block_defaulters: e.block_defaulters,
+      ready: e.status !== 'draft',
+      editable: e.status !== 'locked',
+      held: students.filter((s) => s.held).length,
+      students,
+    };
+  }
+
+  setAdmitInstructions(id: string, text: string): AdmitCards {
+    const e = this.exam(id);
+    text = text.replace(/\r\n/g, '\n').trim();
+    if (text.length > 2000)
+      throw fail(422, 'validation_failed', 'Keep the instructions under 2000 characters.');
+    e.admit_instructions = text;
+    return this.admitCards(id);
+  }
+
+  releaseAdmit(id: string, ids: string[], release: boolean, reason: string): { changed: number } {
+    const e = this.exam(id);
+    reason = reason.trim();
+    if (release && (reason.length < 3 || reason.length > 300))
+      throw fail(422, 'validation_failed', 'Say why the card is released (3–300 characters).');
+    const map = (e.admit_released ??= {});
+    let changed = 0;
+    for (const x of ids) {
+      if (release) map[x] = reason;
+      else delete map[x];
+      changed++;
+    }
+    return { changed };
   }
 }

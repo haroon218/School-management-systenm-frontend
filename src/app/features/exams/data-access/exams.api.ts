@@ -1,6 +1,6 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, defer, delay, map, of, throwError } from 'rxjs';
+import { Observable, catchError, defer, delay, map, of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -8,6 +8,7 @@ import { cleanParams, type ItemResponse, type ListParams } from '../../../core/h
 import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import { ExamsDemoBackend } from './exams.demo';
 import { markTemplateCsv } from './exams.models';
+import type { AdmitCards, AdmitFilter, AdmitVerification } from './admit.models';
 import type {
   DateSheetCheck,
   Roster,
@@ -560,4 +561,78 @@ export class ExamsApi {
     const params = 'section' in target ? { section_id: target.section } : undefined;
     return this.http.get(`${this.api}${path}`, { params, responseType: 'blob', context: silent() });
   }
+
+  // ── Admit cards (E4) ──
+
+  admitCards(id: string, filter: AdmitFilter = {}): Observable<AdmitCards> {
+    return (
+      this.demo((d) => d.admitCards(id, filter)) ??
+      this.req<AdmitCards>('GET', `/exams/${id}/admit-cards`, undefined, { ...filter })
+    );
+  }
+
+  setAdmitInstructions(id: string, instructions: string): Observable<AdmitCards> {
+    return (
+      this.demo((d) => d.setAdmitInstructions(id, instructions)) ??
+      this.req<AdmitCards>('PUT', `/exams/${id}/admit-cards/instructions`, { instructions })
+    );
+  }
+
+  releaseAdmit(
+    id: string,
+    ids: string[],
+    release: boolean,
+    reason = '',
+  ): Observable<{ changed: number }> {
+    return (
+      this.demo((d) => d.releaseAdmit(id, ids, release, reason)) ??
+      this.req<{ changed: number }>(
+        'POST',
+        `/exams/${id}/admit-cards/${release ? 'release' : 'hold'}`,
+        release ? { enrollment_ids: ids, reason } : { enrollment_ids: ids },
+      )
+    );
+  }
+
+  /** The cards as PDF (held cards left out). Problem bodies of blob errors are parsed back to JSON. */
+  admitCardsPdf(id: string, filter: AdmitFilter = {}): Observable<Blob> {
+    if (this.auth.isDemo()) {
+      const detail = 'PDF downloads aren’t set up on this server — use Print instead.';
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 503,
+            error: { type: '', title: detail, status: 503, code: 'pdf_unavailable', detail },
+          }),
+      ).pipe(delay(300));
+    }
+    return this.http
+      .get(`${this.api}/exams/${id}/admit-cards.pdf`, {
+        params: cleanParams({ ...filter }),
+        responseType: 'blob',
+        context: silent(),
+      })
+      .pipe(catchError(blobProblem));
+  }
+
+  /** Public: what an admit card's QR shows (no sign-in). */
+  verifyAdmit(slug: string, code: string): Observable<AdmitVerification> {
+    return this.req<AdmitVerification>(
+      'GET',
+      `/public/verify-admit/${encodeURIComponent(slug)}/${encodeURIComponent(code)}`,
+    );
+  }
+}
+
+/** Turns a blob error body (problem+json) back into a JSON error so toProblem reads its code. */
+async function blobProblem(e: unknown): Promise<never> {
+  if (e instanceof HttpErrorResponse && e.error instanceof Blob) {
+    try {
+      const body = JSON.parse(await e.error.text());
+      throw new HttpErrorResponse({ status: e.status, statusText: e.statusText, error: body });
+    } catch (inner) {
+      if (inner instanceof HttpErrorResponse) throw inner;
+    }
+  }
+  throw e;
 }

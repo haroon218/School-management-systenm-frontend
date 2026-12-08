@@ -2,17 +2,20 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import {
   IonBackButton,
+  IonButton,
   IonButtons,
   IonContent,
   IonHeader,
   IonIcon,
   IonTitle,
   IonToolbar,
+  ToastController,
 } from '@ionic/angular';
 import { firstValueFrom } from 'rxjs';
 import { ChildSwitcher } from '../components/child-switcher';
 import { EmptyState, ErrorState, LoadingState } from '../components/states';
 import { Children } from '../core/children';
+import { Session } from '../core/session';
 import { problemText } from '../core/problem';
 import { FamilyApi } from '../data/family.api';
 import type { MyExam } from '../data/family.models';
@@ -26,6 +29,7 @@ import type { MyExam } from '../data/family.models';
     EmptyState,
     ErrorState,
     IonBackButton,
+    IonButton,
     IonButtons,
     IonContent,
     IonHeader,
@@ -76,6 +80,18 @@ import type { MyExam } from '../data/family.models';
                     >Seat <b>{{ x.seat_no }}</b> in <b>{{ x.seat_room }}</b></span
                   >
                 </p>
+              }
+              @if (!demo() && x.status !== 'draft') {
+                <ion-button
+                  expand="block"
+                  fill="outline"
+                  class="card-btn"
+                  [disabled]="opening() === x.id"
+                  (click)="openCard(x)"
+                >
+                  <ion-icon slot="start" name="document-text-outline" aria-hidden="true" />
+                  {{ opening() === x.id ? 'Opening…' : 'Admit card (PDF)' }}
+                </ion-button>
               }
               <ul class="papers">
                 @for (p of x.papers; track p.subject) {
@@ -138,6 +154,10 @@ import type { MyExam } from '../data/family.models';
       background: var(--surface-2);
       font-size: 14px;
     }
+    .card-btn {
+      margin: 0 0 10px;
+      width: 100%;
+    }
     .papers {
       list-style: none;
       margin: 0;
@@ -181,6 +201,9 @@ export class ExamsPage {
   protected readonly exams = signal<MyExam[] | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly today = new Date().toISOString().slice(0, 10);
+  protected readonly demo = inject(Session).demo;
+  protected readonly opening = signal<string | null>(null);
+  private readonly toast = inject(ToastController);
 
   constructor() {
     void this.children.load();
@@ -199,6 +222,27 @@ export class ExamsPage {
       if (this.children.current()?.student_id === child.student_id) this.exams.set(r);
     } catch (e) {
       this.error.set(problemText(e));
+    }
+  }
+
+  protected async openCard(x: MyExam): Promise<void> {
+    const child = this.children.current();
+    if (!child) return;
+    this.opening.set(x.id);
+    try {
+      const pdf = await firstValueFrom(this.api.admitCardPdf(x.id, child.student_id));
+      const url = URL.createObjectURL(pdf);
+      window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      const t = await this.toast.create({
+        message: problemText(e),
+        duration: 4000,
+        color: 'danger',
+      });
+      await t.present();
+    } finally {
+      this.opening.set(null);
     }
   }
 }

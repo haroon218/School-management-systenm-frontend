@@ -37,6 +37,7 @@ import { APPROVE, MANAGE, RESULTS } from '../data-access/exams.perms';
 import { PaperDrawer, type PaperDrawerData } from '../components/paper.drawer';
 import { InvigilationPanel } from '../components/invigilation.panel';
 import { SeatingPanel } from '../components/seating.panel';
+import { AdmitPanel } from '../components/admit.panel';
 import { CHECK_LABEL, type DateSheetCheck } from '../data-access/seating.models';
 import { ExamsApi } from '../data-access/exams.api';
 import {
@@ -89,6 +90,7 @@ const toInput = (p: Paper): PaperInput => ({
     UiIcon,
     UiPageHeader,
     SeatingPanel,
+    AdmitPanel,
     InvigilationPanel,
     UiSelect,
     UiSkeleton,
@@ -377,6 +379,8 @@ const toInput = (p: Paper): PaperInput => ({
         }
       } @else if (tab() === 'seating') {
         <app-seating-panel [exam]="e" [lookups]="lookupSig()" [canManage]="canManage" />
+      } @else if (tab() === 'admit') {
+        <app-admit-panel [exam]="e" [canManage]="canManage" />
       } @else if (tab() === 'invigilation') {
         <app-invigilation-panel
           [exam]="e"
@@ -538,6 +542,7 @@ export class ExamPage {
     { id: 'sheet', label: 'Date sheet', count: this.exam()?.papers },
     { id: 'seating', label: 'Seating' },
     { id: 'invigilation', label: 'Invigilation' },
+    { id: 'admit', label: 'Admit cards' },
     { id: 'marks', label: 'Mark sheets', count: this.exam()?.sheets.length },
   ]);
   protected readonly checkLabel = CHECK_LABEL;
