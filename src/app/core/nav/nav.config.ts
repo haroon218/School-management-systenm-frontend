@@ -659,6 +659,7 @@ export const MODULE_PAGES: Readonly<Record<string, readonly NavPage[]>> = {
       permissions: ['exams.marks.enter', 'exams.marks.approve', 'exams.exam.manage'],
     },
     { label: 'Combined results', link: '/exams/combined', permissions: EX_RESULTS },
+    { label: 'Cumulative standings', link: '/exams/cumulative', permissions: EX_RESULTS },
     { label: 'Co-scholastic', link: '/exams/co-scholastic', permissions: EX_RESULTS },
     { label: 'Question bank', link: '/exams/questions', permissions: ['exams.questions.manage'] },
     {

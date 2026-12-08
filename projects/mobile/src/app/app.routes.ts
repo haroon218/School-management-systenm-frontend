@@ -35,6 +35,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/results.page').then((m) => m.ResultsPage),
       },
       {
+        path: 'home/results/transcript',
+        loadComponent: () => import('./pages/transcript.page').then((m) => m.TranscriptPage),
+      },
+      {
         path: 'home/results/:id',
         loadComponent: () => import('./pages/result.page').then((m) => m.ResultPage),
       },

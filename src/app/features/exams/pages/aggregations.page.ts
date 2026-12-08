@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   signal,
@@ -9,6 +10,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { AuthService } from '../../../core/auth/auth.service';
 import { TenantContext } from '../../../core/auth/tenant-context';
 import { toProblem } from '../../../core/http/api.models';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
@@ -21,8 +23,15 @@ import {
   UiCard,
   UiEmptyState,
   UiPageHeader,
+  UiSelect,
   UiSkeleton,
 } from '../../../shared/ui';
+import {
+  AGG_KIND,
+  AGG_KINDS,
+  type AggKind,
+  CUMULATIVE_ERRORS,
+} from '../data-access/cumulative.models';
 import { AggregationDrawer, type AggregationDrawerData } from '../components/aggregation.drawer';
 import { MANAGE_RESULTS } from '../data-access/exams.perms';
 import { ExamsApi } from '../data-access/exams.api';
@@ -46,15 +55,19 @@ import {
     UiCard,
     UiEmptyState,
     UiPageHeader,
+    UiSelect,
     UiSkeleton,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-page-header
       title="Combined results"
-      description="Weight several exams into one result — a term or the annual result."
+      description="Weight several exams into one result — a term or the annual result. Year results decide transcripts and CGPA."
       [breadcrumbs]="[{ label: 'Exams', link: '/exams' }, { label: 'Combined results' }]"
     >
+      <a uiButton variant="outline" icon="trophy" routerLink="/exams/cumulative">
+        Cumulative standings
+      </a>
       <button
         *hasPermission="manage"
         uiButton
@@ -105,6 +118,24 @@ import {
                   }
                 </p>
               </div>
+              @if (canManage()) {
+                <select
+                  uiSelect
+                  class="w-36"
+                  [attr.aria-label]="'What ' + a.name + ' counts as'"
+                  [disabled]="kindSaving() === a.id"
+                  [value]="a.kind ?? 'other'"
+                  (change)="setKind(a, $any($event.target).value)"
+                >
+                  @for (k of kindIds; track k) {
+                    <option [value]="k" [selected]="(a.kind ?? 'other') === k">
+                      {{ kinds[k].label }}
+                    </option>
+                  }
+                </select>
+              } @else {
+                <ui-badge tone="neutral">{{ kinds[a.kind ?? 'other'].label }}</ui-badge>
+              }
               <ui-badge [tone]="status[a.status].tone" dot>{{ status[a.status].label }}</ui-badge>
               @if (a.status === 'draft' || a.status === 'computed') {
                 <span class="flex gap-1" *hasPermission="manage">
@@ -145,6 +176,11 @@ export class AggregationsPage {
   protected readonly list = signal<AggregationList | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly opening = signal<string | null>(null);
+  protected readonly kinds = AGG_KIND;
+  protected readonly kindIds = AGG_KINDS;
+  protected readonly kindSaving = signal<string | null>(null);
+  private readonly auth = inject(AuthService);
+  protected readonly canManage = computed(() => this.auth.canAny(MANAGE_RESULTS));
   private lookups: Lookups | null = null;
   private seq = 0;
 
@@ -216,6 +252,27 @@ export class AggregationsPage {
       this.toast.error("Couldn't open the form", RESULT_ERRORS[p.code] ?? p.detail);
     } finally {
       this.opening.set(null);
+    }
+  }
+
+  /** What a combined result counts as on transcripts; changes in any status (E10). */
+  protected async setKind(a: Aggregation, kind: AggKind): Promise<void> {
+    if ((a.kind ?? 'other') === kind) return;
+    this.kindSaving.set(a.id);
+    try {
+      const saved = await firstValueFrom(this.api.setAggregationKind(a.id, kind));
+      this.list.update((l) =>
+        l
+          ? { ...l, items: l.items.map((x) => (x.id === a.id ? { ...x, kind: saved.kind } : x)) }
+          : l,
+      );
+      this.toast.success(`${a.name} now counts as ${AGG_KIND[kind].label.toLowerCase()}`);
+    } catch (e) {
+      const p = toProblem(e);
+      this.toast.error("Couldn't change it", CUMULATIVE_ERRORS[p.code] ?? p.detail);
+      this.list.update((l) => (l ? { ...l, items: [...l.items] } : l));
+    } finally {
+      this.kindSaving.set(null);
     }
   }
 

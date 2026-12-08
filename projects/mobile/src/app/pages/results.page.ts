@@ -61,6 +61,14 @@ import { OUTCOME } from '../data/labels';
         />
       } @else {
         <div class="stack">
+          <a class="m-card res transcript" routerLink="/tabs/home/results/transcript">
+            <ion-icon name="school-outline" aria-hidden="true" />
+            <span class="main">
+              <strong>Transcript</strong>
+              <span class="muted">Every year, with the cumulative percentage</span>
+            </span>
+            <ion-icon class="go" name="chevron-forward" aria-hidden="true" />
+          </a>
           @for (r of results(); track r.id; let i = $index) {
             <a
               class="m-card res m-rise"
@@ -141,6 +149,10 @@ import { OUTCOME } from '../data/labels';
     }
     .go {
       color: var(--fg-subtle);
+    }
+    .transcript > ion-icon:first-child {
+      font-size: 26px;
+      color: var(--primary-600);
     }
   `,
 })

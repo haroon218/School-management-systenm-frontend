@@ -76,6 +76,20 @@ const routes: Routes = [
     loadComponent: () => import('./pages/card-design.page').then((m) => m.CardDesignPage),
   },
   {
+    path: 'cumulative',
+    title: 'Cumulative standings',
+    canMatch: [permissionGuard],
+    data: { permissions: RESULTS },
+    loadComponent: () => import('./pages/cumulative.page').then((m) => m.CumulativePage),
+  },
+  {
+    path: 'transcripts/:studentId',
+    title: 'Transcript',
+    canMatch: [permissionGuard],
+    data: { permissions: RESULTS },
+    loadComponent: () => import('./pages/transcript.page').then((m) => m.TranscriptPage),
+  },
+  {
     path: 'combined',
     title: 'Combined results',
     canMatch: [permissionGuard],

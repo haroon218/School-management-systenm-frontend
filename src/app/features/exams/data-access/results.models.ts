@@ -1,3 +1,4 @@
+import type { AggKind } from './cumulative.models';
 /** Mirrors the backend M10 results API (2.4, D036/D037): results, aggregations, report cards, co-scholastic grades. */
 
 import type { BadgeTone } from '../../../shared/ui';
@@ -129,6 +130,8 @@ export interface Aggregation {
   updated_at: string;
   /** Printed on report cards; null = the publish date (E7). */
   report_issue_date?: string | null;
+  /** What it stands for on transcripts (E10); 'other' when unset. */
+  kind?: AggKind;
 }
 
 export interface AggExam {
@@ -151,6 +154,7 @@ export interface AggregationInput {
   class_ids: string[];
   components: AggComponent[];
   grading_scale_id: string | null;
+  kind?: AggKind;
 }
 
 export interface CoStudent {

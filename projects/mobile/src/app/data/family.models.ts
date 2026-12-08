@@ -553,3 +553,41 @@ export interface MyRechecks {
   window: { until: string | null; fee_minor: number; open: boolean };
   papers: RecheckPaper[];
 }
+
+/** Which results make a year's figure on a transcript (E10). */
+export type TranscriptBasis = 'year' | 'term' | 'other' | 'exam';
+
+export interface TranscriptResult {
+  id: string;
+  title: string;
+  kind: TranscriptBasis;
+  percentage: number;
+  gpa: number | null;
+  grade: string;
+  result: ResultOutcome;
+  section_rank: number | null;
+  published_at: string | null;
+}
+
+export interface TranscriptYear {
+  year_id: string;
+  year_name: string;
+  class_name: string;
+  section_name: string;
+  basis: TranscriptBasis;
+  percentage: number | null;
+  gpa: number | null;
+  outcome: ResultOutcome | '';
+  cumulative_percentage: number | null;
+  cgpa: number | null;
+  results: TranscriptResult[];
+}
+
+/** A child's results across years with each year's figure, cumulative % and CGPA. */
+export interface MyTranscript {
+  school: string;
+  student: { id: string; full_name: string; admission_no: string; class_name: string };
+  years: TranscriptYear[];
+  cumulative_percentage: number | null;
+  cgpa: number | null;
+}

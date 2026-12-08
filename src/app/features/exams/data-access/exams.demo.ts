@@ -66,6 +66,8 @@ import {
   type StudentMark,
   type TypeInput,
 } from './exams.models';
+import { demoCumulative, type DemoPupil, type DemoSource, demoTranscript } from './cumulative.demo';
+import { type AggKind, AGG_KINDS, type CumulativeList, type Transcript } from './cumulative.models';
 import {
   type AggComponent,
   type Aggregation,
@@ -603,9 +605,15 @@ export class ExamsDemoBackend {
       .slice(0, 3)
       .forEach((x, i) => (x.teacher_remarks = notes[i]));
     this.rc = new RechecksDemo(unit.id, unit.name, this.results.get(unit.id)!);
-    const agg = (id: string, name: string, components: AggComponent[]): Aggregation => ({
+    const agg = (
+      id: string,
+      name: string,
+      kind: AggKind,
+      components: AggComponent[],
+    ): Aggregation => ({
       id,
       name,
+      kind,
       class_ids: CLASSES.map((c) => c[0]),
       components,
       grading_scale_id: 'gs-std',
@@ -616,11 +624,11 @@ export class ExamsDemoBackend {
       updated_at: this.now,
     });
     this.aggs.push(
-      agg('agg-1', 'Summer Tests Combined', [
+      agg('agg-1', 'Summer Tests Combined', 'other', [
         { exam_id: july.id, weight: 40 },
         { exam_id: unit.id, weight: 60 },
       ]),
-      agg('agg-2', 'Term 1 Combined', [
+      agg('agg-2', 'Term 1 Combined', 'term', [
         { exam_id: unit.id, weight: 25 },
         { exam_id: first.id, weight: 75 },
       ]),
@@ -2391,6 +2399,7 @@ export class ExamsDemoBackend {
       components: input.components.map((c) => ({ ...c })),
       grading_scale_id: scale.id,
       grading_scale_name: scale.name,
+      kind: input.kind ?? 'other',
       updated_at: new Date().toISOString(),
     };
     if (!id) {
@@ -2531,6 +2540,92 @@ export class ExamsDemoBackend {
     a.computed_at = this.resultState.get(a.id)!.computed_at;
     a.published_at = null;
     return this.aggregationResults(id);
+  }
+
+  // ── Cumulative results and transcripts (E10) ──
+
+  private publishedSources(): DemoSource[] {
+    const out: DemoSource[] = [];
+    for (const e of this.exams) {
+      if (e.status !== 'published' && e.status !== 'locked') continue;
+      out.push({
+        id: e.id,
+        title: e.name,
+        kind: 'exam',
+        sort: e.start_date ?? '',
+        results: this.results.get(e.id) ?? [],
+      });
+    }
+    for (const a of this.aggs) {
+      if (a.status !== 'published' && a.status !== 'locked') continue;
+      out.push({
+        id: a.id,
+        title: a.name,
+        kind: a.kind ?? 'other',
+        sort: a.published_at ?? '',
+        results: this.results.get(a.id) ?? [],
+      });
+    }
+    return out;
+  }
+
+  private pupil(st: DemoStudent): DemoPupil {
+    const cls = CLASSES.find(([cid]) => sectionsOf(cid).some((x) => x.id === st.section_id));
+    return {
+      student_id: st.student_id,
+      full_name: st.full_name,
+      admission_no: st.admission_no,
+      roll_no: st.roll_no,
+      class_name: cls?.[1] ?? '',
+      section_name: this.sectionName(st.section_id),
+    };
+  }
+
+  transcript(studentId: string): Transcript {
+    const st = this.students.find((x) => x.student_id === studentId);
+    if (!st) throw fail(404, 'not_found', 'Student not found.');
+    return demoTranscript(
+      'Demo School',
+      this.pupil(st),
+      { id: YEAR, name: YEAR_NAME },
+      this.publishedSources(),
+      new Date().toISOString().slice(0, 10),
+    );
+  }
+
+  cumulative(sectionId: string): CumulativeList {
+    const cls = CLASSES.find(([cid]) => sectionsOf(cid).some((x) => x.id === sectionId));
+    if (!cls) throw fail(404, 'not_found', 'Section not found.');
+    const sources = this.publishedSources();
+    const today = new Date().toISOString().slice(0, 10);
+    const ts = this.students
+      .filter((x) => x.section_id === sectionId)
+      .map((st) =>
+        demoTranscript(
+          'Demo School',
+          this.pupil(st),
+          { id: YEAR, name: YEAR_NAME },
+          sources,
+          today,
+        ),
+      );
+    return demoCumulative(
+      {
+        id: sectionId,
+        name: this.sectionName(sectionId),
+        class_name: cls[1],
+        year_name: YEAR_NAME,
+      },
+      ts,
+    );
+  }
+
+  setAggregationKind(id: string, kind: AggKind): Aggregation {
+    if (!AGG_KINDS.includes(kind)) throw fail(422, 'validation', 'Pick term, year or other.');
+    const a = this.aggregation(id);
+    a.kind = kind;
+    a.updated_at = new Date().toISOString();
+    return a;
   }
 
   aggregationAction(id: string, action: ResultAction): ResultSheet {

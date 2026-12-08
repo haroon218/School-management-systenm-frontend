@@ -2,6 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import type { Child } from '../core/models';
 import { DEMO_ME } from './demo-me';
 import type {
+  MyTranscript,
+  TranscriptYear,
   AppNotification,
   AttendanceCounts,
   AttendanceStatus,
@@ -558,6 +560,81 @@ export class FamilyDemo {
       .map(({ student_id: _s, detail: _d, ...r }) => r);
   }
 
+  /** A transcript (E10): a fixed 2025–26 year result plus this year's published exams averaged. */
+  transcript(studentId: string): MyTranscript {
+    const k = this.kid(studentId);
+    const earlier: Record<string, number> = { 'stu-1': 74.2, 'stu-5': 85.6 };
+    const prev = earlier[studentId] ?? 70;
+    const mine = this.resultList
+      .filter((r) => r.student_id === studentId)
+      .sort((a, b) => a.published_at.localeCompare(b.published_at));
+    const years: TranscriptYear[] = [
+      {
+        year_id: 'y-2526',
+        year_name: '2025–26',
+        class_name: (k.class_name ?? '').replace(/\d+$/, (n) => String(Math.max(1, +n - 1))),
+        section_name: k.section_name ?? '',
+        basis: 'year',
+        percentage: prev,
+        gpa: null,
+        outcome: 'pass',
+        cumulative_percentage: prev,
+        cgpa: null,
+        results: [
+          {
+            id: `prev-${studentId}`,
+            title: 'Annual result',
+            kind: 'year',
+            percentage: prev,
+            gpa: null,
+            grade: prev >= 80 ? 'A' : 'B',
+            result: 'pass',
+            section_rank: 5,
+            published_at: '2026-03-28T09:00:00Z',
+          },
+        ],
+      },
+    ];
+    if (mine.length) {
+      const pct = meanHalfUp(mine.map((r) => r.percentage))!;
+      years.push({
+        year_id: 'y-2627',
+        year_name: '2026–27',
+        class_name: k.class_name ?? '',
+        section_name: k.section_name ?? '',
+        basis: 'exam',
+        percentage: pct,
+        gpa: null,
+        outcome: '',
+        cumulative_percentage: meanHalfUp([prev, pct]),
+        cgpa: null,
+        results: mine.map((r) => ({
+          id: r.id,
+          title: r.title,
+          kind: 'exam' as const,
+          percentage: r.percentage,
+          gpa: null,
+          grade: r.grade,
+          result: r.result,
+          section_rank: r.section_rank,
+          published_at: r.published_at,
+        })),
+      });
+    }
+    return {
+      school: 'Demo School',
+      student: {
+        id: studentId,
+        full_name: k.full_name,
+        admission_no: 'ADM-' + studentId,
+        class_name: k.class_name ?? '',
+      },
+      years,
+      cumulative_percentage: years.at(-1)!.cumulative_percentage,
+      cgpa: null,
+    };
+  }
+
   result(id: string): StudentResult {
     const r = this.resultList.find((x) => x.id === id);
     if (!r) throw fail(404, 'not_found', 'Result not found.');
@@ -1077,4 +1154,11 @@ export class FamilyDemo {
     this.kid(studentId);
     return this.campus.behaviour(studentId);
   }
+}
+
+/** Mean to 2 decimals, half up (as the school's server works it out); null when empty. */
+export function meanHalfUp(vs: number[]): number | null {
+  if (!vs.length) return null;
+  const sum = vs.reduce((s, v) => s + Math.round(v * 100), 0);
+  return Math.floor((sum * 2 + vs.length) / (2 * vs.length)) / 100;
 }

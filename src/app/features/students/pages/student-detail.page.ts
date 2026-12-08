@@ -370,6 +370,12 @@ import { CustomFieldsApi, customText } from '../../../shared/custom-fields';
                       >
                         Report card
                       </a>
+                      <a
+                        class="mt-3 ml-4 inline-block text-sm font-medium text-primary-700 hover:underline"
+                        [routerLink]="['/exams/transcripts', s.id]"
+                      >
+                        Transcript
+                      </a>
                     } @else {
                       <p class="text-sm text-fg-muted">No published results yet.</p>
                     }

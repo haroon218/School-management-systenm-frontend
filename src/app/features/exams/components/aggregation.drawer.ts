@@ -11,6 +11,7 @@ import {
   UiInput,
   UiSelect,
 } from '../../../shared/ui';
+import { AGG_KIND, AGG_KINDS, type AggKind } from '../data-access/cumulative.models';
 import type { GradingScale, IdName } from '../data-access/exams.models';
 import {
   type AggComponent,
@@ -135,6 +136,20 @@ export interface AggregationDrawerData {
           </div>
         </fieldset>
 
+        <ui-form-field label="Counts as" for="ag-kind" [hint]="kinds[kind()].hint">
+          <select
+            uiSelect
+            id="ag-kind"
+            name="kind"
+            [ngModel]="kind()"
+            (ngModelChange)="kind.set($event)"
+          >
+            @for (k of kindIds; track k) {
+              <option [value]="k">{{ kinds[k].label }}</option>
+            }
+          </select>
+        </ui-form-field>
+
         <ui-form-field label="Grading scale" for="ag-scale">
           <select
             uiSelect
@@ -174,6 +189,9 @@ export class AggregationDrawer {
       this.data.scales[0]?.id ??
       '',
   );
+  protected readonly kinds = AGG_KIND;
+  protected readonly kindIds = AGG_KINDS;
+  protected readonly kind = signal<AggKind>(this.a?.kind ?? 'other');
   protected readonly saving = signal(false);
   protected readonly tried = signal(false);
   private readonly serverError = signal<string | null>(null);
@@ -234,6 +252,7 @@ export class AggregationDrawer {
         class_ids: this.classIds(),
         components: this.components(),
         grading_scale_id: this.scaleId() || null,
+        kind: this.kind(),
       });
       this.ref.close(true);
     } catch (e) {

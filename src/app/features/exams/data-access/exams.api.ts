@@ -1,3 +1,4 @@
+import type { AggKind, CumulativeList, Transcript } from './cumulative.models';
 import type {
   Recheck,
   RecheckList,
@@ -713,6 +714,50 @@ export class ExamsApi {
     return (
       this.demo((d) => d.deleteAggregation(id)) ??
       this.req<void>('DELETE', `/exams/aggregations/${id}`)
+    );
+  }
+
+  /** Mark a combined result as a term, year or other result (E10); allowed in any status. */
+  setAggregationKind(id: string, kind: AggKind): Observable<Aggregation> {
+    return (
+      this.demo((d) => d.setAggregationKind(id, kind)) ??
+      this.req<Aggregation>('PUT', `/exams/aggregations/${id}/kind`, { kind })
+    );
+  }
+
+  /** A student's results across years with year figures, cumulative % and CGPA (E10). */
+  transcript(studentId: string): Observable<Transcript> {
+    return (
+      this.demo((d) => d.transcript(studentId)) ??
+      this.req<Transcript>('GET', `/exams/students/${studentId}/transcript`)
+    );
+  }
+
+  /** The transcript as PDF (the demo answers like a server without a PDF renderer). */
+  transcriptPdf(studentId: string): Observable<Blob> {
+    if (this.auth.isDemo()) {
+      const detail = 'PDF downloads aren’t set up on this server — use Print instead.';
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 503,
+            error: { type: '', title: detail, status: 503, code: 'pdf_unavailable', detail },
+          }),
+      ).pipe(delay(300));
+    }
+    return this.http
+      .get(`${this.api}/exams/students/${studentId}/transcript.pdf`, {
+        responseType: 'blob',
+        context: silent(),
+      })
+      .pipe(catchError(blobProblem));
+  }
+
+  /** A section's students ranked by CGPA (or cumulative %) with each year's figure (E10). */
+  cumulative(sectionId: string): Observable<CumulativeList> {
+    return (
+      this.demo((d) => d.cumulative(sectionId)) ??
+      this.req<CumulativeList>('GET', '/exams/cumulative', undefined, { section_id: sectionId })
     );
   }
 

@@ -6,6 +6,7 @@ import type { Child } from '../core/models';
 import { Session } from '../core/session';
 import type { FamilyDemo } from './demo';
 import type {
+  MyTranscript,
   AppNotification,
   FileLink,
   Invoice,
@@ -159,6 +160,14 @@ export class FamilyApi {
   cancelRecheck(id: string): Observable<MyRechecks> {
     return (
       this.demo((d) => d.cancelRecheck(id)) ?? this.post<MyRechecks>(`/my/rechecks/${id}/cancel`)
+    );
+  }
+
+  /** The child's results across years with cumulative % and CGPA (E10). */
+  transcript(studentId: string): Observable<MyTranscript> {
+    return (
+      this.demo((d) => d.transcript(studentId)) ??
+      this.get<MyTranscript>(`/my/students/${studentId}/transcript`)
     );
   }
 
