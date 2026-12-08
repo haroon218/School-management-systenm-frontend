@@ -2,6 +2,7 @@
 
 import type { BadgeTone } from '../../../shared/ui';
 import type { CardLayout } from './cards.models';
+import type { RecheckWindow } from './recheck.models';
 import { type Band, gradeFor, type IdName, percent } from './exams.models';
 
 export type ResultOutcome = 'pass' | 'fail' | 'compartment' | 'withheld';
@@ -101,6 +102,8 @@ export interface ResultSheet {
   results: StudentResult[];
   /** Printed on report cards; null = each result's publish date (E7). */
   report_issue_date?: string | null;
+  /** The exam's recheck window (E9); null for combined results. */
+  recheck?: RecheckWindow | null;
 }
 
 export interface RemarksInput {

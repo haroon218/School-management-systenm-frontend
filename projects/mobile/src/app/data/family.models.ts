@@ -515,3 +515,41 @@ export interface MyExam {
   seat_room: string;
   papers: MyPaper[];
 }
+
+/** A paper recheck request on a published exam result (E9). */
+export type RecheckStatus =
+  'pending' | 'in_review' | 'changed' | 'unchanged' | 'rejected' | 'cancelled';
+
+export interface MyRecheck {
+  id: string;
+  status: RecheckStatus;
+  reason: string;
+  marks_before: number | null;
+  grade_before: string;
+  marks_after: number | null;
+  grade_after: string;
+  outcome_note: string;
+  fee_minor: number;
+  invoice_no: string;
+  created_at: string;
+  reviewed_at: string | null;
+}
+
+export interface RecheckPaper {
+  paper_id: string;
+  subject_name: string;
+  assessment_mode: 'marks' | 'grade';
+  max_marks: number;
+  marks: number | null;
+  grade: string;
+  /** Sat the paper and has no live or decided request. */
+  eligible: boolean;
+  request: MyRecheck | null;
+}
+
+export interface MyRechecks {
+  result_id: string;
+  exam_name: string;
+  window: { until: string | null; fee_minor: number; open: boolean };
+  papers: RecheckPaper[];
+}

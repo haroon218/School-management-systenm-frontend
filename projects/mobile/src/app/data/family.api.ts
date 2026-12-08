@@ -28,6 +28,7 @@ import type {
   Message,
   Payment,
   Recipients,
+  MyRechecks,
   StudentResult,
   Thread,
   ThreadSummary,
@@ -137,6 +138,27 @@ export class FamilyApi {
       this.post<{ acknowledged_at: string; comment: string }>(`/my/results/${id}/acknowledge`, {
         comment,
       })
+    );
+  }
+
+  /** A result's recheck window, papers and requests (E9). 404 for combined term/year results. */
+  rechecks(resultId: string): Observable<MyRechecks> {
+    return (
+      this.demo((d) => d.rechecks(resultId)) ??
+      this.get<MyRechecks>(`/my/results/${resultId}/rechecks`)
+    );
+  }
+
+  requestRechecks(resultId: string, paperIds: string[], reason: string): Observable<MyRechecks> {
+    return (
+      this.demo((d) => d.requestRechecks(resultId, paperIds, reason)) ??
+      this.post<MyRechecks>(`/my/results/${resultId}/rechecks`, { paper_ids: paperIds, reason })
+    );
+  }
+
+  cancelRecheck(id: string): Observable<MyRechecks> {
+    return (
+      this.demo((d) => d.cancelRecheck(id)) ?? this.post<MyRechecks>(`/my/rechecks/${id}/cancel`)
     );
   }
 

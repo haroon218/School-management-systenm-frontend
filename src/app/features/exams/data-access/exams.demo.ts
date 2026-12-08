@@ -1,3 +1,5 @@
+import { RechecksDemo } from './recheck.demo';
+import type { RecheckWindow } from './recheck.models';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   arrangeSeats,
@@ -600,6 +602,7 @@ export class ExamsDemoBackend {
       .get(unit.id)!
       .slice(0, 3)
       .forEach((x, i) => (x.teacher_remarks = notes[i]));
+    this.rc = new RechecksDemo(unit.id, unit.name, this.results.get(unit.id)!);
     const agg = (id: string, name: string, components: AggComponent[]): Aggregation => ({
       id,
       name,
@@ -736,6 +739,13 @@ export class ExamsDemoBackend {
   ];
 
   /** Question bank and papers (E8). */
+  /** Recheck requests on the published exam (E9). */
+  rc!: RechecksDemo;
+
+  setRecheckWindow(examId: string, until: string | null, fee: number): RecheckWindow {
+    return this.rc.setWindow(examId, this.exam(examId).status, until, fee);
+  }
+
   readonly qb = new QuestionsDemo(this.subjectList(), this.classLevels());
 
   classLevels(): IdName[] {
@@ -2163,6 +2173,7 @@ export class ExamsDemoBackend {
       ...resultStats(results),
       results,
       report_issue_date: this.issueDates.get(id) ?? null,
+      recheck: source === 'exam' && this.rc ? this.rc.window(id) : null,
     };
   }
 

@@ -34,6 +34,9 @@ import {
   UiTabs,
 } from '../../../shared/ui';
 import { RemarksDrawer, type RemarksDrawerData } from '../components/remarks.drawer';
+import { RecheckWindowDialog, type RecheckWindowData } from '../components/recheck-window.dialog';
+import { type RecheckWindow, windowLine } from '../data-access/recheck.models';
+import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { ackLine, type BankRemark } from '../data-access/cards.models';
 import { MANAGE_RESULTS, REMARK } from '../data-access/exams.perms';
 import { ResultDrawer, type ResultDrawerData } from '../components/result.drawer';
@@ -236,6 +239,25 @@ const DONE: Record<ResultAction, string> = {
             <span class="flex items-center gap-1.5 text-fg-muted">
               <ui-icon name="user-check" [size]="16" />
               {{ ackText() }}
+            </span>
+          }
+          @if (s.source === 'exam' && s.recheck) {
+            <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-fg-muted">
+              <ui-icon name="rotate-ccw" [size]="16" />
+              {{ recheckText() }}
+              @if (s.recheck.pending) {
+                <a
+                  class="font-medium text-primary-600 hover:underline"
+                  routerLink="/exams/rechecks"
+                  [queryParams]="{ exam: s.id }"
+                  >{{ s.recheck.pending }} to decide</a
+                >
+              }
+              @if (canManage && (s.status === 'computed' || s.status === 'published')) {
+                <button uiButton variant="ghost" size="sm" (click)="editRecheck()">
+                  {{ s.recheck.until ? 'Change' : 'Offer rechecks' }}
+                </button>
+              }
             </span>
           }
         </div>
@@ -535,6 +557,7 @@ export class ResultsPage {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
+  private readonly money = new MoneyPipe();
   protected readonly manageResults = MANAGE_RESULTS;
   protected readonly remark = REMARK;
   protected readonly canManage = this.auth.canAny(MANAGE_RESULTS);
@@ -708,6 +731,28 @@ export class ResultsPage {
         '40rem',
       )
       .closed.subscribe((ok) => ok && this.toast.success('Remarks saved'));
+  }
+
+  protected readonly recheckText = computed(() =>
+    windowLine(
+      this.sheet()?.recheck,
+      (m) => this.money.transform(m),
+      (d) => formatDate(d, 'MMM d, y', this.locale, 'UTC'),
+    ),
+  );
+
+  protected editRecheck(): void {
+    const s = this.sheet()!;
+    this.dialogs
+      .open<RecheckWindow, RecheckWindowData, RecheckWindowDialog>(RecheckWindowDialog, {
+        window: s.recheck ?? null,
+        save: (until, fee) => firstValueFrom(this.api.setRecheckWindow(s.id, until, fee)),
+      })
+      .closed.subscribe((w) => {
+        if (!w) return;
+        this.sheet.update((x) => (x ? { ...x, recheck: w } : x));
+        this.toast.success(w.until ? 'Recheck window saved' : 'Rechecks closed');
+      });
   }
 
   protected async setIssueDate(v: string): Promise<void> {

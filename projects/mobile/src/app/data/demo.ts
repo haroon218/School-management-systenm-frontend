@@ -28,6 +28,7 @@ import type {
   Payment,
   Recipients,
   Slot,
+  MyRechecks,
   StudentResult,
   Thread,
   ThreadSummary,
@@ -572,6 +573,85 @@ export class FamilyDemo {
     r.acknowledged_at = at;
     r.detail = { ...r.detail, acknowledged_at: at, ack_comment: comment.trim() };
     return { acknowledged_at: at, comment: comment.trim() };
+  }
+
+  /** Recheck requests by result (E9): the latest result's window is open, Rs 500 a paper. */
+  private readonly rechecksBy = new Map<string, MyRechecks['papers'][number]['request'][]>();
+  private recheckSeq = 0;
+
+  rechecks(resultId: string): MyRechecks {
+    const r = this.resultList.find((x) => x.id === resultId);
+    if (!r) throw fail(404, 'not_found', 'Result not found.');
+    const open = r.id !== 'res-2';
+    const reqs = this.rechecksBy.get(resultId) ?? [];
+    return {
+      result_id: r.id,
+      exam_name: r.title,
+      window: { until: open ? day(10) : day(-20), fee_minor: 50_000, open },
+      papers: r.detail.subjects.map((s, i) => {
+        const req = [...reqs].reverse().find((q) => q!.id.startsWith(`${r.id}:${i}:`)) ?? null;
+        const decided = !!req && ['changed', 'unchanged'].includes(req.status);
+        const live = !!req && ['pending', 'in_review'].includes(req.status);
+        return {
+          paper_id: `${r.id}:${i}`,
+          subject_name: s.subject_name,
+          assessment_mode: s.mode,
+          max_marks: s.max ?? 100,
+          marks: s.obtained,
+          grade: s.mode === 'grade' ? s.grade : '',
+          eligible: s.status === 'sat' && !live && !decided,
+          request: req,
+        };
+      }),
+    };
+  }
+
+  requestRechecks(resultId: string, paperIds: string[], reason: string): MyRechecks {
+    const cur = this.rechecks(resultId);
+    if (!cur.window.open) throw fail(409, 'recheck_closed', 'Rechecks for this exam are closed.');
+    if (!reason.trim())
+      throw fail(422, 'validation', 'Say briefly why the paper should be rechecked.');
+    if (reason.trim().length > 500)
+      throw fail(422, 'validation', 'Keep the reason under 500 characters.');
+    if (!paperIds.length) throw fail(422, 'validation', 'Choose at least one paper.');
+    const papers = paperIds.map((id) => cur.papers.find((p) => p.paper_id === id));
+    if (papers.some((p) => !p?.eligible))
+      throw fail(422, 'validation', "One of these papers can't be rechecked.");
+    const list = this.rechecksBy.get(resultId) ?? [];
+    const invoice = `INV-0${900 + ++this.recheckSeq}`;
+    for (const p of papers)
+      list.push({
+        id: `${p!.paper_id}:${this.recheckSeq}`,
+        status: 'pending',
+        reason: reason.trim(),
+        marks_before: p!.marks,
+        grade_before: p!.grade,
+        marks_after: null,
+        grade_after: '',
+        outcome_note: '',
+        fee_minor: cur.window.fee_minor,
+        invoice_no: invoice,
+        created_at: new Date().toISOString(),
+        reviewed_at: null,
+      });
+    this.rechecksBy.set(resultId, list);
+    return this.rechecks(resultId);
+  }
+
+  cancelRecheck(id: string): MyRechecks {
+    for (const [resultId, list] of this.rechecksBy) {
+      const q = list.find((x) => x!.id === id);
+      if (!q) continue;
+      if (q.status !== 'pending')
+        throw fail(
+          409,
+          'recheck_started',
+          "The school has started on this recheck, so it can't be cancelled.",
+        );
+      q.status = 'cancelled';
+      return this.rechecks(resultId);
+    }
+    throw fail(404, 'not_found', 'Recheck request not found.');
   }
 
   private readonly hw: (MyHomework & { student_id: string })[] = [

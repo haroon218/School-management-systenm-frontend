@@ -26,6 +26,13 @@ const routes: Routes = [
     loadComponent: () => import('./pages/setup.page').then((m) => m.ExamsSetupPage),
   },
   {
+    path: 'rechecks',
+    title: 'Recheck requests',
+    canMatch: [permissionGuard],
+    data: { permissions: MARKS },
+    loadComponent: () => import('./pages/rechecks.page').then((m) => m.RechecksPage),
+  },
+  {
     path: 'questions',
     title: 'Question bank',
     canMatch: [permissionGuard],

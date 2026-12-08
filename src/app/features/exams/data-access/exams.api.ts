@@ -1,3 +1,10 @@
+import type {
+  Recheck,
+  RecheckList,
+  RecheckQuery,
+  RecheckResolveInput,
+  RecheckWindow,
+} from './recheck.models';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, defer, delay, map, of, throwError } from 'rxjs';
@@ -217,6 +224,43 @@ export class ExamsApi {
     return (
       this.demo((d) => d.setIssueDate(id, date)) ??
       this.req<{ issue_date: string | null }>('PUT', path, { issue_date: date })
+    );
+  }
+
+  // ── Recheck requests (E9) ──
+
+  /** Opens, moves or closes (until = null) an exam's recheck window. */
+  setRecheckWindow(
+    examId: string,
+    until: string | null,
+    feeMinor: number,
+  ): Observable<RecheckWindow> {
+    return (
+      this.demo((d) => d.setRecheckWindow(examId, until, feeMinor)) ??
+      this.req<RecheckWindow>('PUT', `/exams/${examId}/recheck-settings`, {
+        recheck_until: until,
+        fee_minor: feeMinor,
+      })
+    );
+  }
+
+  rechecks(q: RecheckQuery = {}): Observable<RecheckList> {
+    return (
+      this.demo((d) => d.rc.list(q)) ??
+      this.req<RecheckList>('GET', '/exams/rechecks', undefined, { ...q })
+    );
+  }
+
+  reviewRecheck(id: string): Observable<Recheck> {
+    return (
+      this.demo((d) => d.rc.review(id)) ?? this.req<Recheck>('POST', `/exams/rechecks/${id}/review`)
+    );
+  }
+
+  resolveRecheck(id: string, body: RecheckResolveInput): Observable<Recheck> {
+    return (
+      this.demo((d) => d.rc.resolve(id, body)) ??
+      this.req<Recheck>('POST', `/exams/rechecks/${id}/resolve`, body)
     );
   }
 
