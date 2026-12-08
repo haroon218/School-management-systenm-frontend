@@ -49,6 +49,13 @@ import {
   type Suggestion,
   weighted,
 } from './results.models';
+import {
+  type IdName,
+  ruleErrors,
+  type RuleSet,
+  type RuleSetInput,
+  toRuleInput,
+} from './rules.models';
 
 const fail = (status: number, code: string, detail: string) =>
   new HttpErrorResponse({ status, error: { type: '', title: detail, status, code, detail } });
@@ -634,6 +641,92 @@ export class ExamsDemoBackend {
     this.scales = this.scales.filter((x) => x.id !== id);
   }
 
+  // ── Result rules (E1) ──
+
+  private ruleSets: RuleSet[] = [
+    {
+      ...toRuleInput(null),
+      id: 'rr-std',
+      name: 'Standard',
+      is_default: true,
+      updated_at: '2026-04-01T09:00:00Z',
+    },
+    {
+      ...toRuleInput(null),
+      id: 'rr-junior',
+      name: 'Junior school',
+      pass_mode: 'percent',
+      pass_percent: 40,
+      grace_enabled: true,
+      grace_max_percent: 3,
+      grace_max_subjects: 2,
+      medical_policy: 'exempt',
+      rank_method: 'dense',
+      class_level_ids: ['lvl-junior'],
+      updated_at: '2026-04-01T09:00:00Z',
+    },
+  ];
+
+  classLevels(): IdName[] {
+    return [
+      { id: 'lvl-junior', name: 'Junior (Class 1–5)' },
+      { id: 'lvl-middle', name: 'Middle (Class 6–8)' },
+      { id: 'lvl-senior', name: 'Senior (Class 9–10)' },
+    ];
+  }
+
+  subjectList(): IdName[] {
+    return SUBJECTS.map(([id, name]) => ({ id, name }));
+  }
+
+  listRuleSets(): RuleSet[] {
+    return this.ruleSets;
+  }
+
+  saveRuleSet(id: string | null, input: RuleSetInput): RuleSet {
+    const errs = Object.values(ruleErrors(input));
+    if (errs.length) throw fail(422, 'validation', errs[0]!);
+    if (
+      this.ruleSets.some(
+        (s) => s.id !== id && s.name.toLowerCase() === input.name.trim().toLowerCase(),
+      )
+    )
+      throw fail(409, 'name_taken', 'That name is already in use.');
+    const cur = id ? this.ruleSets.find((s) => s.id === id) : undefined;
+    if (id && !cur) throw fail(404, 'not_found', 'Rule set not found.');
+    if (!id && this.ruleSets.length >= 20)
+      throw fail(409, 'too_many_rule_sets', 'A school can have up to 20 result rule sets.');
+    if (cur?.is_default && !input.is_default)
+      throw fail(409, 'default_rule_set', 'Make another set the default instead.');
+    const isDefault = input.is_default || !this.ruleSets.length;
+    const next: RuleSet = {
+      ...input,
+      id: id ?? this.id('rr'),
+      name: input.name.trim(),
+      is_default: isDefault,
+      pass_subject_ids: input.pass_subjects === 'all' ? [] : [...new Set(input.pass_subject_ids)],
+      class_level_ids: [...new Set(input.class_level_ids)],
+      updated_at: new Date().toISOString(),
+    };
+    this.ruleSets = this.ruleSets.map((s) => ({
+      ...s,
+      is_default: isDefault ? false : s.is_default,
+      // A class level belongs to one set: it moves to the one just saved.
+      class_level_ids: s.class_level_ids.filter((l) => !next.class_level_ids.includes(l)),
+    }));
+    this.ruleSets = cur
+      ? this.ruleSets.map((s) => (s.id === id ? next : s))
+      : [...this.ruleSets, next];
+    return next;
+  }
+
+  deleteRuleSet(id: string): void {
+    const s = this.ruleSets.find((x) => x.id === id);
+    if (!s) throw fail(404, 'not_found', 'Rule set not found.');
+    if (s.is_default) throw fail(409, 'default_rule_set', "The default rules can't be deleted.");
+    this.ruleSets = this.ruleSets.filter((x) => x.id !== id);
+  }
+
   listTypes(): AssessmentType[] {
     for (const t of this.types) t.in_use = this.exams.some((e) => e.assessment_type_id === t.id);
     return this.types;
@@ -1032,6 +1125,7 @@ export class ExamsDemoBackend {
         passed: null,
         is_absent: m?.is_absent ?? false,
         is_exempt: m?.is_exempt ?? false,
+        absence_reason: m?.is_absent ? (m.absence_reason ?? 'absent') : '',
         remarks: m?.remarks ?? '',
         version: m?.version ?? 0,
       };
@@ -1105,6 +1199,7 @@ export class ExamsDemoBackend {
         grade: p.assessment_mode === 'grade' && !r.is_absent && !r.is_exempt ? (r.grade ?? '') : '',
         is_absent: r.is_absent,
         is_exempt: r.is_exempt,
+        absence_reason: r.is_absent ? (r.absence_reason ?? 'absent') : undefined,
         remarks: r.remarks?.trim() ?? '',
         version: (old?.version ?? 0) + 1,
       });

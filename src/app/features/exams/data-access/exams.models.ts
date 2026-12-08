@@ -223,9 +223,18 @@ export interface StudentMark {
   passed: boolean | null;
   is_absent: boolean;
   is_exempt: boolean;
+  /** Why an absent student missed the paper; '' when not absent. */
+  absence_reason: AbsenceReason | '';
   remarks: string;
   version: number;
 }
+
+export type AbsenceReason = 'absent' | 'medical' | 'leave';
+export const ABSENCE_REASONS: { value: AbsenceReason; label: string }[] = [
+  { value: 'absent', label: 'Absent' },
+  { value: 'medical', label: 'Medical' },
+  { value: 'leave', label: 'On leave' },
+];
 
 export interface SheetSummary {
   students: number;
@@ -284,6 +293,7 @@ export interface MarkEntry {
   grade?: string;
   is_absent: boolean;
   is_exempt: boolean;
+  absence_reason?: AbsenceReason;
   remarks?: string;
 }
 
@@ -495,6 +505,7 @@ export function sameEntry(a: MarkEntry, b: MarkEntry): boolean {
     (a.grade ?? '') === (b.grade ?? '') &&
     a.is_absent === b.is_absent &&
     a.is_exempt === b.is_exempt &&
+    (a.absence_reason ?? '') === (b.absence_reason ?? '') &&
     (a.remarks ?? '').trim() === (b.remarks ?? '').trim()
   );
 }

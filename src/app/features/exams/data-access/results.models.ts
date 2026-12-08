@@ -21,6 +21,8 @@ export interface ResultSubject {
   grade: string;
   grade_point: number | null;
   is_pass: boolean;
+  /** Grace marks added under the result rules (already in `obtained`). */
+  grace?: number;
 }
 
 export interface StudentResult {
@@ -41,6 +43,9 @@ export interface StudentResult {
   gpa: number | null;
   result: ResultOutcome;
   failed_subjects: number;
+  /** Grace marks given across subjects, and why the result came out as it did ("Grace: 2 marks in English."). */
+  grace_total?: number;
+  outcome_note?: string;
   section_rank: number | null;
   class_rank: number | null;
   attendance_percent: number | null;

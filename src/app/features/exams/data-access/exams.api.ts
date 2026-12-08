@@ -35,6 +35,7 @@ import type {
   ResultSheet,
   StudentResult,
 } from './results.models';
+import type { IdName, RuleSet, RuleSetInput } from './rules.models';
 
 const silent = () => new HttpContext().set(SILENT_ERRORS, true);
 
@@ -91,6 +92,34 @@ export class ExamsApi {
     return (
       this.demo((d) => d.deleteScale(id)) ?? this.req<void>('DELETE', `/exams/grading-scales/${id}`)
     );
+  }
+
+  ruleSets(): Observable<RuleSet[]> {
+    return this.demo((d) => d.listRuleSets()) ?? this.req<RuleSet[]>('GET', '/exams/result-rules');
+  }
+
+  saveRuleSet(id: string | null, input: RuleSetInput): Observable<RuleSet> {
+    return (
+      this.demo((d) => d.saveRuleSet(id, input)) ??
+      (id
+        ? this.req<RuleSet>('PUT', `/exams/result-rules/${id}`, input)
+        : this.req<RuleSet>('POST', '/exams/result-rules', input))
+    );
+  }
+
+  deleteRuleSet(id: string): Observable<void> {
+    return (
+      this.demo((d) => d.deleteRuleSet(id)) ?? this.req<void>('DELETE', `/exams/result-rules/${id}`)
+    );
+  }
+
+  /** Class levels and subjects for the rule set picker (school-wide). */
+  classLevels(): Observable<IdName[]> {
+    return this.demo((d) => d.classLevels()) ?? this.req<IdName[]>('GET', '/class-levels');
+  }
+
+  subjects(): Observable<IdName[]> {
+    return this.demo((d) => d.subjectList()) ?? this.req<IdName[]>('GET', '/subjects');
   }
 
   types(): Observable<AssessmentType[]> {

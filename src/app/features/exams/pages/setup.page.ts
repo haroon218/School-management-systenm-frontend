@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { firstValueFrom } from 'rxjs';
+import { catchError, firstValueFrom, type Observable, of } from 'rxjs';
 import { toProblem } from '../../../core/http/api.models';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import {
@@ -18,6 +18,7 @@ import {
   UiSkeleton,
 } from '../../../shared/ui';
 import { SETUP } from '../data-access/exams.perms';
+import { RulesDrawer, type RulesDrawerData } from '../components/rules.drawer';
 import { ScaleDrawer, type ScaleDrawerData } from '../components/scale.drawer';
 import { ExamsApi } from '../data-access/exams.api';
 import {
@@ -29,8 +30,9 @@ import {
   sortBands,
   type TypeInput,
 } from '../data-access/exams.models';
+import { type IdName, RULE_ERRORS, ruleSummary, type RuleSet } from '../data-access/rules.models';
 
-/** `/exams/setup` — grading scales (percentage bands) and the kinds of assessment. */
+/** `/exams/setup` — grading scales (percentage bands), result rules per class level and the kinds of assessment. */
 @Component({
   selector: 'app-exams-setup-page',
   imports: [
@@ -50,7 +52,7 @@ import {
   template: `
     <ui-page-header
       title="Grading setup"
-      description="Shared by every branch of the school."
+      description="Grading scales, result rules and assessment types, shared by every branch."
       [breadcrumbs]="[{ label: 'Exams', link: '/exams' }, { label: 'Grading setup' }]"
     />
 
@@ -60,7 +62,7 @@ import {
           <button uiButton variant="outline" (click)="load()">Try again</button>
         </ui-empty-state>
       </ui-card>
-    } @else if (!scales() || !types()) {
+    } @else if (!scales() || !types() || !rules()) {
       <div class="grid gap-4 lg:grid-cols-2">
         <ui-card><ui-skeleton class="h-72 w-full" /></ui-card>
         <ui-card><ui-skeleton class="h-72 w-full" /></ui-card>
@@ -157,6 +159,94 @@ import {
             </ui-card>
           }
         </div>
+      </section>
+
+      <section aria-labelledby="rules-h" class="mb-8">
+        <div class="mb-3 flex items-center gap-3">
+          <div class="flex-1">
+            <h2 id="rules-h" class="text-base font-semibold text-fg">Result rules</h2>
+            <p class="text-sm text-fg-muted">
+              How pass, compartment, grace and ranks are decided. Class levels not listed under a
+              set use the default.
+            </p>
+          </div>
+          <button
+            uiButton
+            variant="outline"
+            size="sm"
+            icon="plus"
+            *hasPermission="setup"
+            (click)="editRules(null)"
+          >
+            New rule set
+          </button>
+        </div>
+        @if (!rules()!.length) {
+          <ui-card>
+            <ui-empty-state
+              icon="clipboard"
+              title="Using the standard rules"
+              description="Every paper's own pass mark, every subject must pass, compartment as in the exam settings, no grace. Add a rule set to change any of it."
+            >
+              <button uiButton variant="outline" *hasPermission="setup" (click)="editRules(null)">
+                Set up result rules
+              </button>
+            </ui-empty-state>
+          </ui-card>
+        } @else {
+          <div class="grid gap-4 lg:grid-cols-2">
+            @for (r of rules(); track r.id) {
+              <ui-card>
+                <div class="mb-3 flex items-start justify-between gap-3">
+                  <div>
+                    <h3 class="font-semibold text-fg">{{ r.name }}</h3>
+                    <p class="mt-1 flex flex-wrap gap-1">
+                      @if (r.is_default) {
+                        <ui-badge tone="primary">Default</ui-badge>
+                      }
+                      @for (l of levelNames(r); track l) {
+                        <ui-badge>{{ l }}</ui-badge>
+                      }
+                      @if (!r.is_default && !r.class_level_ids.length) {
+                        <ui-badge tone="warning">No class levels</ui-badge>
+                      }
+                    </p>
+                  </div>
+                  <span class="flex gap-1" *hasPermission="setup">
+                    <button
+                      uiButton
+                      variant="ghost"
+                      size="icon"
+                      icon="pencil"
+                      [attr.aria-label]="'Edit ' + r.name"
+                      (click)="editRules(r)"
+                    ></button>
+                    <button
+                      uiButton
+                      variant="ghost"
+                      size="icon"
+                      icon="trash"
+                      [disabled]="r.is_default"
+                      [attr.aria-label]="'Delete ' + r.name"
+                      (click)="removeRules(r)"
+                    ></button>
+                  </span>
+                </div>
+                <ul class="space-y-1 text-sm text-fg-muted">
+                  @for (line of summary(r); track $index) {
+                    <li class="flex gap-2">
+                      <span
+                        aria-hidden="true"
+                        class="mt-2 size-1 shrink-0 rounded-full bg-fg-muted"
+                      ></span>
+                      {{ line }}
+                    </li>
+                  }
+                </ul>
+              </ui-card>
+            }
+          </div>
+        }
       </section>
 
       <section aria-labelledby="types-h">
@@ -301,6 +391,9 @@ export class ExamsSetupPage {
 
   protected readonly scales = signal<GradingScale[] | null>(null);
   protected readonly types = signal<AssessmentType[] | null>(null);
+  protected readonly rules = signal<RuleSet[] | null>(null);
+  private readonly levels = signal<IdName[]>([]);
+  private readonly subjects = signal<IdName[]>([]);
   protected readonly error = signal<string | null>(null);
   /** The type row being edited: its id, 'new', or null. */
   protected readonly editing = signal<string | null>(null);
@@ -319,13 +412,22 @@ export class ExamsSetupPage {
     this.error.set(null);
     this.scales.set(null);
     this.types.set(null);
+    this.rules.set(null);
+    // Levels and subjects only label the rules; a role that can't list them still sees the page.
+    const soft = <T>(o: Observable<T[]>) => firstValueFrom(o.pipe(catchError(() => of([] as T[]))));
     try {
-      const [s, t] = await Promise.all([
+      const [s, t, r, l, sub] = await Promise.all([
         firstValueFrom(this.api.scales()),
         firstValueFrom(this.api.types()),
+        firstValueFrom(this.api.ruleSets()),
+        soft(this.api.classLevels()),
+        soft(this.api.subjects()),
       ]);
       this.scales.set(s);
       this.types.set(t);
+      this.levels.set(l);
+      this.subjects.set(sub);
+      this.rules.set(sortRules(r));
     } catch (e) {
       this.error.set(toProblem(e).detail ?? 'Something went wrong.');
     }
@@ -365,6 +467,52 @@ export class ExamsSetupPage {
     } catch (e) {
       const p = toProblem(e);
       this.toast.error("Couldn't delete the scale", EXAM_ERRORS[p.code] ?? p.detail);
+    }
+  }
+
+  protected summary = (r: RuleSet) => ruleSummary(r, this.subjects());
+
+  protected levelNames(r: RuleSet): string[] {
+    return r.class_level_ids.map(
+      (id) => this.levels().find((l) => l.id === id)?.name ?? 'Class level',
+    );
+  }
+
+  protected editRules(r: RuleSet | null): void {
+    this.drawer
+      .open<boolean, RulesDrawerData, RulesDrawer>(
+        RulesDrawer,
+        {
+          set: r,
+          sets: this.rules() ?? [],
+          levels: this.levels(),
+          subjects: this.subjects(),
+          save: async (input) => {
+            await firstValueFrom(this.api.saveRuleSet(r?.id ?? null, input));
+            // The default and class levels may have moved between sets: reload them all.
+            this.rules.set(sortRules(await firstValueFrom(this.api.ruleSets())));
+          },
+        },
+        '40rem',
+      )
+      .closed.subscribe((ok) => ok && this.toast.success(r ? 'Rules saved' : 'Rule set added'));
+  }
+
+  protected async removeRules(r: RuleSet): Promise<void> {
+    const ok = await this.dialogs.confirm({
+      title: `Delete ${r.name}?`,
+      message: 'Its class levels go back to the default rules the next time results are computed.',
+      confirmText: 'Delete',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await firstValueFrom(this.api.deleteRuleSet(r.id));
+      this.rules.update((l) => (l ?? []).filter((x) => x.id !== r.id));
+      this.toast.success('Rule set deleted');
+    } catch (e) {
+      const p = toProblem(e);
+      this.toast.error("Couldn't delete the rules", RULE_ERRORS[p.code] ?? p.detail);
     }
   }
 
@@ -417,4 +565,9 @@ export class ExamsSetupPage {
       this.toast.error("Couldn't delete the type", EXAM_ERRORS[p.code] ?? p.detail);
     }
   }
+}
+
+/** The default first, then by name. */
+function sortRules(l: RuleSet[]): RuleSet[] {
+  return [...l].sort((a, b) => +b.is_default - +a.is_default || a.name.localeCompare(b.name));
 }

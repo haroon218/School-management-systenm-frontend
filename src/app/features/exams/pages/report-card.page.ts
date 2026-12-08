@@ -187,6 +187,9 @@ import {
                       [class.text-danger]="!s.is_pass"
                     >
                       {{ s.obtained == null ? '—' : (s.obtained | number: '1.0-2') }}
+                      @if (s.grace) {
+                        <sup class="text-fg-muted" title="Includes grace marks">G</sup>
+                      }
                     </td>
                     <td class="border border-border px-2 py-1.5 text-right tabular-nums">
                       {{ s.percentage == null ? '—' : (s.percentage | number: '1.0-2') }}
@@ -235,6 +238,9 @@ import {
               ({{ r.failed_subjects }} {{ r.failed_subjects === 1 ? 'subject' : 'subjects' }} below
               pass)</span
             >
+          }
+          @if (r.outcome_note) {
+            <span class="mt-1 block text-sm text-fg-muted">{{ r.outcome_note }}</span>
           }
         </p>
 

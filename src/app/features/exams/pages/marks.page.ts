@@ -28,6 +28,8 @@ import {
 import { ReturnDialog } from '../components/return.dialog';
 import { ExamsApi } from '../data-access/exams.api';
 import {
+  ABSENCE_REASONS,
+  type AbsenceReason,
   cents,
   EDIT_BLOCK_TEXT,
   entryComplete,
@@ -47,6 +49,13 @@ interface Col {
   key: string;
   label: string;
   max?: number;
+}
+
+/** A row's absent/exempt flags and, when absent, why. */
+interface Flags {
+  a: boolean;
+  e: boolean;
+  why?: AbsenceReason;
 }
 
 const AUTOSAVE_MS = 2500;
@@ -291,6 +300,19 @@ const AUTOSAVE_MS = 2500;
                           Ex
                         </button>
                       </span>
+                      @if (f?.a) {
+                        <select
+                          class="mt-1 h-7 w-full rounded-md border border-border bg-surface px-1.5 text-xs text-fg disabled:opacity-60"
+                          [attr.aria-label]="'Reason for absence: ' + st.full_name"
+                          [disabled]="!s.editable"
+                          [value]="f.why ?? 'absent'"
+                          (change)="reason(id, $any($event.target).value)"
+                        >
+                          @for (r of reasons; track r.value) {
+                            <option [value]="r.value">{{ r.label }}</option>
+                          }
+                        </select>
+                      }
                     </td>
                     <td class="px-2 py-1.5 sm:pr-5">
                       <input
@@ -418,13 +440,14 @@ export class MarksPage {
   private readonly dialogs = inject(DialogService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly blockText = EDIT_BLOCK_TEXT;
+  protected readonly reasons = ABSENCE_REASONS;
   protected readonly sheetStatus = SHEET_STATUS;
 
   protected readonly sheet = signal<MarkSheet | null>(null);
   protected readonly error = signal<string | null>(null);
   /** Text typed in each cell, keyed `${enrollment}:${col}` (col = m, c:<code>, g, r). */
   protected readonly raw = signal<Record<string, string>>({});
-  protected readonly flags = signal<Record<string, { a: boolean; e: boolean }>>({});
+  protected readonly flags = signal<Record<string, Flags>>({});
   private readonly saved = signal<Record<string, MarkEntry>>({});
   protected readonly saving = signal(false);
   protected readonly submitting = signal(false);
@@ -460,6 +483,7 @@ export class MarksPage {
         is_exempt: f.e,
         remarks: raw[`${id}:r`] ?? '',
       };
+      if (f.a) e.absence_reason = f.why ?? 'absent';
       if (!f.a && !f.e) {
         if (s.paper.assessment_mode === 'grade') e.grade = raw[`${id}:g`] ?? '';
         else if (s.paper.components.length) {
@@ -578,10 +602,10 @@ export class MarksPage {
 
   private adopt(s: MarkSheet): void {
     const raw: Record<string, string> = {};
-    const flags: Record<string, { a: boolean; e: boolean }> = {};
+    const flags: Record<string, Flags> = {};
     for (const st of s.students) {
       const id = st.enrollment_id;
-      flags[id] = { a: st.is_absent, e: st.is_exempt };
+      flags[id] = { a: st.is_absent, e: st.is_exempt, why: st.absence_reason || 'absent' };
       if (st.remarks) raw[`${id}:r`] = st.remarks;
       if (!st.is_absent && !st.is_exempt) {
         if (s.paper.assessment_mode === 'grade') {
@@ -627,8 +651,16 @@ export class MarksPage {
     this.flags.update((f) => {
       const cur = f[id] ?? { a: false, e: false };
       const on = !cur[which];
-      return { ...f, [id]: { a: which === 'a' ? on : false, e: which === 'e' ? on : false } };
+      return {
+        ...f,
+        [id]: { a: which === 'a' ? on : false, e: which === 'e' ? on : false, why: cur.why },
+      };
     });
+  }
+
+  /** Why an absent student missed the paper (result rules can excuse a medical absence). */
+  protected reason(id: string, why: AbsenceReason): void {
+    this.flags.update((f) => ({ ...f, [id]: { ...(f[id] ?? { a: true, e: false }), why } }));
   }
 
   /** ↑/↓/Enter move between rows in the same column. */

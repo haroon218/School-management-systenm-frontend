@@ -66,6 +66,9 @@ export interface ResultDrawerData {
           · {{ r.attendance_percent | number: '1.0-1' }}% attendance
         }
       </p>
+      @if (r.outcome_note) {
+        <p class="-mt-2 mb-4 text-sm text-fg-muted">{{ r.outcome_note }}</p>
+      }
 
       <table class="mb-6 w-full text-sm">
         <caption class="sr-only">
@@ -95,6 +98,11 @@ export interface ResultDrawerData {
                   —
                 } @else {
                   {{ s.obtained | number: '1.0-2' }}/{{ s.max | number: '1.0-2' }}
+                  @if (s.grace) {
+                    <span class="block text-xs text-fg-muted"
+                      >incl. {{ s.grace | number: '1.0-2' }} grace</span
+                    >
+                  }
                 }
               </td>
               <td class="py-2 text-right tabular-nums">
