@@ -130,6 +130,20 @@ export interface ExamDrawerData {
               (ngModelChange)="end.set($event)"
             />
           </ui-form-field>
+          <ui-form-field
+            label="Marks due by"
+            for="ex-due"
+            hint="Teachers are reminded as it nears; late sheets are flagged."
+          >
+            <ui-date-picker
+              id="ex-due"
+              name="due"
+              [min]="start() ?? data.yearStart"
+              [max]="data.yearEnd"
+              [ngModel]="due()"
+              (ngModelChange)="due.set($event)"
+            />
+          </ui-form-field>
         </div>
         <ui-form-field
           label="Grading scale"
@@ -219,6 +233,7 @@ export class ExamDrawer {
   protected readonly termId = signal(this.e?.term_id ?? '');
   protected readonly start = signal<string | null>(this.e?.start_date ?? null);
   protected readonly end = signal<string | null>(this.e?.end_date ?? null);
+  protected readonly due = signal<string | null>(this.e?.marks_due_on ?? null);
   protected readonly scaleId = signal(
     this.e?.grading_scale_id ??
       this.data.lookups.grading_scales.find((s) => s.is_default)?.id ??
@@ -240,6 +255,8 @@ export class ExamDrawer {
     const s = this.start();
     const e = this.end();
     if (s && e && e < s) out.push('The exam must end on or after it starts.');
+    const d = this.due();
+    if (s && d && d < s) out.push('The marks deadline can’t be before the exam starts.');
     if (this.serverError()) out.push(this.serverError()!);
     return out;
   });
@@ -267,6 +284,7 @@ export class ExamDrawer {
         end_date: this.end() || null,
         grading_scale_id: this.scaleId() || null,
         block_defaulters: this.block(),
+        marks_due_on: this.due() || null,
         class_ids: this.classIds(),
         ...(this.e ? {} : { with_papers: this.withPapers() }),
       });

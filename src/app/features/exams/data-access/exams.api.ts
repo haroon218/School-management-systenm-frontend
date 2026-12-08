@@ -7,6 +7,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { cleanParams, type ItemResponse, type ListParams } from '../../../core/http/api.models';
 import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import { ExamsDemoBackend } from './exams.demo';
+import { markTemplateCsv } from './exams.models';
 import type {
   AssessmentType,
   ExamDetail,
@@ -14,9 +15,13 @@ import type {
   ExamStatus,
   ExamSummary,
   GradingScale,
+  ImportPreview,
   Lookups,
   MarkEntry,
   MarkSheet,
+  Moderation,
+  ModerationInput,
+  ModerationResult,
   PaperInput,
   ScaleInput,
   SheetProgress,
@@ -247,6 +252,105 @@ export class ExamsApi {
       this.req<MarkSheet>('POST', `/exams/papers/${paperId}/sections/${sectionId}/return`, {
         reason,
       })
+    );
+  }
+
+  // ── Mark entry controls (E2) ──
+
+  requestUnlock(paperId: string, sectionId: string, reason: string): Observable<MarkSheet> {
+    return (
+      this.demo((d) => d.requestUnlock(paperId, sectionId, reason)) ??
+      this.req<MarkSheet>('POST', `/exams/papers/${paperId}/sections/${sectionId}/unlock-request`, {
+        reason,
+      })
+    );
+  }
+
+  declineUnlock(paperId: string, sectionId: string, note: string): Observable<MarkSheet> {
+    return (
+      this.demo((d) => d.declineUnlock(paperId, sectionId, note)) ??
+      this.req<MarkSheet>(
+        'POST',
+        `/exams/papers/${paperId}/sections/${sectionId}/unlock-request/decline`,
+        { note },
+      )
+    );
+  }
+
+  /** Nudges every teacher whose sheets for this exam are still open. */
+  remind(examId: string): Observable<{ reminded: number }> {
+    return (
+      this.demo((d) => d.remind(examId)) ??
+      this.req<{ reminded: number }>('POST', `/exams/${examId}/marks-reminders`)
+    );
+  }
+
+  moderations(paperId: string): Observable<Moderation[]> {
+    return (
+      this.demo((d) => d.moderations(paperId)) ??
+      this.req<Moderation[]>('GET', `/exams/papers/${paperId}/moderations`)
+    );
+  }
+
+  /** preview=true only reports what would change. */
+  moderate(
+    paperId: string,
+    input: ModerationInput,
+    preview: boolean,
+  ): Observable<ModerationResult> {
+    return (
+      this.demo((d) => d.moderate(paperId, input, !preview)) ??
+      this.req<ModerationResult>(
+        'POST',
+        `/exams/papers/${paperId}/moderations${preview ? '?preview=true' : ''}`,
+        input,
+      )
+    );
+  }
+
+  undoModeration(paperId: string): Observable<ModerationResult> {
+    return (
+      this.demo((d) => d.undoModeration(paperId)) ??
+      this.req<ModerationResult>('POST', `/exams/papers/${paperId}/moderations/undo`)
+    );
+  }
+
+  /** Reads a CSV/.xlsx file into entries; nothing is saved. The demo reads CSV only. */
+  importMarks(paperId: string, sectionId: string, file: File): Observable<ImportPreview> {
+    if (this.auth.isDemo()) {
+      const d = (this.demoBackend ??= new ExamsDemoBackend());
+      return defer(async () => {
+        if (/\.xlsx$/i.test(file.name)) {
+          throw new HttpErrorResponse({
+            status: 422,
+            error: {
+              detail: 'The demo reads CSV files only. Save the sheet as CSV and try again.',
+            },
+          });
+        }
+        return structuredClone(d.importMarks(paperId, sectionId, await file.text()));
+      });
+    }
+    const type = /\.xlsx$/i.test(file.name)
+      ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      : 'text/csv';
+    return this.http
+      .post<ItemResponse<ImportPreview>>(
+        `${this.api}/exams/papers/${paperId}/sections/${sectionId}/import`,
+        file,
+        { headers: { 'Content-Type': type }, context: silent() },
+      )
+      .pipe(map((r) => r.data));
+  }
+
+  /** The sheet's roster as a file to fill in. */
+  markTemplate(sheet: MarkSheet, format: 'csv' | 'xlsx'): Observable<Blob> {
+    if (this.auth.isDemo()) {
+      return of(new Blob([markTemplateCsv(sheet)], { type: 'text/csv' }));
+    }
+    return this.http.get(
+      `${this.api}/exams/papers/${sheet.paper.id}/sections/${sheet.section.id}/template.${format}`,
+      { responseType: 'blob', context: silent() },
     );
   }
 

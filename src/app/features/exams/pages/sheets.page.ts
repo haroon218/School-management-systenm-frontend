@@ -21,17 +21,19 @@ import {
   UiEmptyState,
   UiPageHeader,
   UiSkeleton,
+  ToastService,
 } from '../../../shared/ui';
 import { APPROVE, MANAGE } from '../data-access/exams.perms';
 import { ExamsApi } from '../data-access/exams.api';
 import {
   EXAM_STATUS,
   SHEET_STATUS,
+  sheetsByTeacher,
   type SheetProgress,
   type SheetStatus,
 } from '../data-access/exams.models';
 
-type Show = 'todo' | SheetStatus | 'all';
+type Show = 'todo' | 'overdue' | SheetStatus | 'all';
 
 /** `/exams/mark-sheets?all=` — the mark sheets to fill in (yours) or review (everyone's, for approvers). */
 @Component({
@@ -98,6 +100,27 @@ type Show = 'todo' | SheetStatus | 'all';
           <span class="ml-1 tabular-nums opacity-75">{{ count(f) }}</span>
         </button>
       }
+      @if (everyone()) {
+        <div
+          class="ml-auto inline-flex rounded-md border border-border p-0.5"
+          role="group"
+          aria-label="Group sheets by"
+        >
+          @for (o of ['exam', 'teacher']; track o) {
+            <button
+              type="button"
+              class="rounded px-3 py-1 text-sm transition-colors"
+              [class]="
+                by() === o ? 'bg-surface-3 font-medium text-fg' : 'text-fg-muted hover:text-fg'
+              "
+              [attr.aria-pressed]="by() === o"
+              (click)="by.set($any(o))"
+            >
+              By {{ o }}
+            </button>
+          }
+        </div>
+      }
     </div>
 
     @if (error(); as err) {
@@ -129,9 +152,33 @@ type Show = 'todo' | SheetStatus | 'all';
             <h2 class="flex-1 text-base font-semibold text-fg">
               <a [routerLink]="['/exams', g.id]" class="hover:underline">{{ g.name }}</a>
             </h2>
-            <ui-badge [tone]="examStatus[g.status].tone" dot>{{
-              examStatus[g.status].label
-            }}</ui-badge>
+            @if (g.due) {
+              <span
+                class="text-xs"
+                [class]="g.overdue ? 'font-medium text-danger' : 'text-fg-muted'"
+              >
+                Marks due {{ g.due | date: 'MMM d' }}
+              </span>
+            }
+            @if (g.subtitle) {
+              <span class="text-xs text-fg-muted">{{ g.subtitle }}</span>
+            }
+            @if (g.status) {
+              <ui-badge [tone]="examStatus[g.status].tone" dot>{{
+                examStatus[g.status].label
+              }}</ui-badge>
+            }
+            @if (g.remindable && canSeeAll) {
+              <button
+                uiButton
+                size="sm"
+                variant="outline"
+                [loading]="reminding() === g.id"
+                (click)="remind(g.id, g.name)"
+              >
+                Remind teachers
+              </button>
+            }
           </div>
           <ul class="divide-y divide-border">
             @for (s of g.sheets; track s.paper_id + s.section_id) {
@@ -145,11 +192,19 @@ type Show = 'todo' | SheetStatus | 'all';
                       >{{ s.subject_name }} · {{ s.class_name }} {{ s.section_name }}</span
                     >
                     <span class="block text-xs text-fg-muted">
+                      @if (by() === 'teacher') {
+                        {{ s.exam_name }} ·
+                      }
                       {{ s.date ? (s.date | date: 'EEE, MMM d') : 'No date' }}
-                      @if (everyone() && s.teacher_name) {
+                      @if (everyone() && by() === 'exam' && s.teacher_name) {
                         · {{ s.teacher_name }}
                       }
                     </span>
+                    @if (s.unlock_requested) {
+                      <span class="mt-0.5 block text-xs text-warning"
+                        >Asked to reopen{{ s.unlock_reason ? ': ' + s.unlock_reason : '' }}</span
+                      >
+                    }
                   </span>
                   <span class="flex w-36 items-center gap-2">
                     <span
@@ -165,6 +220,11 @@ type Show = 'todo' | SheetStatus | 'all';
                       >{{ s.entered }}/{{ s.students }}</span
                     >
                   </span>
+                  @if (s.overdue) {
+                    <ui-badge tone="danger">Overdue</ui-badge>
+                  } @else if (s.submitted_late) {
+                    <ui-badge tone="warning">Late</ui-badge>
+                  }
                   <ui-badge [tone]="sheetStatus[s.status].tone" dot class="w-24 justify-center">{{
                     sheetStatus[s.status].label
                   }}</ui-badge>
@@ -187,7 +247,10 @@ export class SheetsPage {
   protected readonly canSeeAll = inject(AuthService).canAny([...APPROVE, ...MANAGE]);
   protected readonly examStatus = EXAM_STATUS;
   protected readonly sheetStatus = SHEET_STATUS;
-  protected readonly filters: Show[] = ['todo', 'submitted', 'approved', 'all'];
+  protected readonly filters: Show[] = ['todo', 'overdue', 'submitted', 'approved', 'all'];
+  private readonly toast = inject(ToastService);
+  protected readonly by = signal<'exam' | 'teacher'>('exam');
+  protected readonly reminding = signal<string | null>(null);
 
   protected readonly everyone = computed(() => this.canSeeAll && !!this.all());
   protected readonly sheets = signal<SheetProgress[] | null>(null);
@@ -199,22 +262,67 @@ export class SheetsPage {
   /** Open sheets first: the to-do list hides exams that aren't taking marks. */
   protected readonly groups = computed(() => {
     const f = this.show();
-    const keep = (s: SheetProgress) =>
-      f === 'all' ||
-      (f === 'todo'
-        ? s.status === 'draft' && (s.exam_status === 'ongoing' || s.exam_status === 'marks_entry')
-        : s.status === f);
+    const list = (this.sheets() ?? []).filter((s) => this.matches(s, f));
+    if (this.everyone() && this.by() === 'teacher') {
+      return sheetsByTeacher(list).map((t) => ({
+        id: 't:' + t.teacher,
+        name: t.teacher,
+        status: null,
+        subtitle: `${t.done}/${t.total} handed in${t.overdue ? ` · ${t.overdue} overdue` : ''}`,
+        due: null as string | null,
+        overdue: t.overdue > 0,
+        remindable: false,
+        sheets: t.sheets,
+      }));
+    }
     const out = new Map<
       string,
-      { id: string; name: string; status: SheetProgress['exam_status']; sheets: SheetProgress[] }
+      {
+        id: string;
+        name: string;
+        status: SheetProgress['exam_status'] | null;
+        subtitle: string;
+        due: string | null;
+        overdue: boolean;
+        remindable: boolean;
+        sheets: SheetProgress[];
+      }
     >();
-    for (const s of (this.sheets() ?? []).filter(keep)) {
+    for (const s of list) {
       if (!out.has(s.exam_id))
-        out.set(s.exam_id, { id: s.exam_id, name: s.exam_name, status: s.exam_status, sheets: [] });
-      out.get(s.exam_id)!.sheets.push(s);
+        out.set(s.exam_id, {
+          id: s.exam_id,
+          name: s.exam_name,
+          status: s.exam_status,
+          subtitle: '',
+          due: s.marks_due_on,
+          overdue: false,
+          remindable: false,
+          sheets: [],
+        });
+      const g = out.get(s.exam_id)!;
+      g.sheets.push(s);
+      if (s.overdue) g.overdue = true;
+    }
+    // Reminders go to everyone with open sheets in this exam, not just the filtered ones.
+    for (const g of out.values()) {
+      g.remindable =
+        this.everyone() &&
+        (g.status === 'ongoing' || g.status === 'marks_entry') &&
+        (this.sheets() ?? []).some((s) => s.exam_id === g.id && s.status === 'draft');
     }
     return [...out.values()];
   });
+
+  private matches(s: SheetProgress, f: Show): boolean {
+    if (f === 'all') return true;
+    if (f === 'overdue') return s.overdue;
+    if (f === 'todo')
+      return (
+        s.status === 'draft' && (s.exam_status === 'ongoing' || s.exam_status === 'marks_entry')
+      );
+    return s.status === f;
+  }
 
   constructor() {
     effect(() => {
@@ -226,19 +334,34 @@ export class SheetsPage {
   }
 
   protected label(f: Show): string {
-    return f === 'todo' ? 'To do' : f === 'all' ? 'All' : SHEET_STATUS[f].label;
+    return f === 'todo'
+      ? 'To do'
+      : f === 'all'
+        ? 'All'
+        : f === 'overdue'
+          ? 'Overdue'
+          : SHEET_STATUS[f].label;
   }
 
   protected count(f: Show): number {
-    const list = this.sheets() ?? [];
-    if (f === 'all') return list.length;
-    if (f === 'todo') {
-      return list.filter(
-        (s) =>
-          s.status === 'draft' && (s.exam_status === 'ongoing' || s.exam_status === 'marks_entry'),
-      ).length;
+    return (this.sheets() ?? []).filter((s) => this.matches(s, f)).length;
+  }
+
+  protected async remind(examId: string, name: string): Promise<void> {
+    this.reminding.set(examId);
+    try {
+      const { reminded } = await firstValueFrom(this.api.remind(examId));
+      if (reminded)
+        this.toast.success(
+          `Reminded ${reminded} ${reminded === 1 ? 'teacher' : 'teachers'}`,
+          `About their open ${name} sheets.`,
+        );
+      else this.toast.info('Nobody to remind', `Every ${name} sheet is handed in.`);
+    } catch (e) {
+      this.toast.error("Couldn't send reminders", toProblem(e).detail);
+    } finally {
+      this.reminding.set(null);
     }
-    return list.filter((s) => s.status === f).length;
   }
 
   protected go(all: boolean): void {

@@ -113,6 +113,8 @@ export interface ExamSummary {
   grading_scale_id: string;
   grading_scale_name: string;
   block_defaulters: boolean;
+  /** Marks entry deadline (E2); reminders and overdue flags use it. */
+  marks_due_on: string | null;
   classes: number;
   papers: number;
   updated_at: string;
@@ -164,10 +166,18 @@ export interface SheetProgress {
   date: string | null;
   section_id: string;
   section_name: string;
+  teacher_id: string | null;
   teacher_name: string;
   status: SheetStatus;
   students: number;
   entered: number;
+  marks_due_on: string | null;
+  /** Still a draft after the deadline. */
+  overdue: boolean;
+  /** Submitted after the deadline. */
+  submitted_late: boolean;
+  unlock_requested: boolean;
+  unlock_reason: string;
 }
 
 export interface ExamDetail extends ExamSummary {
@@ -191,6 +201,7 @@ export interface ExamInput {
   end_date: string | null;
   grading_scale_id: string | null;
   block_defaulters: boolean;
+  marks_due_on?: string | null;
   class_ids: string[];
   with_papers?: boolean;
 }
@@ -281,6 +292,15 @@ export interface MarkSheet {
   edit_block: EditBlock;
   can_submit: boolean;
   can_approve: boolean;
+  can_moderate: boolean;
+  can_request_unlock: boolean;
+  marks_due_on: string | null;
+  overdue: boolean;
+  submitted_late: boolean;
+  /** An open request to reopen the sheet. */
+  unlock: { requested_at: string; requested_by_name: string; reason: string } | null;
+  /** Note on the last declined request. */
+  unlock_declined: string;
   grades: Band[];
   students: StudentMark[];
   summary: SheetSummary;
@@ -572,4 +592,355 @@ export function autoFillDates(papers: PaperInput[], start: string, end: string):
       ? { ...p, date: s.date, start_time: p.start_time || s.start, end_time: p.end_time || s.end }
       : p;
   });
+}
+
+// ── Mark entry controls (E2, D095) ──
+
+export type ModerationMethod = 'add' | 'scale';
+
+export interface ModerationInput {
+  section_id: string | null;
+  component: string;
+  method: ModerationMethod;
+  value: number;
+  cap: number | null;
+  only_below: number | null;
+  reason: string;
+}
+
+export interface Moderation extends Omit<ModerationInput, 'section_id'> {
+  id: string;
+  section_id: string | null;
+  section_name: string;
+  affected: number;
+  applied_by_name: string;
+  created_at: string;
+  undone_at: string | null;
+}
+
+export interface ModerationResult {
+  affected: number;
+  unchanged: number;
+  changes: { mark_id: string; from: number; to: number }[];
+  moderations: Moderation[];
+}
+
+export interface ImportPreview {
+  records: MarkEntry[];
+  problems: { row: number; message: string }[];
+  matched: number;
+  blank: number;
+  unmatched: number;
+  columns: string[];
+}
+
+/** One line describing a moderation ("+3 marks below 40, capped at 40"). */
+export function moderationLabel(
+  m: Pick<Moderation, 'method' | 'value' | 'cap' | 'only_below' | 'component'>,
+  parts?: Component[],
+): string {
+  const part = m.component
+    ? `${parts?.find((c) => c.code === m.component)?.name ?? m.component}: `
+    : '';
+  const what =
+    m.method === 'add'
+      ? `${m.value > 0 ? '+' : ''}${m.value} ${Math.abs(m.value) === 1 ? 'mark' : 'marks'}`
+      : `×${m.value} (${m.value >= 1 ? '+' : ''}${Math.round((m.value - 1) * 100)}%)`;
+  const below = m.only_below != null ? ` for marks below ${m.only_below}` : '';
+  const cap = m.cap != null ? `, capped at ${m.cap}` : '';
+  return part + what + below + cap;
+}
+
+/** Client-side copy of the API's moderation checks. */
+export function moderationErrors(
+  m: ModerationInput,
+  max: number,
+  parts: Component[],
+  graded: boolean,
+): Partial<Record<keyof ModerationInput, string>> {
+  const e: Partial<Record<keyof ModerationInput, string>> = {};
+  if (!m.reason.trim()) e.reason = 'Say why the marks are being moderated.';
+  if (graded) {
+    e.method = 'Graded subjects have no marks to moderate.';
+    return e;
+  }
+  let top = max;
+  if (parts.length && !m.component) e.component = 'Pick the part of the paper to moderate.';
+  if (m.component) top = parts.find((c) => c.code === m.component)?.max ?? max;
+  if (m.method === 'add') {
+    if (!m.value || Math.abs(m.value) > top || Math.round(m.value * 100) !== m.value * 100)
+      e.value = `Add between -${top} and ${top} marks (not 0, at most two decimals).`;
+  } else if (!(m.value >= 0.5 && m.value <= 2) || m.value === 1)
+    e.value = 'Scale by a factor from 0.5 to 2.';
+  if (m.cap != null && !(m.cap >= 0 && m.cap <= top))
+    e.cap = `The cap must be between 0 and ${top}.`;
+  if (m.only_below != null && !(m.only_below > 0 && m.only_below <= top))
+    e.only_below = `Enter a mark up to ${top}.`;
+  return e;
+}
+
+/** Applies an import preview onto a sheet's entries (imported rows replace what is in the grid). */
+export function mergeImport(
+  current: Record<string, MarkEntry>,
+  records: MarkEntry[],
+): Record<string, MarkEntry> {
+  const out = { ...current };
+  for (const r of records) out[r.enrollment_id] = { ...r };
+  return out;
+}
+
+/** Sheets grouped by teacher, most behind first (for the progress board). */
+export function sheetsByTeacher(
+  sheets: SheetProgress[],
+): { teacher: string; total: number; done: number; overdue: number; sheets: SheetProgress[] }[] {
+  const map = new Map<string, SheetProgress[]>();
+  for (const s of sheets) {
+    const k = s.teacher_name || 'No teacher assigned';
+    map.set(k, [...(map.get(k) ?? []), s]);
+  }
+  return [...map]
+    .map(([teacher, list]) => ({
+      teacher,
+      total: list.length,
+      done: list.filter((s) => s.status !== 'draft').length,
+      overdue: list.filter((s) => s.overdue).length,
+      sheets: list,
+    }))
+    .sort(
+      (a, b) =>
+        b.overdue - a.overdue ||
+        a.done / a.total - b.done / b.total ||
+        a.teacher.localeCompare(b.teacher),
+    );
+}
+
+/** Splits CSV text into rows (quotes, doubled quotes, commas or semicolons, CRLF). */
+export function csvRows(text: string): string[][] {
+  text = text.replace(/^\uFEFF/, '');
+  const first = text.split(/\r?\n/, 1)[0] ?? '';
+  const sep = (first.match(/;/g)?.length ?? 0) > (first.match(/,/g)?.length ?? 0) ? ';' : ',';
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === sep) {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else cell += ch;
+  }
+  if (cell || row.length) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows;
+}
+
+const norm = (h: string) =>
+  h
+    .toLowerCase()
+    .replace(/[._/-]/g, ' ')
+    .replace(/#/g, 'no')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** The API's mark-file rules on the client (demo mode): match by admission no, then roll no. */
+export function parseMarkCsv(text: string, sheet: MarkSheet): ImportPreview {
+  const out: ImportPreview = {
+    records: [],
+    problems: [],
+    matched: 0,
+    blank: 0,
+    unmatched: 0,
+    columns: [],
+  };
+  const rows = csvRows(text);
+  if (rows.length < 2) {
+    out.problems.push({ row: 1, message: 'The file has a header row but no students.' });
+    return out;
+  }
+  const parts = sheet.paper.components;
+  const graded = sheet.paper.assessment_mode === 'grade';
+  const col: Record<string, number> = {};
+  out.columns = rows[0].map((h, i) => {
+    const n = norm(h);
+    let kind = 'ignored';
+    if (['admission no', 'admission number', 'adm no', 'admission', 'gr no'].includes(n))
+      kind = 'admission_no';
+    else if (['roll no', 'roll', 'roll number'].includes(n)) kind = 'roll_no';
+    else if (n === 'grade' && graded) kind = 'grade';
+    else if (['remarks', 'remark', 'comment', 'comments'].includes(n)) kind = 'remarks';
+    else if (
+      !graded &&
+      !parts.length &&
+      (['marks', 'marks obtained', 'total', 'score'].includes(n) || n.startsWith('marks '))
+    )
+      kind = 'marks';
+    else if (!graded && parts.length) {
+      const c = parts.find(
+        (c) => n === c.code.toLowerCase() || n === norm(c.name) || n.startsWith(norm(c.name) + ' '),
+      );
+      if (c) kind = `c:${c.code}`;
+    }
+    if (kind !== 'ignored' && kind in col) kind = 'ignored';
+    if (kind !== 'ignored') col[kind] = i;
+    return kind;
+  });
+  if (!('admission_no' in col) && !('roll_no' in col)) {
+    out.problems.push({
+      row: 1,
+      message: 'Add an "Admission no" or "Roll no" column so students can be matched.',
+    });
+    return out;
+  }
+  const needed = graded ? ['grade'] : parts.length ? parts.map((c) => `c:${c.code}`) : ['marks'];
+  if (!needed.some((k) => k in col)) {
+    out.problems.push({
+      row: 1,
+      message: 'Add a column for the marks (or each part, or the grade).',
+    });
+    return out;
+  }
+  const cell = (r: string[], k: string) => (k in col ? (r[col[k]] ?? '').trim() : '');
+  const seen = new Map<string, number>();
+  rows.slice(1).forEach((r, i) => {
+    const line = i + 2;
+    if (r.every((v) => !v.trim())) return;
+    const adm = cell(r, 'admission_no').toLowerCase();
+    const roll = cell(r, 'roll_no').replace(/\.0$/, '').replace(/^0+/, '');
+    const st =
+      (adm && sheet.students.find((s) => s.admission_no.toLowerCase() === adm)) ||
+      (roll && sheet.students.find((s) => s.roll_no.replace(/^0+/, '') === roll)) ||
+      null;
+    if (!st) {
+      out.unmatched++;
+      out.problems.push({
+        row: line,
+        message: 'No student on this sheet has that admission or roll number.',
+      });
+      return;
+    }
+    if (seen.has(st.enrollment_id)) {
+      out.problems.push({
+        row: line,
+        message: `Same student as row ${seen.get(st.enrollment_id)}; this row was skipped.`,
+      });
+      return;
+    }
+    seen.set(st.enrollment_id, line);
+    const e: MarkEntry = {
+      enrollment_id: st.enrollment_id,
+      is_absent: false,
+      is_exempt: false,
+      remarks: cell(r, 'remarks'),
+    };
+    for (const k of needed) {
+      const code = cell(r, k).toUpperCase();
+      if (['A', 'AB', 'ABS', 'ABSENT'].includes(code))
+        Object.assign(e, { is_absent: true, absence_reason: 'absent' });
+      else if (['M', 'MED', 'MEDICAL'].includes(code))
+        Object.assign(e, { is_absent: true, absence_reason: 'medical' });
+      else if (['L', 'LEAVE'].includes(code))
+        Object.assign(e, { is_absent: true, absence_reason: 'leave' });
+      else if (['E', 'EX', 'EXEMPT'].includes(code)) e.is_exempt = true;
+    }
+    let problem: string | null = null;
+    const num = (v: string) => {
+      const n = Number(v.replace(',', '.'));
+      return v !== '' && Number.isFinite(n) && n >= 0 && Math.round(n * 100) === n * 100 ? n : null;
+    };
+    if (!e.is_absent && !e.is_exempt) {
+      if (graded) e.grade = cell(r, 'grade');
+      else if (parts.length) {
+        const comps: Record<string, number> = {};
+        for (const c of parts) {
+          const v = cell(r, `c:${c.code}`);
+          if (!v) continue;
+          const n = num(v);
+          if (n == null) {
+            problem = `${c.name}: "${v}" isn't a number (use A for absent, E for exempt).`;
+            break;
+          }
+          comps[c.code] = n;
+        }
+        if (Object.keys(comps).length) e.component_marks = comps;
+      } else {
+        const v = cell(r, 'marks');
+        if (v) {
+          const n = num(v);
+          if (n == null) problem = `"${v}" isn't a number (use A for absent, E for exempt).`;
+          else e.marks_obtained = n;
+        }
+      }
+    }
+    problem ??= entryError(sheet, e);
+    if (problem) {
+      out.problems.push({ row: line, message: problem });
+      return;
+    }
+    const blank =
+      !e.is_absent &&
+      !e.is_exempt &&
+      e.marks_obtained == null &&
+      !e.component_marks &&
+      !e.grade &&
+      !e.remarks;
+    if (blank) {
+      out.blank++;
+      return;
+    }
+    out.matched++;
+    out.records.push(e);
+  });
+  return out;
+}
+
+/** The sheet's roster as a CSV template (demo mode builds it in the browser). */
+export function markTemplateCsv(sheet: MarkSheet): string {
+  const parts = sheet.paper.components;
+  const graded = sheet.paper.assessment_mode === 'grade';
+  const head = [
+    'Roll no',
+    'Admission no',
+    'Student',
+    ...(graded
+      ? ['Grade']
+      : parts.length
+        ? parts.map((c) => `${c.name} (out of ${c.max})`)
+        : [`Marks (out of ${sheet.paper.max_marks})`]),
+    'Remarks',
+  ];
+  const q = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const lines = sheet.students.map((s) => {
+    const flag = s.is_absent
+      ? (({ medical: 'M', leave: 'L' } as Record<string, string>)[s.absence_reason] ?? 'A')
+      : s.is_exempt
+        ? 'E'
+        : '';
+    const vals = graded
+      ? [flag || s.grade]
+      : parts.length
+        ? parts.map(
+            (c) =>
+              flag ||
+              (s.component_marks?.[c.code] != null ? String(s.component_marks[c.code]) : ''),
+          )
+        : [flag || (s.marks_obtained != null ? String(s.marks_obtained) : '')];
+    return [s.roll_no, s.admission_no, s.full_name, ...vals, s.remarks].map(q).join(',');
+  });
+  return '﻿' + [head.map(q).join(','), ...lines].join('\r\n') + '\r\n';
 }

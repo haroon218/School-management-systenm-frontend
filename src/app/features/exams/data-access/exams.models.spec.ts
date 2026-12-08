@@ -193,10 +193,16 @@ describe('exams models', () => {
       date: null,
       section_id: sec,
       section_name: sec.toUpperCase(),
+      teacher_id: null,
       teacher_name: '',
       status,
       students: 10,
       entered: 10,
+      marks_due_on: null,
+      overdue: false,
+      submitted_late: false,
+      unlock_requested: false,
+      unlock_reason: '',
     });
     const list = [s('a', 'eng', 'approved'), s('a', 'mat', 'draft'), s('b', 'eng', 'submitted')];
     const m = sheetMatrix(list);

@@ -16,8 +16,14 @@ import {
   gradeFor,
   type GradingScale,
   type Lookups,
+  type ImportPreview,
   type MarkEntry,
   type MarkSheet,
+  type Moderation,
+  moderationErrors,
+  type ModerationInput,
+  type ModerationResult,
+  parseMarkCsv,
   type Paper,
   type PaperInput,
   paperErrors,
@@ -202,6 +208,7 @@ interface DemoExam {
   assessment_type_id: string;
   grading_scale_id: string;
   block_defaulters: boolean;
+  marks_due_on?: string | null;
   class_ids: string[];
   papers: Paper[];
   updated_at: string;
@@ -223,7 +230,21 @@ interface DemoSheet {
   approved_at: string | null;
   approved_by_name: string;
   returned_reason: string;
+  unlock?: { requested_at: string; requested_by_name: string; reason: string } | null;
+  unlock_declined?: string;
 }
+
+/** A demo moderation with the marks it changed (mark key → previous entry and the moderated total). */
+interface DemoModeration extends Moderation {
+  paper_id: string;
+  previous: Record<string, { entry: MarkEntry & { version: number }; moderated: number | null }>;
+}
+
+const isoDay = (offset: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return d.toISOString().slice(0, 10);
+};
 
 /** Deterministic pseudo-random numbers so the demo looks the same every load. */
 function rng(seed: number): () => number {
@@ -455,6 +476,8 @@ export class ExamsDemoBackend {
     const july = mk('Class Test — July', 'marks_entry', 'at-4', '2026-07-13', '2026-07-21', true);
     const unit = mk('Unit Test — August', 'marks_entry', 'at-4', '2026-08-10', '2026-08-18', true);
     const first = mk('First Term 2026', 'marks_entry', 'at-1', '2026-09-14', '2026-09-23', true);
+    // The marks deadline passed two days ago: the unfinished sheets show as overdue.
+    first.marks_due_on = isoDay(-2);
     mk('Monthly Test — November', 'scheduled', 'at-3', '2026-11-16', '2026-11-25', true);
     mk('Final Term 2027', 'draft', 'at-2', '2027-02-15', '2027-02-26', false);
     this.types[0].in_use =
@@ -779,6 +802,7 @@ export class ExamsDemoBackend {
       grading_scale_id: s.id,
       grading_scale_name: s.name,
       block_defaulters: e.block_defaulters,
+      marks_due_on: e.marks_due_on ?? null,
       classes: e.class_ids.length,
       papers: e.papers.length,
       updated_at: e.updated_at,
@@ -802,6 +826,9 @@ export class ExamsDemoBackend {
       if (mine && !STAFF.find((s) => s[0] === ME)![2].includes(p.subject_id)) continue;
       for (const sec of sectionsOf(p.class_id)) {
         const roll = this.roster(p, sec.id);
+        const st = this.sheetState.get(`${p.id}|${sec.id}`);
+        const due = e.marks_due_on ?? null;
+        const status = st?.status ?? 'draft';
         out.push({
           exam_id: e.id,
           exam_name: e.name,
@@ -814,10 +841,16 @@ export class ExamsDemoBackend {
           date: p.date,
           section_id: sec.id,
           section_name: sec.name,
+          teacher_id: STAFF.find((x) => x[2].includes(p.subject_id))?.[0] ?? null,
           teacher_name: this.teacherOf(p.subject_id),
-          status: this.sheetState.get(`${p.id}|${sec.id}`)?.status ?? 'draft',
+          status,
           students: roll.length,
-          entered: roll.filter((st) => this.marks.has(`${p.id}|${st.enrollment_id}`)).length,
+          entered: roll.filter((r) => this.marks.has(`${p.id}|${r.enrollment_id}`)).length,
+          marks_due_on: due,
+          overdue: !!due && status === 'draft' && isoDay(0) > due,
+          submitted_late: !!due && !!st?.submitted_at && st.submitted_at.slice(0, 10) > due,
+          unlock_requested: !!st?.unlock,
+          unlock_reason: st?.unlock?.reason ?? '',
         });
       }
     }
@@ -870,6 +903,7 @@ export class ExamsDemoBackend {
       assessment_type_id: input.assessment_type_id,
       grading_scale_id: input.grading_scale_id ?? this.scales.find((s) => s.is_default)!.id,
       block_defaulters: input.block_defaulters,
+      marks_due_on: input.marks_due_on ?? null,
       class_ids: [...input.class_ids],
       papers: [],
       updated_at: new Date().toISOString(),
@@ -897,6 +931,7 @@ export class ExamsDemoBackend {
       assessment_type_id: input.assessment_type_id,
       grading_scale_id: input.grading_scale_id ?? e.grading_scale_id,
       block_defaulters: input.block_defaulters,
+      marks_due_on: input.marks_due_on ?? null,
       class_ids: [...input.class_ids],
       papers: e.papers.filter((p) => input.class_ids.includes(p.class_id)),
       updated_at: new Date().toISOString(),
@@ -1091,6 +1126,18 @@ export class ExamsDemoBackend {
       edit_block: block,
       can_submit: !block && st.status === 'draft',
       can_approve: true,
+      can_moderate: open && p.assessment_mode !== 'grade',
+      can_request_unlock:
+        open &&
+        st.status !== 'draft' &&
+        !st.unlock &&
+        STAFF.find((x) => x[0] === ME)![2].includes(p.subject_id),
+      marks_due_on: e.marks_due_on ?? null,
+      overdue: !!e.marks_due_on && st.status === 'draft' && isoDay(0) > e.marks_due_on,
+      submitted_late:
+        !!e.marks_due_on && !!st.submitted_at && st.submitted_at.slice(0, 10) > e.marks_due_on,
+      unlock: st.unlock ?? null,
+      unlock_declined: st.unlock_declined ?? '',
       grades: bands,
       students: [],
       summary: {
@@ -1268,6 +1315,177 @@ export class ExamsDemoBackend {
       returned_reason: reason.trim(),
     });
     return this.sheet(paperId, sectionId);
+  }
+
+  // ── Mark entry controls (E2, D095) ──
+
+  private moderationLog: DemoModeration[] = [];
+
+  requestUnlock(paperId: string, sectionId: string, reason: string): MarkSheet {
+    const cur = this.sheet(paperId, sectionId);
+    if (!reason.trim()) throw fail(422, 'validation', 'Say why the sheet needs to change.');
+    if (cur.status === 'draft')
+      throw fail(409, 'sheet_is_draft', 'This sheet is a draft already; it can be edited.');
+    const key = `${paperId}|${sectionId}`;
+    this.sheetState.set(key, {
+      ...this.sheetState.get(key)!,
+      unlock: {
+        requested_at: new Date().toISOString(),
+        requested_by_name: 'Sana Malik',
+        reason: reason.trim(),
+      },
+      unlock_declined: '',
+    });
+    return this.sheet(paperId, sectionId);
+  }
+
+  declineUnlock(paperId: string, sectionId: string, note: string): MarkSheet {
+    const key = `${paperId}|${sectionId}`;
+    const st = this.sheetState.get(key);
+    if (!st?.unlock)
+      throw fail(409, 'no_unlock_request', "There's no open unlock request on this sheet.");
+    this.sheetState.set(key, { ...st, unlock: null, unlock_declined: note.trim() || 'Declined' });
+    return this.sheet(paperId, sectionId);
+  }
+
+  remind(examId: string): { reminded: number } {
+    const e = this.exam(examId);
+    if (e.status !== 'ongoing' && e.status !== 'marks_entry')
+      throw fail(409, 'marks_closed', "Marks entry isn't open for this exam.");
+    const teachers = new Set(
+      this.progress(e)
+        .filter((s) => s.status === 'draft' && s.teacher_id)
+        .map((s) => s.teacher_id),
+    );
+    return { reminded: teachers.size };
+  }
+
+  moderations(paperId: string): Moderation[] {
+    return this.moderationLog
+      .filter((m) => m.paper_id === paperId)
+      .map(({ paper_id: _p, previous: _x, ...m }) => m);
+  }
+
+  moderate(paperId: string, input: ModerationInput, apply: boolean): ModerationResult {
+    const { e, p } = this.locateAny(paperId);
+    if (e.status !== 'ongoing' && e.status !== 'marks_entry')
+      throw fail(409, 'marks_closed', 'Marks can only be moderated while the exam accepts marks.');
+    const { reason, ...rest } = moderationErrors(
+      input,
+      p.max_marks,
+      p.components,
+      p.assessment_mode === 'grade',
+    );
+    // A preview needs no reason yet.
+    const errs = Object.values(apply && reason ? { reason, ...rest } : rest);
+    if (errs.length) throw fail(422, 'validation', errs[0]!);
+    const part = p.components.find((c) => c.code === input.component);
+    const top = part?.max ?? p.max_marks;
+    const cap = input.cap ?? top;
+    const move = (cur: number) => {
+      if (input.only_below != null && cur >= input.only_below) return cur;
+      let next =
+        input.method === 'add'
+          ? Math.round((cur + input.value) * 100) / 100
+          : Math.round(cur * input.value * 100) / 100;
+      if (next > cur && next > cap) next = Math.max(cap, cur);
+      return Math.min(Math.max(next, 0), top);
+    };
+    const res: ModerationResult = { affected: 0, unchanged: 0, changes: [], moderations: [] };
+    const previous: DemoModeration['previous'] = {};
+    for (const [key, m] of this.marks) {
+      if (!key.startsWith(`${paperId}|`) || m.is_absent || m.is_exempt || m.marks_obtained == null)
+        continue;
+      if (
+        input.section_id &&
+        this.students.find((s) => s.enrollment_id === m.enrollment_id)?.section_id !==
+          input.section_id
+      )
+        continue;
+      const cur = m.marks_obtained;
+      let next = cur;
+      let comps = m.component_marks ?? null;
+      if (part) {
+        const c = comps?.[part.code] ?? 0;
+        const nc = move(c);
+        if (nc !== c) {
+          comps = { ...(comps ?? {}), [part.code]: nc };
+          next = Math.round(Object.values(comps).reduce((a, b) => a + b, 0) * 100) / 100;
+        }
+      } else next = move(cur);
+      if (next === cur) {
+        res.unchanged++;
+        continue;
+      }
+      res.affected++;
+      res.changes.push({ mark_id: key, from: cur, to: next });
+      if (apply) {
+        previous[key] = { entry: { ...m }, moderated: next };
+        this.marks.set(key, {
+          ...m,
+          marks_obtained: next,
+          component_marks: comps,
+          version: m.version + 1,
+        });
+      }
+    }
+    if (apply) {
+      if (!res.affected)
+        throw fail(409, 'nothing_to_moderate', 'No marks would change with these settings.');
+      this.moderationLog.unshift({
+        ...input,
+        id: this.id('mod'),
+        paper_id: paperId,
+        section_name: input.section_id
+          ? (sectionsOf(p.class_id).find((s) => s.id === input.section_id)?.name ?? '')
+          : '',
+        affected: res.affected,
+        applied_by_name: 'Sana Malik',
+        created_at: new Date().toISOString(),
+        undone_at: null,
+        previous,
+      });
+    }
+    res.moderations = this.moderations(paperId);
+    return res;
+  }
+
+  undoModeration(paperId: string): ModerationResult {
+    const last = this.moderationLog.find((m) => m.paper_id === paperId && !m.undone_at);
+    if (!last) throw fail(409, 'nothing_to_undo', "There's no moderation to undo on this paper.");
+    const res: ModerationResult = { affected: 0, unchanged: 0, changes: [], moderations: [] };
+    for (const [key, pv] of Object.entries(last.previous)) {
+      const cur = this.marks.get(key);
+      if (!cur || cur.marks_obtained !== pv.moderated) {
+        res.unchanged++;
+        continue;
+      }
+      this.marks.set(key, { ...pv.entry, version: cur.version + 1 });
+      res.affected++;
+      res.changes.push({
+        mark_id: key,
+        from: cur.marks_obtained ?? 0,
+        to: pv.entry.marks_obtained ?? 0,
+      });
+    }
+    last.undone_at = new Date().toISOString();
+    res.moderations = this.moderations(paperId);
+    return res;
+  }
+
+  /** CSV only in the demo (the live system also reads Excel files). */
+  importMarks(paperId: string, sectionId: string, text: string): ImportPreview {
+    const sheet = this.sheet(paperId, sectionId);
+    if (!sheet.editable) throw fail(409, sheet.edit_block, "This sheet can't be edited.");
+    return parseMarkCsv(text, sheet);
+  }
+
+  private locateAny(paperId: string): { e: DemoExam; p: Paper } {
+    for (const e of this.exams) {
+      const p = e.papers.find((x) => x.id === paperId);
+      if (p) return { e, p };
+    }
+    throw fail(404, 'not_found', 'Paper not found.');
   }
 
   // ── Results (2.4, D036/D037) ──

@@ -11,8 +11,10 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { CdkMenuTrigger } from '@angular/cdk/menu';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { AuthService } from '../../../core/auth/auth.service';
 import { toProblem } from '../../../core/http/api.models';
 import {
   DialogService,
@@ -22,10 +24,15 @@ import {
   UiCard,
   UiEmptyState,
   UiIcon,
+  UiMenu,
+  UiMenuItem,
   UiPageHeader,
   UiSkeleton,
 } from '../../../shared/ui';
-import { ReturnDialog } from '../components/return.dialog';
+import { ImportDialog, type ImportDialogData } from '../components/import.dialog';
+import { ModerationDialog, type ModerationDialogData } from '../components/moderation.dialog';
+import { ReturnDialog, type ReasonDialogData } from '../components/return.dialog';
+import { saveBlob } from '../data-access/download';
 import { ExamsApi } from '../data-access/exams.api';
 import {
   ABSENCE_REASONS,
@@ -37,6 +44,7 @@ import {
   entryTotal,
   EXAM_ERRORS,
   gradeFor,
+  type ImportPreview,
   type MarkEntry,
   type MarkSheet,
   percent,
@@ -64,6 +72,7 @@ const AUTOSAVE_MS = 2500;
 @Component({
   selector: 'app-marks-page',
   imports: [
+    CdkMenuTrigger,
     DatePipe,
     RouterLink,
     UiBadge,
@@ -71,6 +80,8 @@ const AUTOSAVE_MS = 2500;
     UiCard,
     UiEmptyState,
     UiIcon,
+    UiMenu,
+    UiMenuItem,
     UiPageHeader,
     UiSkeleton,
   ],
@@ -120,6 +131,72 @@ const AUTOSAVE_MS = 2500;
         >
           <ui-icon name="info" [size]="16" class="shrink-0" />
           {{ blockText[s.edit_block] }}
+          @if (s.can_request_unlock && !s.unlock) {
+            <button
+              uiButton
+              size="sm"
+              variant="outline"
+              icon="lock-open"
+              class="ml-auto shrink-0"
+              (click)="askUnlock()"
+            >
+              Ask to reopen
+            </button>
+          }
+        </p>
+      }
+      @if (s.overdue) {
+        <p
+          class="mb-3 flex items-center gap-2 rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-fg"
+          role="status"
+        >
+          <ui-icon name="clock" [size]="16" class="shrink-0 text-danger" />
+          Marks were due {{ s.marks_due_on | date: 'EEE, MMM d' }}. Submit them as soon as you can.
+        </p>
+      }
+      @if (s.unlock; as u) {
+        <div
+          class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-fg"
+          role="status"
+        >
+          <ui-icon name="lock-open" [size]="16" class="shrink-0" />
+          <span class="min-w-0 flex-1">
+            <strong class="font-medium"
+              >{{ s.can_approve ? u.requested_by_name || 'The teacher' : 'You' }} asked to reopen
+              this sheet</strong
+            >
+            {{ u.requested_at | date: 'MMM d, h:mm a' }}{{ u.reason ? ': ' + u.reason : '.' }}
+            @if (!s.can_approve) {
+              <span class="block text-xs text-fg-muted">The approver has been told.</span>
+            }
+          </span>
+          @if (s.can_approve) {
+            <button
+              uiButton
+              size="sm"
+              variant="ghost"
+              [disabled]="!!moderating()"
+              (click)="declineUnlock()"
+            >
+              Decline
+            </button>
+            <button
+              uiButton
+              size="sm"
+              icon="lock-open"
+              [loading]="moderating() === 'return'"
+              [disabled]="!!moderating()"
+              (click)="grantUnlock(u.reason)"
+            >
+              Reopen
+            </button>
+          }
+        </div>
+      } @else if (s.unlock_declined && !s.can_approve && s.status !== 'draft') {
+        <p class="mb-3 text-sm text-fg-muted" role="status">
+          Your request to reopen this sheet was declined{{
+            s.unlock_declined !== 'Declined' ? ': ' + s.unlock_declined : '.'
+          }}
         </p>
       }
 
@@ -133,6 +210,14 @@ const AUTOSAVE_MS = 2500;
               <ui-badge [tone]="sheetStatus[s.status].tone" dot class="ml-1">{{
                 sheetStatus[s.status].label
               }}</ui-badge>
+              @if (s.submitted_late) {
+                <ui-badge tone="warning" class="ml-1">Late</ui-badge>
+              }
+              @if (s.marks_due_on && s.status === 'draft' && !s.overdue) {
+                <span class="ml-1 text-xs font-normal text-fg-muted"
+                  >Due {{ s.marks_due_on | date: 'EEE, MMM d' }}</span
+                >
+              }
             </p>
             <p class="text-xs text-fg-muted">
               @if (graded()) {
@@ -157,6 +242,47 @@ const AUTOSAVE_MS = 2500;
                 <br />Approved by {{ s.approved_by_name || 'staff' }}
               }
             </p>
+          }
+          @if (s.students.length && (s.editable || s.can_moderate || !graded())) {
+            <button
+              uiButton
+              variant="outline"
+              size="sm"
+              icon="ellipsis"
+              [loading]="importing()"
+              [cdkMenuTriggerFor]="tools"
+            >
+              More
+            </button>
+            <ng-template #tools>
+              <ui-menu>
+                @if (s.editable) {
+                  <button uiMenuItem icon="upload" (cdkMenuItemTriggered)="file.click()">
+                    Import from a file…
+                  </button>
+                }
+                <button uiMenuItem icon="download" (cdkMenuItemTriggered)="template('csv')">
+                  {{ s.editable ? 'Template' : 'Download' }} (CSV)
+                </button>
+                @if (!demo) {
+                  <button uiMenuItem icon="download" (cdkMenuItemTriggered)="template('xlsx')">
+                    {{ s.editable ? 'Template' : 'Download' }} (Excel)
+                  </button>
+                }
+                @if (s.can_moderate && !graded()) {
+                  <button uiMenuItem icon="scale" (cdkMenuItemTriggered)="moderate()">
+                    Moderate marks…
+                  </button>
+                }
+              </ui-menu>
+            </ng-template>
+            <input
+              #file
+              type="file"
+              class="hidden"
+              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              (change)="importFile($any($event.target))"
+            />
           }
         </div>
         @if (!s.students.length) {
@@ -453,6 +579,8 @@ export class MarksPage {
   protected readonly submitting = signal(false);
   protected readonly moderating = signal<'approve' | 'return' | null>(null);
   protected readonly savedAt = signal<Date | null>(null);
+  protected readonly importing = signal(false);
+  protected readonly demo = inject(AuthService).isDemo();
   private seq = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -604,19 +732,16 @@ export class MarksPage {
     const raw: Record<string, string> = {};
     const flags: Record<string, Flags> = {};
     for (const st of s.students) {
-      const id = st.enrollment_id;
-      flags[id] = { a: st.is_absent, e: st.is_exempt, why: st.absence_reason || 'absent' };
-      if (st.remarks) raw[`${id}:r`] = st.remarks;
-      if (!st.is_absent && !st.is_exempt) {
-        if (s.paper.assessment_mode === 'grade') {
-          if (st.entered && st.grade) raw[`${id}:g`] = st.grade;
-        } else if (s.paper.components.length) {
-          for (const c of s.paper.components) {
-            const v = st.component_marks?.[c.code];
-            if (v != null) raw[`${id}:c:${c.code}`] = String(v);
-          }
-        } else if (st.marks_obtained != null) raw[`${id}:m`] = String(st.marks_obtained);
-      }
+      fillRow(s, raw, flags, {
+        enrollment_id: st.enrollment_id,
+        is_absent: st.is_absent,
+        is_exempt: st.is_exempt,
+        absence_reason: st.absence_reason || 'absent',
+        remarks: st.remarks,
+        grade: st.entered ? st.grade : '',
+        component_marks: st.component_marks,
+        marks_obtained: st.marks_obtained,
+      });
     }
     this.sheet.set(s);
     this.raw.set(raw);
@@ -755,6 +880,148 @@ export class MarksPage {
     }
   }
 
+  // ── Import, deadlines, reopening and moderation (E2) ──
+
+  protected async importFile(el: HTMLInputElement): Promise<void> {
+    const s = this.sheet();
+    const f = el.files?.[0];
+    el.value = '';
+    if (!s || !f) return;
+    let preview: ImportPreview;
+    this.importing.set(true);
+    try {
+      preview = await firstValueFrom(this.api.importMarks(s.paper.id, s.section.id, f));
+    } catch (e) {
+      const p = toProblem(e);
+      this.toast.error("Couldn't read the file", EXAM_ERRORS[p.code] ?? p.detail);
+      return;
+    } finally {
+      this.importing.set(false);
+    }
+    const ok = await firstValueFrom(
+      this.dialogs.open<boolean, ImportDialogData, ImportDialog>(ImportDialog, {
+        file: f.name,
+        students: s.students.length,
+        preview,
+      }).closed,
+    );
+    if (!ok) return;
+    const raw = { ...this.raw() };
+    const flags = { ...this.flags() };
+    for (const r of preview.records) {
+      for (const k of Object.keys(raw)) if (k.startsWith(r.enrollment_id + ':')) delete raw[k];
+      fillRow(s, raw, flags, r);
+    }
+    this.raw.set(raw);
+    this.flags.set(flags);
+    this.toast.success(
+      `Filled in ${preview.records.length} ${preview.records.length === 1 ? 'student' : 'students'}`,
+      'Check the grid, then save.',
+    );
+  }
+
+  protected async template(format: 'csv' | 'xlsx'): Promise<void> {
+    const s = this.sheet();
+    if (!s) return;
+    try {
+      const blob = await firstValueFrom(this.api.markTemplate(s, format));
+      const name = `${s.paper.subject_name} ${s.paper.class_name} ${s.section.name}`
+        .replace(/[^\w-]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .toLowerCase();
+      saveBlob(blob, `marks-${name}.${format}`);
+    } catch (e) {
+      this.toast.error("Couldn't download the template", toProblem(e).detail);
+    }
+  }
+
+  protected async askUnlock(): Promise<void> {
+    const s = this.sheet()!;
+    const reason = await this.ask({
+      title: 'Ask to reopen',
+      description: `${s.paper.subject_name} · ${s.paper.class_name} ${s.section.name} is locked. The approver decides whether it goes back to draft.`,
+      label: 'What do you need to change?',
+      confirm: 'Send request',
+      icon: 'send',
+    });
+    if (!reason) return;
+    try {
+      this.adopt(await firstValueFrom(this.api.requestUnlock(s.paper.id, s.section.id, reason)));
+      this.toast.success('Request sent', 'The approver has been told.');
+    } catch (e) {
+      const p = toProblem(e);
+      this.toast.error("Couldn't send the request", EXAM_ERRORS[p.code] ?? p.detail);
+    }
+  }
+
+  /** Granting a reopen request is a return with the teacher's reason. */
+  protected async grantUnlock(why: string): Promise<void> {
+    const s = this.sheet()!;
+    this.moderating.set('return');
+    try {
+      const reason = why ? `Reopened on request: ${why}` : 'Reopened on request.';
+      this.adopt(
+        await firstValueFrom(this.api.returnSheet(s.paper.id, s.section.id, reason.slice(0, 300))),
+      );
+      this.toast.success('Sheet reopened', 'The teacher can edit it again.');
+    } catch (e) {
+      const p = toProblem(e);
+      this.toast.error("Couldn't reopen the sheet", EXAM_ERRORS[p.code] ?? p.detail);
+    } finally {
+      this.moderating.set(null);
+    }
+  }
+
+  protected async declineUnlock(): Promise<void> {
+    const s = this.sheet()!;
+    const note = await this.ask({
+      title: 'Decline the request',
+      description: 'The sheet stays locked. The teacher sees that it was declined.',
+      label: 'Note for the teacher',
+      confirm: 'Decline',
+      icon: 'x',
+      optional: true,
+    });
+    if (note == null) return;
+    try {
+      this.adopt(await firstValueFrom(this.api.declineUnlock(s.paper.id, s.section.id, note)));
+      this.toast.success('Request declined');
+    } catch (e) {
+      const p = toProblem(e);
+      this.toast.error("Couldn't decline", EXAM_ERRORS[p.code] ?? p.detail);
+    }
+  }
+
+  protected async moderate(): Promise<void> {
+    const s = this.sheet()!;
+    if (this.dirty() && !(await this.save())) return;
+    let history;
+    try {
+      history = await firstValueFrom(this.api.moderations(s.paper.id));
+    } catch (e) {
+      this.toast.error("Couldn't open moderation", toProblem(e).detail);
+      return;
+    }
+    const changed = await firstValueFrom(
+      this.dialogs.open<boolean, ModerationDialogData, ModerationDialog>(ModerationDialog, {
+        sheet: s,
+        history,
+        run: (input, preview) => firstValueFrom(this.api.moderate(s.paper.id, input, preview)),
+        undo: () => firstValueFrom(this.api.undoModeration(s.paper.id)),
+      }).closed,
+    );
+    if (changed) {
+      this.toast.success('Marks moderated');
+      await this.load();
+    }
+  }
+
+  private ask(cfg: ReasonDialogData): Promise<string | undefined> {
+    return firstValueFrom(
+      this.dialogs.open<string, ReasonDialogData, ReturnDialog>(ReturnDialog, cfg).closed,
+    );
+  }
+
   async returnSheet(): Promise<void> {
     const s = this.sheet()!;
     const reason = await firstValueFrom(
@@ -775,6 +1042,27 @@ export class MarksPage {
       this.moderating.set(null);
     }
   }
+}
+
+/** Writes one entry into the grid's typed text and flags. */
+function fillRow(
+  s: MarkSheet,
+  raw: Record<string, string>,
+  flags: Record<string, Flags>,
+  e: MarkEntry,
+): void {
+  const id = e.enrollment_id;
+  flags[id] = { a: e.is_absent, e: e.is_exempt, why: e.absence_reason || 'absent' };
+  if (e.remarks) raw[`${id}:r`] = e.remarks;
+  if (e.is_absent || e.is_exempt) return;
+  if (s.paper.assessment_mode === 'grade') {
+    if (e.grade) raw[`${id}:g`] = e.grade;
+  } else if (s.paper.components.length) {
+    for (const c of s.paper.components) {
+      const v = e.component_marks?.[c.code];
+      if (v != null) raw[`${id}:c:${c.code}`] = String(v);
+    }
+  } else if (e.marks_obtained != null) raw[`${id}:m`] = String(e.marks_obtained);
 }
 
 function blank(id: string): MarkEntry {
