@@ -17,13 +17,18 @@ import {
   EXAM_ERRORS,
   type ExamDetail,
   type ExamInput,
+  type ExamSummary,
   type Lookups,
 } from '../data-access/exams.models';
+import { type ExamKind, KIND_HINT, KIND_LABEL, REEXAM_ERRORS } from '../data-access/reexam.models';
 import { type Session, sessionErrors } from '../data-access/seating.models';
 
 export interface ExamDrawerData {
   lookups: Lookups;
   exam: ExamDetail | null;
+  /** Create only: exams a supplementary or improvement exam may follow (E5). */
+  parents?: ExamSummary[];
+  parentClasses?: (id: string) => Promise<string[]>;
   yearStart?: string;
   yearEnd?: string;
   save: (input: ExamInput) => Promise<unknown>;
@@ -67,6 +72,60 @@ export interface ExamDrawerData {
         </ul>
       }
       <form class="flex flex-col gap-5" novalidate (submit)="$event.preventDefault(); submit()">
+        @if (!data.exam) {
+          <fieldset>
+            <legend class="mb-2 text-sm font-medium text-fg">Exam for</legend>
+            <div class="grid gap-2 sm:grid-cols-3" role="radiogroup">
+              @for (k of kinds; track k) {
+                <label
+                  class="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm"
+                  [class]="
+                    kind() === k
+                      ? 'border-primary-600 bg-primary-50 text-fg dark:bg-primary-900/40'
+                      : 'border-border text-fg hover:bg-surface-2'
+                  "
+                >
+                  <input
+                    type="radio"
+                    name="kind"
+                    class="accent-primary-600"
+                    [value]="k"
+                    [checked]="kind() === k"
+                    (change)="setKind(k)"
+                  />
+                  {{ kindLabel[k] }}
+                </label>
+              }
+            </div>
+            <p class="mt-1.5 text-xs text-fg-muted">{{ kindHint[kind()] }}</p>
+          </fieldset>
+          @if (kind() !== 'regular') {
+            <ui-form-field
+              label="Earlier exam"
+              for="ex-parent"
+              required
+              hint="A regular exam of this year whose results are computed."
+            >
+              <select
+                uiSelect
+                id="ex-parent"
+                name="parent"
+                [ngModel]="parentId()"
+                (ngModelChange)="pickParent($event)"
+              >
+                <option value="">Choose…</option>
+                @for (p of data.parents ?? []; track p.id) {
+                  <option [value]="p.id">{{ p.name }}</option>
+                }
+              </select>
+            </ui-form-field>
+            @if (!(data.parents ?? []).length) {
+              <p class="-mt-3 text-xs text-warning">
+                No exam has results yet. Compute an exam’s results before planning a re-exam.
+              </p>
+            }
+          }
+        }
         <ui-form-field
           label="Name"
           for="ex-name"
@@ -83,7 +142,7 @@ export interface ExamDrawerData {
           />
         </ui-form-field>
         <div class="grid gap-4 sm:grid-cols-2">
-          <ui-form-field label="Kind" for="ex-type" required>
+          <ui-form-field label="Assessment type" for="ex-type" required>
             <select
               uiSelect
               id="ex-type"
@@ -254,7 +313,7 @@ export interface ExamDrawerData {
             }
           </div>
         </fieldset>
-        @if (!data.exam) {
+        @if (!data.exam && kind() === 'regular') {
           <ui-switch
             name="papers"
             [ngModel]="withPapers()"
@@ -307,6 +366,11 @@ export class ExamDrawer {
   protected readonly classIds = signal<string[]>(this.e?.class_list.map((c) => c.id) ?? []);
   protected readonly withPapers = signal(true);
   protected readonly block = signal(this.e?.block_defaulters ?? false);
+  protected readonly kinds: ExamKind[] = ['regular', 'supplementary', 'improvement'];
+  protected readonly kindLabel = KIND_LABEL;
+  protected readonly kindHint = KIND_HINT;
+  protected readonly kind = signal<ExamKind>('regular');
+  protected readonly parentId = signal('');
   protected readonly saving = signal(false);
   protected readonly tried = signal(false);
   private readonly serverError = signal<string | null>(null);
@@ -314,7 +378,9 @@ export class ExamDrawer {
   protected readonly problems = computed(() => {
     const out: string[] = [];
     if (!this.name().trim()) out.push('Name the exam.');
-    if (!this.typeId()) out.push('Pick the kind of exam.');
+    if (!this.typeId()) out.push('Pick the assessment type.');
+    if (!this.e && this.kind() !== 'regular' && !this.parentId())
+      out.push('Pick the earlier exam this one re-runs.');
     if (!this.classIds().length) out.push('Pick at least one class.');
     const s = this.start();
     const e = this.end();
@@ -325,6 +391,34 @@ export class ExamDrawer {
     if (this.serverError()) out.push(this.serverError()!);
     return out;
   });
+
+  protected setKind(k: ExamKind): void {
+    this.kind.set(k);
+    if (k === 'regular') this.parentId.set('');
+  }
+
+  /** A re-exam takes the earlier exam's type, scale and classes; the classes can be narrowed. */
+  protected async pickParent(id: string): Promise<void> {
+    this.parentId.set(id);
+    const p = this.data.parents?.find((x) => x.id === id);
+    if (!p) return;
+    this.typeId.set(p.assessment_type_id);
+    this.scaleId.set(p.grading_scale_id);
+    if (!this.name().trim())
+      this.name.set(
+        `${p.name} — ${this.kind() === 'supplementary' ? 'Supplementary' : 'Improvement'}`.slice(
+          0,
+          80,
+        ),
+      );
+    if (this.data.parentClasses) {
+      try {
+        this.classIds.set(await this.data.parentClasses(id));
+      } catch {
+        /* keep the current pick */
+      }
+    }
+  }
 
   protected addSession(): void {
     const n = this.sessions().length;
@@ -369,12 +463,18 @@ export class ExamDrawer {
         marks_due_on: this.due() || null,
         sessions: this.sessions().map((x) => ({ ...x, name: x.name.trim() })),
         class_ids: this.classIds(),
-        ...(this.e ? {} : { with_papers: this.withPapers() }),
+        ...(this.e
+          ? {}
+          : this.kind() === 'regular'
+            ? { with_papers: this.withPapers() }
+            : { kind: this.kind(), parent_exam_id: this.parentId(), with_papers: false }),
       });
       this.ref.close(true);
     } catch (e) {
       const p = toProblem(e);
-      this.serverError.set(EXAM_ERRORS[p.code] ?? p.detail ?? 'Something went wrong.');
+      this.serverError.set(
+        EXAM_ERRORS[p.code] ?? REEXAM_ERRORS[p.code] ?? p.detail ?? 'Something went wrong.',
+      );
     } finally {
       this.saving.set(false);
     }

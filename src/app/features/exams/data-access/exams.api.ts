@@ -9,6 +9,7 @@ import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import { ExamsDemoBackend } from './exams.demo';
 import { markTemplateCsv } from './exams.models';
 import type { AdmitCards, AdmitFilter, AdmitVerification } from './admit.models';
+import type { CandidateInput, CandidateList } from './reexam.models';
 import type {
   DateSheetCheck,
   Roster,
@@ -563,6 +564,28 @@ export class ExamsApi {
   }
 
   // ── Admit cards (E4) ──
+
+  candidates(id: string): Observable<CandidateList> {
+    return (
+      this.demo((d) => d.candidates(id)) ??
+      this.req<CandidateList>('GET', `/exams/${id}/candidates`)
+    );
+  }
+
+  saveCandidates(id: string, candidates: CandidateInput[]): Observable<CandidateList> {
+    return (
+      this.demo((d) => d.saveCandidates(id, candidates)) ??
+      this.req<CandidateList>('PUT', `/exams/${id}/candidates`, { candidates })
+    );
+  }
+
+  /** Supplementary only: enter every compartment student for their failed subjects. */
+  candidatesFromParent(id: string): Observable<CandidateList> {
+    return (
+      this.demo((d) => d.candidatesFromParent(id)) ??
+      this.req<CandidateList>('POST', `/exams/${id}/candidates/from-parent`)
+    );
+  }
 
   admitCards(id: string, filter: AdmitFilter = {}): Observable<AdmitCards> {
     return (

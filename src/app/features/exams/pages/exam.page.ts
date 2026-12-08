@@ -38,6 +38,8 @@ import { PaperDrawer, type PaperDrawerData } from '../components/paper.drawer';
 import { InvigilationPanel } from '../components/invigilation.panel';
 import { SeatingPanel } from '../components/seating.panel';
 import { AdmitPanel } from '../components/admit.panel';
+import { CandidatesPanel } from '../components/candidates.panel';
+import { KIND_LABEL, REEXAM_ERRORS } from '../data-access/reexam.models';
 import { CHECK_LABEL, type DateSheetCheck } from '../data-access/seating.models';
 import { ExamsApi } from '../data-access/exams.api';
 import {
@@ -91,6 +93,7 @@ const toInput = (p: Paper): PaperInput => ({
     UiPageHeader,
     SeatingPanel,
     AdmitPanel,
+    CandidatesPanel,
     InvigilationPanel,
     UiSelect,
     UiSkeleton,
@@ -153,6 +156,31 @@ const toInput = (p: Paper): PaperInput => ({
               <span class="whitespace-nowrap">
                 · {{ e.start_date | date: 'MMM d' }} – {{ e.end_date | date: 'MMM d, y' }}</span
               >
+            }
+            @if (e.parent_exam_id) {
+              <span class="mt-1 block">
+                {{ kindLabel[e.kind ?? 'regular'] }} exam for
+                <a
+                  class="font-medium text-primary-600 hover:underline"
+                  [routerLink]="['/exams', e.parent_exam_id]"
+                  >{{ e.parent_name }}</a
+                >
+                · {{ e.candidates ?? 0 }} {{ e.candidates === 1 ? 'candidate' : 'candidates' }}
+              </span>
+            }
+            @if (e.reexams?.length) {
+              <span class="mt-1 block">
+                Re-exams:
+                @for (r of e.reexams; track r.id; let last = $last) {
+                  <a
+                    class="font-medium text-primary-600 hover:underline"
+                    [routerLink]="['/exams', r.id]"
+                    >{{ r.name }}</a
+                  >
+                  ({{ kindLabel[r.kind].toLowerCase() }},
+                  {{ status[r.status].label.toLowerCase() }}){{ last ? '' : ',' }}
+                }
+              </span>
             }
           </p>
           @if (hasResults(e.status)) {
@@ -258,8 +286,20 @@ const toInput = (p: Paper): PaperInput => ({
               description="Edit the exam to add classes."
             />
           </ui-card>
+        } @else if (!sheetClasses().length) {
+          <ui-card>
+            <ui-empty-state
+              icon="users"
+              title="No papers yet"
+              description="Papers are added as you enter candidates on the Candidates tab."
+            >
+              <button uiButton variant="outline" (click)="tab.set('candidates')">
+                Enter candidates
+              </button>
+            </ui-empty-state>
+          </ui-card>
         }
-        @for (c of e.class_list; track c.id) {
+        @for (c of sheetClasses(); track c.id) {
           @let ps = papersOf(c.id);
           <ui-card flush class="mb-4">
             <div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
@@ -287,7 +327,13 @@ const toInput = (p: Paper): PaperInput => ({
               }
             </div>
             @if (!ps.length) {
-              <p class="px-5 py-6 text-sm text-fg-muted">No papers yet.</p>
+              <p class="px-5 py-6 text-sm text-fg-muted">
+                {{
+                  e.parent_exam_id
+                    ? 'No papers yet. They’re added as you enter candidates.'
+                    : 'No papers yet.'
+                }}
+              </p>
             } @else {
               <div class="overflow-x-auto">
                 <table class="w-full min-w-[44rem] text-sm">
@@ -379,6 +425,8 @@ const toInput = (p: Paper): PaperInput => ({
         }
       } @else if (tab() === 'seating') {
         <app-seating-panel [exam]="e" [lookups]="lookupSig()" [canManage]="canManage" />
+      } @else if (tab() === 'candidates') {
+        <app-candidates-panel [exam]="e" [canManage]="canManage" (changed)="reloadQuiet()" />
       } @else if (tab() === 'admit') {
         <app-admit-panel [exam]="e" [canManage]="canManage" />
       } @else if (tab() === 'invigilation') {
@@ -538,7 +586,19 @@ export class ExamPage {
   });
   protected readonly matrix = computed(() => sheetMatrix(this.exam()?.sheets ?? []));
   protected readonly counts = computed(() => sheetCounts(this.exam()?.sheets ?? []));
+  protected readonly kindLabel = KIND_LABEL;
+  /** A re-exam's date sheet lists only classes whose candidates sit papers. */
+  protected readonly sheetClasses = computed(() => {
+    const e = this.exam();
+    if (!e) return [];
+    if (!e.parent_exam_id) return e.class_list;
+    const used = new Set(e.paper_list.map((p) => p.class_id));
+    return e.class_list.filter((c) => used.has(c.id));
+  });
   protected readonly tabs = computed<TabItem[]>(() => [
+    ...(this.exam()?.parent_exam_id
+      ? [{ id: 'candidates', label: 'Candidates', count: this.exam()?.candidates ?? 0 }]
+      : []),
     { id: 'sheet', label: 'Date sheet', count: this.exam()?.papers },
     { id: 'seating', label: 'Seating' },
     { id: 'invigilation', label: 'Invigilation' },
@@ -620,7 +680,11 @@ export class ExamPage {
     this.exam.set(null);
     try {
       const e = await firstValueFrom(this.api.get(this.id()));
-      if (mine === this.seq) this.exam.set(e);
+      if (mine !== this.seq) return;
+      this.exam.set(e);
+      // A new re-exam starts by choosing who sits it.
+      if (e.parent_exam_id && e.status === 'draft' && !e.candidates) this.tab.set('candidates');
+      else if (!e.parent_exam_id && this.tab() === 'candidates') this.tab.set('sheet');
     } catch (err) {
       if (mine === this.seq) this.error.set(toProblem(err).detail ?? 'Something went wrong.');
     }
@@ -821,7 +885,10 @@ export class ExamPage {
       this.toast.success(`${e.name}: ${EXAM_STATUS[to].label}`);
     } catch (err) {
       const p = toProblem(err);
-      this.toast.error("Couldn't change the stage", EXAM_ERRORS[p.code] ?? p.detail);
+      this.toast.error(
+        "Couldn't change the stage",
+        EXAM_ERRORS[p.code] ?? REEXAM_ERRORS[p.code] ?? p.detail,
+      );
     } finally {
       this.moving.set(null);
     }

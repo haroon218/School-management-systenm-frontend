@@ -91,9 +91,7 @@ export function admitCounts(list: AdmitStudent[]): Record<AdmitView, number> {
 }
 
 /** Class and section groups for the print picker, in list order. */
-export function admitGroups(
-  list: AdmitStudent[],
-): {
+export function admitGroups(list: AdmitStudent[]): {
   class_id: string;
   class_name: string;
   sections: { id: string; name: string; count: number }[];

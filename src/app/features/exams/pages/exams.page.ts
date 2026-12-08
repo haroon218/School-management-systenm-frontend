@@ -33,6 +33,7 @@ import {
   type ExamStatus,
   type ExamSummary,
 } from '../data-access/exams.models';
+import { KIND_LABEL, parentChoices } from '../data-access/reexam.models';
 
 type Filter = 'all' | ExamStatus;
 
@@ -115,7 +116,12 @@ type Filter = 'all' | ExamStatus;
                 class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5 transition-colors hover:bg-surface-2 sm:px-5"
               >
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate font-medium text-fg">{{ e.name }}</span>
+                  <span class="flex items-center gap-2">
+                    <span class="truncate font-medium text-fg">{{ e.name }}</span>
+                    @if (e.kind && e.kind !== 'regular') {
+                      <ui-badge tone="info">{{ kindLabel[e.kind] }}</ui-badge>
+                    }
+                  </span>
                   <span class="block text-xs text-fg-muted">
                     {{ e.assessment_type_name }}{{ e.term_name ? ' · ' + e.term_name : '' }} ·
                     @if (e.start_date) {
@@ -131,8 +137,12 @@ type Filter = 'all' | ExamStatus;
                   </span>
                 </span>
                 <span class="text-xs text-fg-muted tabular-nums">
-                  {{ e.classes }} {{ e.classes === 1 ? 'class' : 'classes' }} · {{ e.papers }}
-                  {{ e.papers === 1 ? 'paper' : 'papers' }}
+                  @if (e.kind && e.kind !== 'regular') {
+                    {{ e.candidates ?? 0 }} {{ e.candidates === 1 ? 'candidate' : 'candidates' }}
+                  } @else {
+                    {{ e.classes }} {{ e.classes === 1 ? 'class' : 'classes' }}
+                  }
+                  · {{ e.papers }} {{ e.papers === 1 ? 'paper' : 'papers' }}
                 </span>
                 <ui-badge [tone]="status[e.status].tone" dot>{{ status[e.status].label }}</ui-badge>
                 <ui-icon name="chevron-right" [size]="16" class="text-fg-subtle" />
@@ -152,6 +162,7 @@ export class ExamsPage {
   private readonly router = inject(Router);
   protected readonly manage = MANAGE;
   protected readonly status = EXAM_STATUS;
+  protected readonly kindLabel = KIND_LABEL;
   protected readonly filters: Filter[] = ['all', 'draft', 'scheduled', 'ongoing', 'marks_entry'];
 
   protected readonly exams = signal<ExamSummary[] | null>(null);
@@ -200,6 +211,7 @@ export class ExamsPage {
     try {
       const lookups = await firstValueFrom(this.api.lookups(branch, year));
       let created: string | null = null;
+      let reexam = false;
       const y = this.ctx.academicYear();
       this.drawer
         .open<boolean, ExamDrawerData, ExamDrawer>(
@@ -207,6 +219,9 @@ export class ExamsPage {
           {
             lookups,
             exam: null,
+            parents: parentChoices(this.exams() ?? []),
+            parentClasses: async (id) =>
+              (await firstValueFrom(this.api.get(id))).class_list.map((c) => c.id),
             yearStart: y?.start_date,
             yearEnd: y?.end_date,
             save: async (input) => {
@@ -214,13 +229,17 @@ export class ExamsPage {
                 this.api.create({ ...input, branch_id: branch, academic_year_id: year }),
               );
               created = ex.id;
+              reexam = !!ex.parent_exam_id;
             },
           },
           '36rem',
         )
         .closed.subscribe((ok) => {
           if (ok && created) {
-            this.toast.success('Exam created', 'Now set the dates of its papers.');
+            this.toast.success(
+              'Exam created',
+              reexam ? 'Now choose who sits it.' : 'Now set the dates of its papers.',
+            );
             void this.router.navigate(['/exams', created]);
           }
         });

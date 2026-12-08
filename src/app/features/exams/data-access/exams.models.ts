@@ -1,6 +1,7 @@
 /** Mirrors the backend M10 exams API (`/exams/*`, 2.3). Marks are JSON numbers with at most two decimals. */
 
 import type { Session } from './seating.models';
+import type { ExamKind, ReexamLink } from './reexam.models';
 import type { BadgeTone } from '../../../shared/ui';
 
 export interface Band {
@@ -121,6 +122,10 @@ export interface ExamSummary {
   updated_at: string;
   /** When families were first sent the date sheet (E3). */
   date_sheet_published_at?: string | null;
+  /** E5: regular, supplementary or improvement; re-exams name their parent and count candidates. */
+  kind?: ExamKind;
+  parent_exam_id?: string | null;
+  candidates?: number;
 }
 
 export interface Component {
@@ -193,6 +198,8 @@ export interface ExamDetail extends ExamSummary {
   sheets: SheetProgress[];
   transitions: ExamStatus[];
   sessions: Session[];
+  parent_name?: string;
+  reexams?: ReexamLink[];
 }
 
 export interface ExamInput {
@@ -209,6 +216,8 @@ export interface ExamInput {
   sessions?: Session[];
   class_ids: string[];
   with_papers?: boolean;
+  kind?: ExamKind;
+  parent_exam_id?: string | null;
 }
 
 export interface PaperInput {

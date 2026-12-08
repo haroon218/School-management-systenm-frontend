@@ -10,6 +10,7 @@ import {
   usableSeats,
 } from './seating.models';
 import type { AdmitCards, AdmitFilter } from './admit.models';
+import type { CandidateInput, CandidateList, ExamKind, PoolStudent } from './reexam.models';
 import {
   type AssessmentCode,
   type AssessmentType,
@@ -230,6 +231,10 @@ interface DemoExam {
   seats?: { room_id: string; enrollment_id: string; seat_no: number; row: number; col: number }[];
   admit_instructions?: string;
   admit_released?: Record<string, string>;
+  kind?: ExamKind;
+  parent_exam_id?: string | null;
+  /** enrollment → chosen subjects and how they were entered (E5). */
+  cands?: Record<string, { subjects: string[]; source: 'compartment' | 'manual' }>;
 }
 
 interface DemoStudent {
@@ -607,8 +612,12 @@ export class ExamsDemoBackend {
   }
 
   private roster(p: Paper, sectionId: string): DemoStudent[] {
+    const cands = this.exams.find((e) => e.cands && e.papers.some((x) => x.id === p.id))?.cands;
     return this.students.filter(
-      (s) => s.section_id === sectionId && sectionsOf(p.class_id).some((x) => x.id === sectionId),
+      (s) =>
+        s.section_id === sectionId &&
+        sectionsOf(p.class_id).some((x) => x.id === sectionId) &&
+        (!cands || !!cands[s.enrollment_id]?.subjects.includes(p.subject_id)),
     );
   }
 
@@ -825,6 +834,9 @@ export class ExamsDemoBackend {
       classes: e.class_ids.length,
       papers: e.papers.length,
       updated_at: e.updated_at,
+      kind: e.kind ?? 'regular',
+      parent_exam_id: e.parent_exam_id ?? null,
+      candidates: Object.keys(e.cands ?? {}).length,
     };
   }
 
@@ -889,6 +901,10 @@ export class ExamsDemoBackend {
       sheets: this.progress(e),
       transitions: TRANSITIONS[e.status] ?? [],
       sessions: e.sessions ?? [],
+      parent_name: e.parent_exam_id ? this.exam(e.parent_exam_id).name : '',
+      reexams: this.exams
+        .filter((x) => x.parent_exam_id === e.id)
+        .map((x) => ({ id: x.id, name: x.name, kind: x.kind ?? 'regular', status: x.status })),
     };
   }
 
@@ -913,6 +929,15 @@ export class ExamsDemoBackend {
 
   create(input: ExamInput): ExamDetail {
     this.checkInput(input);
+    const kind = input.kind ?? 'regular';
+    if (kind !== 'regular') {
+      if (!input.parent_exam_id) throw fail(422, 'validation', 'Pick the exam being re-taken.');
+      const px = this.exam(input.parent_exam_id);
+      if ((px.kind ?? 'regular') !== 'regular')
+        throw fail(422, 'parent_not_regular', 'Only a regular exam can be re-taken.');
+      if (!['computed', 'published', 'locked'].includes(px.status))
+        throw fail(422, 'parent_not_computed', 'Compute the earlier exam’s results first.');
+    }
     const e: DemoExam = {
       id: this.id('exam'),
       name: input.name.trim(),
@@ -928,8 +953,9 @@ export class ExamsDemoBackend {
       class_ids: [...input.class_ids],
       papers: [],
       updated_at: new Date().toISOString(),
+      ...(kind === 'regular' ? {} : { kind, parent_exam_id: input.parent_exam_id, cands: {} }),
     };
-    if (input.with_papers) {
+    if (input.with_papers && kind === 'regular') {
       for (const c of e.class_ids)
         this.classSubjects(c).forEach((s, i) => e.papers.push(this.paper(c, s, null, i)));
     }
@@ -975,6 +1001,8 @@ export class ExamsDemoBackend {
         throw fail(409, 'invalid_transition', 'The exam can’t move to that stage from here.');
       }
       if (to !== 'draft') {
+        if (e.cands && e.status === 'draft' && !Object.keys(e.cands).length)
+          throw fail(409, 'no_candidates', 'Enter at least one candidate first.');
         if (!e.papers.length) throw fail(409, 'no_papers', 'Add papers to the date sheet first.');
         if (e.papers.some((p) => !p.date))
           throw fail(409, 'date_sheet_incomplete', 'Give every paper a date first.');
@@ -1953,6 +1981,7 @@ export class ExamsDemoBackend {
         'sheets_pending',
         `${pending} mark sheet${pending === 1 ? ' isn’t' : 's aren’t'} approved yet.`,
       );
+    if (e.cands) return this.computeReexam(e);
     const students: CalcStudent[] = e.class_ids.flatMap((cid) =>
       this.studentsOf(cid).map((st) => ({
         enrollment_id: st.enrollment_id,
@@ -1989,7 +2018,7 @@ export class ExamsDemoBackend {
       })),
     );
     const { bands, gpa } = this.bands(e.grading_scale_id);
-    this.store(e.id, computeResults(students, bands, gpa, 0));
+    this.store(e.id, computeResults(students, bands, gpa, 2));
     e.status = 'computed';
     e.updated_at = new Date().toISOString();
     return this.examResults(id);
@@ -2389,6 +2418,221 @@ export class ExamsDemoBackend {
   /** Every seventh student owes fees in the demo, so holds show up. */
   private overdueOf(index: number): number {
     return index % 7 === 3 ? 450000 + (index % 3) * 125000 : 0;
+  }
+
+  // ── Re-exams (E5) ──
+
+  private reexam(id: string): DemoExam & { cands: NonNullable<DemoExam['cands']> } {
+    const e = this.exam(id);
+    if (!e.cands) throw fail(409, 'not_reexam', 'This exam isn’t a re-exam.');
+    return e as DemoExam & { cands: NonNullable<DemoExam['cands']> };
+  }
+
+  candidates(id: string): CandidateList {
+    const e = this.reexam(id);
+    const parent = this.exam(e.parent_exam_id!);
+    const kind = e.kind as ExamKind;
+    const students: PoolStudent[] = [];
+    let compartment = 0;
+    for (const r of this.results.get(parent.id) ?? []) {
+      if (!e.class_ids.includes(r.class_id)) continue;
+      if (r.result === 'compartment') compartment++;
+      const c = e.cands[r.enrollment_id];
+      if (kind === 'supplementary' && r.result !== 'compartment' && !c) continue;
+      const marked = r.subjects.filter((x) => x.mode === 'marks');
+      students.push({
+        enrollment_id: r.enrollment_id,
+        full_name: r.full_name,
+        admission_no: r.admission_no,
+        roll_no: r.roll_no,
+        class_id: r.class_id,
+        class_name: r.class_name,
+        section_name: r.section_name,
+        result: r.result as PoolStudent['result'],
+        percentage: r.percentage,
+        failed_subjects: marked
+          .filter((x) => !x.is_pass)
+          .map((x) => ({ id: x.subject_id, name: x.subject_name })),
+        subjects: marked.map((x) => ({ id: x.subject_id, name: x.subject_name })),
+        chosen: c ? [...c.subjects] : [],
+        source: c?.source ?? '',
+      });
+    }
+    return {
+      kind,
+      parent_exam_id: parent.id,
+      parent_name: parent.name,
+      editable: e.status === 'draft' || e.status === 'scheduled',
+      candidates: Object.keys(e.cands).length,
+      compartment,
+      students,
+    };
+  }
+
+  saveCandidates(id: string, input: CandidateInput[]): CandidateList {
+    const e = this.reexam(id);
+    if (e.status !== 'draft' && e.status !== 'scheduled')
+      throw fail(
+        409,
+        'candidates_closed',
+        'Candidates can only change while the exam is a draft or scheduled.',
+      );
+    const pool = new Map(this.candidates(id).students.map((s) => [s.enrollment_id, s]));
+    const all = new Map(
+      (this.results.get(e.parent_exam_id!) ?? []).map((r) => [r.enrollment_id, r]),
+    );
+    const next: NonNullable<DemoExam['cands']> = {};
+    for (const c of input) {
+      const s = pool.get(c.enrollment_id);
+      if (!s) {
+        const r = all.get(c.enrollment_id);
+        throw fail(
+          422,
+          'validation',
+          r && e.kind === 'supplementary'
+            ? `${r.full_name}: only students with a compartment result sit a supplementary exam.`
+            : 'A student has no result in the earlier exam.',
+        );
+      }
+      const allowed = (e.kind === 'supplementary' ? s.failed_subjects : s.subjects).map(
+        (x) => x.id,
+      );
+      if (!c.subject_ids.length || c.subject_ids.some((x) => !allowed.includes(x)))
+        throw fail(
+          422,
+          'validation',
+          `${s.full_name}: pick subjects from the earlier exam${e.kind === 'supplementary' ? ' the student failed' : ''}.`,
+        );
+      const sameAsFailed =
+        e.kind === 'supplementary' &&
+        s.result === 'compartment' &&
+        [...c.subject_ids].sort().join() ===
+          s.failed_subjects
+            .map((x) => x.id)
+            .sort()
+            .join();
+      next[c.enrollment_id] = {
+        subjects: [...new Set(c.subject_ids)],
+        source: e.cands[c.enrollment_id]?.source ?? (sameAsFailed ? 'compartment' : 'manual'),
+      };
+    }
+    e.cands = next;
+    this.ensureReexamPapers(e);
+    e.updated_at = new Date().toISOString();
+    return this.candidates(id);
+  }
+
+  candidatesFromParent(id: string): CandidateList {
+    const e = this.reexam(id);
+    if (e.kind !== 'supplementary')
+      throw fail(
+        409,
+        'not_supplementary',
+        'Only a supplementary exam takes the compartment students.',
+      );
+    const list = this.candidates(id).students;
+    const input: CandidateInput[] = list
+      .filter((s) => e.cands[s.enrollment_id]?.source === 'manual')
+      .map((s) => ({ enrollment_id: s.enrollment_id, subject_ids: s.chosen }));
+    for (const s of list)
+      if (
+        s.result === 'compartment' &&
+        s.failed_subjects.length &&
+        e.cands[s.enrollment_id]?.source !== 'manual'
+      )
+        input.push({
+          enrollment_id: s.enrollment_id,
+          subject_ids: s.failed_subjects.map((x) => x.id),
+        });
+    const out = this.saveCandidates(id, input);
+    for (const c of input)
+      if (
+        e.cands[c.enrollment_id] &&
+        !list.find((s) => s.enrollment_id === c.enrollment_id && s.source === 'manual')
+      )
+        e.cands[c.enrollment_id].source = 'compartment';
+    return { ...out, students: this.candidates(id).students };
+  }
+
+  /** Adds a paper (the parent's marks, no date) for every class × subject a candidate sits. */
+  private ensureReexamPapers(e: DemoExam): void {
+    const parent = this.exam(e.parent_exam_id!);
+    const need = new Set<string>();
+    for (const [enr, c] of Object.entries(e.cands ?? {})) {
+      const cls = this.students.find((s) => s.enrollment_id === enr);
+      const cid = CLASSES.find((k) => sectionsOf(k[0]).some((x) => x.id === cls?.section_id))?.[0];
+      if (cid) for (const sj of c.subjects) need.add(`${cid}|${sj}`);
+    }
+    for (const k of need) {
+      const [cid, sj] = k.split('|');
+      if (e.papers.some((p) => p.class_id === cid && p.subject_id === sj)) continue;
+      const pp = parent.papers.find((p) => p.class_id === cid && p.subject_id === sj);
+      if (pp)
+        e.papers.push({
+          ...pp,
+          id: this.id('paper'),
+          date: null,
+          start_time: '',
+          end_time: '',
+          room_id: null,
+          room_name: '',
+          invigilators: [],
+          has_marks: false,
+        });
+    }
+  }
+
+  /** A re-exam result starts from the parent's marks; only candidates get one. */
+  private computeReexam(e: DemoExam): ResultSheet {
+    const parentRes = new Map(
+      (this.results.get(e.parent_exam_id!) ?? []).map((r) => [r.enrollment_id, r]),
+    );
+    const students: CalcStudent[] = [];
+    for (const [enr, c] of Object.entries(e.cands ?? {})) {
+      const pr = parentRes.get(enr);
+      if (!pr) continue;
+      students.push({
+        enrollment_id: enr,
+        class_id: pr.class_id,
+        section_id: pr.section_id,
+        subjects: pr.subjects.map((x): CalcSubject => {
+          const base: CalcSubject = {
+            subject_id: x.subject_id,
+            subject_name: x.subject_name,
+            mode: x.mode,
+            status: x.status,
+            obtained: (x.obtained ?? 0) - (x.grace ?? 0),
+            max: x.max ?? 0,
+            pass: x.pass_marks ?? 0,
+            grade: x.grade,
+          };
+          if (!c.subjects.includes(x.subject_id)) return base;
+          const p = e.papers.find(
+            (q) => q.class_id === pr.class_id && q.subject_id === x.subject_id,
+          );
+          const m = p && this.marks.get(`${p.id}|${enr}`);
+          if (!p || !m || m.is_exempt) return base;
+          const got = m.is_absent
+            ? 0
+            : (entryTotal({ paper: p } as Pick<MarkSheet, 'paper'>, m) ?? 0);
+          const mine: CalcSubject = {
+            ...base,
+            status: m.is_absent ? 'absent' : 'sat',
+            obtained: got,
+            max: p.max_marks,
+            pass: p.pass_marks,
+          };
+          if (e.kind === 'supplementary') return mine;
+          const pct = (s: CalcSubject) => (s.max ? s.obtained / s.max : 0);
+          return pct(mine) > pct(base) ? mine : base;
+        }),
+      });
+    }
+    const { bands, gpa } = this.bands(e.grading_scale_id);
+    this.store(e.id, computeResults(students, bands, gpa, 0));
+    e.status = 'computed';
+    e.updated_at = new Date().toISOString();
+    return this.examResults(e.id);
   }
 
   admitCards(id: string, filter: AdmitFilter = {}): AdmitCards {
