@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/auth/guards';
-import { MARKS, RESULTS, SETUP_VIEW, VIEW } from './data-access/exams.perms';
+import { MARKS, QUESTIONS, RESULTS, SETUP_VIEW, VIEW } from './data-access/exams.perms';
 
 const routes: Routes = [
   {
@@ -24,6 +24,42 @@ const routes: Routes = [
     canMatch: [permissionGuard],
     data: { permissions: SETUP_VIEW },
     loadComponent: () => import('./pages/setup.page').then((m) => m.ExamsSetupPage),
+  },
+  {
+    path: 'questions',
+    title: 'Question bank',
+    canMatch: [permissionGuard],
+    data: { permissions: QUESTIONS },
+    loadComponent: () => import('./pages/questions.page').then((m) => m.QuestionsPage),
+  },
+  {
+    path: 'question-papers',
+    pathMatch: 'full',
+    title: 'Question papers',
+    canMatch: [permissionGuard],
+    data: { permissions: QUESTIONS },
+    loadComponent: () => import('./pages/papers.page').then((m) => m.PapersPage),
+  },
+  {
+    path: 'question-papers/new',
+    title: 'New question paper',
+    canMatch: [permissionGuard],
+    data: { permissions: QUESTIONS },
+    loadComponent: () => import('./pages/paper.page').then((m) => m.PaperPage),
+  },
+  {
+    path: 'question-papers/:id/print',
+    title: 'Print question paper',
+    canMatch: [permissionGuard],
+    data: { permissions: QUESTIONS },
+    loadComponent: () => import('./pages/paper-print.page').then((m) => m.PaperPrintPage),
+  },
+  {
+    path: 'question-papers/:id',
+    title: 'Question paper',
+    canMatch: [permissionGuard],
+    data: { permissions: QUESTIONS },
+    loadComponent: () => import('./pages/paper.page').then((m) => m.PaperPage),
   },
   {
     path: 'report-card-design',

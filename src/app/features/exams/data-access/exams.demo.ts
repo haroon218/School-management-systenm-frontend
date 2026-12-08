@@ -12,6 +12,7 @@ import {
 import type { AdmitCards, AdmitFilter } from './admit.models';
 import type { Analysis, AnalysisFilter } from './analysis.models';
 import { analyzeDemo, compareDemo, gradeOrder } from './analysis.demo';
+import { QuestionsDemo } from './questions.demo';
 import {
   type BankRemark,
   type BankRemarkInput,
@@ -733,6 +734,9 @@ export class ExamsDemoBackend {
       updated_at: '2026-04-01T09:00:00Z',
     },
   ];
+
+  /** Question bank and papers (E8). */
+  readonly qb = new QuestionsDemo(this.subjectList(), this.classLevels());
 
   classLevels(): IdName[] {
     return [

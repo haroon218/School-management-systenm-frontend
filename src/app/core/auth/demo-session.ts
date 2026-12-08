@@ -95,6 +95,7 @@ export const DEMO_ME: Me = {
     'exams.results.view',
     'exams.results.manage',
     'exams.results.remark',
+    'exams.questions.manage',
     'learning.homework.view',
     'learning.homework.assign',
     'learning.homework.manage',

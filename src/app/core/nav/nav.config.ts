@@ -186,6 +186,7 @@ export const ADMIN_NAV: NavSection[] = [
           'exams.exam.manage',
           'exams.marks.enter',
           'exams.results.view',
+          'exams.questions.manage',
         ],
         module: 'M10',
       },
@@ -654,6 +655,12 @@ export const MODULE_PAGES: Readonly<Record<string, readonly NavPage[]>> = {
     },
     { label: 'Combined results', link: '/exams/combined', permissions: EX_RESULTS },
     { label: 'Co-scholastic', link: '/exams/co-scholastic', permissions: EX_RESULTS },
+    { label: 'Question bank', link: '/exams/questions', permissions: ['exams.questions.manage'] },
+    {
+      label: 'Question papers',
+      link: '/exams/question-papers',
+      permissions: ['exams.questions.manage'],
+    },
     {
       label: 'Grading setup',
       link: '/exams/setup',

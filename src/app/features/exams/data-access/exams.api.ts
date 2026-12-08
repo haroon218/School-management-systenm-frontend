@@ -52,6 +52,19 @@ import type {
 } from './results.models';
 import type { IdName, RuleSet, RuleSetInput } from './rules.models';
 import {
+  type ChapterCount,
+  type Generated,
+  type GenerateInput,
+  type QPaper,
+  type QPaperInput,
+  type QPaperSummary,
+  type Question,
+  type QuestionFilter,
+  type QuestionInput,
+  type QuestionList,
+  questionPayload,
+} from './questions.models';
+import {
   type BankRemark,
   type BankRemarkInput,
   type BulkRemarkRow,
@@ -205,6 +218,103 @@ export class ExamsApi {
       this.demo((d) => d.setIssueDate(id, date)) ??
       this.req<{ issue_date: string | null }>('PUT', path, { issue_date: date })
     );
+  }
+
+  // ── Question bank and papers (E8) ──
+
+  questions(f: QuestionFilter = {}): Observable<QuestionList> {
+    return (
+      this.demo((d) => d.qb.list(f)) ??
+      this.req<QuestionList>('GET', '/exams/questions', undefined, { ...f })
+    );
+  }
+
+  chapters(subjectId: string, levelId: string | null = null): Observable<ChapterCount[]> {
+    return (
+      this.demo((d) => d.qb.chapters(subjectId, levelId)) ??
+      this.req<ChapterCount[]>('GET', '/exams/questions/chapters', undefined, {
+        subject_id: subjectId,
+        class_level_id: levelId ?? undefined,
+      })
+    );
+  }
+
+  saveQuestion(id: string | null, input: QuestionInput): Observable<Question> {
+    const body = questionPayload(input);
+    return (
+      this.demo((d) => d.qb.save(id, body)) ??
+      (id
+        ? this.req<Question>('PUT', `/exams/questions/${id}`, body)
+        : this.req<Question>('POST', '/exams/questions', body))
+    );
+  }
+
+  /** Deletes a question, or archives it when a saved paper uses it. */
+  deleteQuestion(id: string): Observable<{ outcome: 'deleted' | 'archived' }> {
+    return (
+      this.demo((d) => d.qb.remove(id)) ??
+      this.req<{ outcome: 'deleted' | 'archived' }>('DELETE', `/exams/questions/${id}`)
+    );
+  }
+
+  questionPapers(subjectId?: string): Observable<QPaperSummary[]> {
+    return (
+      this.demo((d) => d.qb.listPapers(subjectId)) ??
+      this.req<QPaperSummary[]>('GET', '/exams/question-papers', undefined, {
+        subject_id: subjectId,
+      })
+    );
+  }
+
+  /** Draws a paper from the bank by blueprint; nothing is saved. */
+  generatePaper(input: GenerateInput): Observable<Generated> {
+    return (
+      this.demo((d) => d.qb.generate(input)) ??
+      this.req<Generated>('POST', '/exams/question-papers/generate', input)
+    );
+  }
+
+  questionPaper(id: string): Observable<QPaper> {
+    return (
+      this.demo((d) => d.qb.paper(id)) ?? this.req<QPaper>('GET', `/exams/question-papers/${id}`)
+    );
+  }
+
+  saveQuestionPaper(id: string | null, input: QPaperInput): Observable<QPaper> {
+    return (
+      this.demo((d) => d.qb.savePaper(id, input)) ??
+      (id
+        ? this.req<QPaper>('PUT', `/exams/question-papers/${id}`, input)
+        : this.req<QPaper>('POST', '/exams/question-papers', input))
+    );
+  }
+
+  deleteQuestionPaper(id: string): Observable<void> {
+    return (
+      this.demo((d) => d.qb.deletePaper(id)) ??
+      this.req<void>('DELETE', `/exams/question-papers/${id}`)
+    );
+  }
+
+  /** The paper or its answer key as PDF. */
+  questionPaperPdf(id: string, answers: boolean): Observable<Blob> {
+    if (this.auth.isDemo()) {
+      const detail = 'PDF downloads aren’t set up on this server — use Print instead.';
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 503,
+            error: { type: '', title: detail, status: 503, code: 'pdf_unavailable', detail },
+          }),
+      ).pipe(delay(300));
+    }
+    return this.http
+      .get(`${this.api}/exams/question-papers/${id}/paper.pdf`, {
+        params: answers ? { answers: 'true' } : {},
+        responseType: 'blob',
+        context: silent(),
+      })
+      .pipe(catchError(blobProblem));
   }
 
   classLevels(): Observable<IdName[]> {
