@@ -193,6 +193,15 @@ const toInput = (p: Paper): PaperInput => ({
               [routerLink]="['/exams', e.id, 'results']"
               >Results</a
             >
+            <a
+              *hasPermission="results"
+              uiButton
+              variant="ghost"
+              size="sm"
+              icon="chart"
+              [routerLink]="['/exams', e.id, 'analysis']"
+              >Analysis</a
+            >
           }
           <span class="flex flex-wrap gap-2" *hasPermission="manage">
             @if (canAutoDate(e)) {

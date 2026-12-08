@@ -10,6 +10,7 @@ import { ExamsDemoBackend } from './exams.demo';
 import { markTemplateCsv } from './exams.models';
 import type { AdmitCards, AdmitFilter, AdmitVerification } from './admit.models';
 import type { CandidateInput, CandidateList } from './reexam.models';
+import type { Analysis, AnalysisFilter } from './analysis.models';
 import type {
   DateSheetCheck,
   Roster,
@@ -421,6 +422,13 @@ export class ExamsApi {
   }
 
   // ── Results (2.4) ──
+
+  analysis(id: string, f: AnalysisFilter = {}): Observable<Analysis> {
+    return (
+      this.demo((d) => d.analysis(id, f)) ??
+      this.req<Analysis>('GET', `/exams/${id}/analysis`, undefined, { ...f })
+    );
+  }
 
   examResults(id: string, classId?: string, sectionId?: string): Observable<ResultSheet> {
     return (

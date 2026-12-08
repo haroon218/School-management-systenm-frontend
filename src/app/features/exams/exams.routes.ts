@@ -54,6 +54,13 @@ const routes: Routes = [
     loadComponent: () => import('./pages/report-card.page').then((m) => m.ReportCardPage),
   },
   {
+    path: ':id/analysis',
+    title: 'Result analysis',
+    canMatch: [permissionGuard],
+    data: { permissions: RESULTS },
+    loadComponent: () => import('./pages/analysis.page').then((m) => m.AnalysisPage),
+  },
+  {
     path: ':id/results',
     title: 'Results',
     canMatch: [permissionGuard],

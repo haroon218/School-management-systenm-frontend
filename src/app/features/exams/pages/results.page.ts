@@ -11,7 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { toProblem } from '../../../core/http/api.models';
@@ -69,6 +69,7 @@ const DONE: Record<ResultAction, string> = {
 @Component({
   selector: 'app-results-page',
   imports: [
+    RouterLink,
     DecimalPipe,
     FormsModule,
     HasPermissionDirective,
@@ -102,6 +103,16 @@ const DONE: Record<ResultAction, string> = {
             ]
       "
     >
+      @if (s && source() === 'exam' && s.computed_at) {
+        <a
+          uiButton
+          variant="outline"
+          size="sm"
+          icon="chart"
+          [routerLink]="['/exams', id(), 'analysis']"
+          >Analysis</a
+        >
+      }
       @if (s) {
         <span class="flex flex-wrap gap-2" *hasPermission="manageResults">
           @for (a of s.actions; track a) {

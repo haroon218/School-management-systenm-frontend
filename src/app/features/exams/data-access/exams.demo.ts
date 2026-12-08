@@ -10,6 +10,8 @@ import {
   usableSeats,
 } from './seating.models';
 import type { AdmitCards, AdmitFilter } from './admit.models';
+import type { Analysis, AnalysisFilter } from './analysis.models';
+import { analyzeDemo, compareDemo, gradeOrder } from './analysis.demo';
 import type { CandidateInput, CandidateList, ExamKind, PoolStudent } from './reexam.models';
 import {
   type AssessmentCode,
@@ -1955,6 +1957,48 @@ export class ExamsDemoBackend {
   private bands(scaleId: string) {
     const s = this.scales.find((x) => x.id === scaleId) ?? this.scales[0];
     return { bands: s.bands, gpa: s.type === 'gpa' };
+  }
+
+  analysis(id: string, f: AnalysisFilter = {}): Analysis {
+    const e = this.exam(id);
+    const sheet = this.examResults(id, f.class_id, f.section_id);
+    const all = this.examResults(id);
+    const base = analyzeDemo(
+      sheet.results,
+      gradeOrder(this.bands(e.grading_scale_id).bands),
+      (_sec, subj) => this.teacherOf(subj),
+      f.weak_below ?? 40,
+    );
+    const options = this.exams
+      .filter(
+        (x) =>
+          x.id !== id &&
+          ['computed', 'published', 'locked'].includes(x.status) &&
+          this.results.has(x.id),
+      )
+      .map((x) => ({ id: x.id, name: x.name, year_name: YEAR_NAME }));
+    let compare: Analysis['compare'] = null;
+    if (f.compare_exam_id) {
+      const o = options.find((x) => x.id === f.compare_exam_id);
+      if (!o) throw fail(404, 'not_found', 'Exam to compare with not found.');
+      const prev = this.examResults(o.id, f.class_id).results;
+      compare = {
+        exam_id: o.id,
+        name: o.name,
+        year_name: o.year_name,
+        ...compareDemo(sheet.results, prev, !!f.section_id),
+      };
+    }
+    return {
+      exam_id: e.id,
+      name: e.name,
+      status: e.status,
+      classes: all.classes,
+      section_list: all.sections,
+      ...base,
+      compare,
+      compare_options: options,
+    };
   }
 
   examResults(id: string, classId?: string, sectionId?: string): ResultSheet {
