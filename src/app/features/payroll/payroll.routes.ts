@@ -4,6 +4,8 @@ import { AuthService } from '../../core/auth/auth.service';
 import { permissionGuard } from '../../core/auth/guards';
 import {
   ANY_PAYROLL,
+  CLAIM_OWN,
+  CLAIM_VIEW,
   LOAN_VIEW,
   OWN,
   RUN_VIEW,
@@ -57,6 +59,20 @@ const routes: Routes = [
     canMatch: [permissionGuard],
     data: { permissions: LOAN_VIEW },
     loadComponent: () => import('./pages/loans.page').then((m) => m.LoansPage),
+  },
+  {
+    path: 'claims',
+    title: 'Expense claims',
+    canMatch: [permissionGuard],
+    data: { permissions: CLAIM_VIEW },
+    loadComponent: () => import('./pages/claims.page').then((m) => m.ClaimsPage),
+  },
+  {
+    path: 'my-claims',
+    title: 'My expense claims',
+    canMatch: [permissionGuard],
+    data: { permissions: CLAIM_OWN },
+    loadComponent: () => import('./pages/my-claims.page').then((m) => m.MyClaimsPage),
   },
   {
     path: 'tax',

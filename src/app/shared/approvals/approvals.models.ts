@@ -1,9 +1,9 @@
 import type { BadgeTone } from '../ui/badge/badge';
 
-/** Approval workflows (H1, API D104): multi-step approval of leave, concessions, payroll, POs, bills and vouchers. */
+/** Approval workflows (H1, API D104): multi-step approval of leave, concessions, payroll, POs, bills, vouchers and expense claims. */
 
 export type RequestType =
-  'leave' | 'discount' | 'payroll_run' | 'purchase_order' | 'bill' | 'journal';
+  'leave' | 'discount' | 'payroll_run' | 'purchase_order' | 'bill' | 'journal' | 'claim';
 export type ApproverKind = 'role' | 'manager' | 'person';
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
 export type StepStatus = 'done' | 'current' | 'waiting' | 'rejected' | 'withdrawn';
@@ -16,6 +16,7 @@ export const REQUEST_TYPES: Record<RequestType, string> = {
   purchase_order: 'Purchase order',
   bill: 'Expense bill',
   journal: 'Journal voucher',
+  claim: 'Expense claim',
 };
 export const TYPE_ORDER = Object.keys(REQUEST_TYPES) as RequestType[];
 /** Types with an amount (all but leave) and with days (leave). */

@@ -431,3 +431,79 @@ describe('PayrollDemoBackend runs', () => {
     expect(again.no_email.map((n) => n.employee_name)).toEqual(['Kashif Iqbal', 'Rashid Mehmood']);
   });
 });
+
+describe('PayrollDemoBackend expense claims (P7)', () => {
+  const thisMonth = new Date().toISOString().slice(0, 7);
+  const today = new Date().toISOString().slice(0, 10);
+
+  it('seeds claims in every state and paid the old one with salary', () => {
+    const d = new PayrollDemoBackend();
+    const states = d.claims().map((c) => c.state);
+    for (const s of ['submitted', 'approved', 'paid', 'rejected'] as const)
+      expect(states).toContain(s);
+    const printing = d.claims().find((c) => c.title === 'Exam paper printing')!;
+    expect(printing.state).toBe('paid');
+    expect(printing.run_period).not.toBeNull();
+    expect(d.myClaims().every((c) => c.employee_id === 'emp-9')).toBe(true);
+  });
+
+  it('submits, decides, pays from Accounts and through payroll', () => {
+    const d = new PayrollDemoBackend();
+    const r = d.registerReceipt('taxi.pdf', 'application/pdf', 1000);
+    expect(codeOf(() => d.registerReceipt('x.exe', 'application/x-msdownload', 10))).toBe(
+      'mime_not_allowed',
+    );
+    const mine = d.submitClaim({
+      category: 'travel',
+      title: ' Taxi ',
+      expense_date: today,
+      amount_minor: 50000,
+      receipts: [r.id],
+    });
+    expect(mine).toMatchObject({ state: 'submitted', title: 'Taxi', receipt_count: 1 });
+    expect(d.myClaim(mine.id).receipts![0].file_name).toBe('taxi.pdf');
+    expect(codeOf(() => d.decideClaim(mine.id, { approve: true }))).toBe('own_claim');
+    expect(d.withdrawClaim(mine.id).state).toBe('cancelled');
+    expect(codeOf(() => d.withdrawClaim(mine.id))).toBe('invalid_status');
+
+    const waiting = d.claims({ state: 'submitted' }).filter((c) => c.employee_id !== 'emp-9');
+    const [taxi, fair] = waiting;
+    expect(codeOf(() => d.decideClaim(taxi.id, { approve: false }))).toBe('validation_failed');
+    expect(
+      codeOf(() =>
+        d.decideClaim(taxi.id, { approve: true, approved_minor: taxi.amount_minor + 1 }),
+      ),
+    ).toBe('validation_failed');
+    const cash = d.decideClaim(taxi.id, {
+      approve: true,
+      approved_minor: 20000,
+      pay_via: 'accounts',
+    });
+    expect(cash).toMatchObject({ state: 'approved', approved_minor: 20000, pay_via: 'accounts' });
+    const paid = d.payClaim(taxi.id, { paid_on: today, mode: 'cash', reference: 'PV-1' });
+    expect(paid).toMatchObject({ state: 'paid', paid_mode: 'cash', payment_ref: 'PV-1' });
+    expect(codeOf(() => d.payClaim(taxi.id, { paid_on: today, mode: 'cash' }))).toBe('not_payable');
+
+    d.decideClaim(fair.id, { approve: true });
+    const run = d.createRun('b-main', thisMonth);
+    const onRun = d.claim(fair.id);
+    expect(onRun).toMatchObject({ state: 'in_payroll', run_period: thisMonth });
+    expect(codeOf(() => d.payClaim(fair.id, { paid_on: today, mode: 'bank' }))).toBe('not_payable');
+    const row = run.payslips.find((p) => p.employee_id === fair.employee_id)!;
+    const line = d
+      .payslip(run.id, row.id)
+      .lines.find((l) => l.code === 'CLAIM' && l.name.includes(fair.title))!;
+    expect(line).toMatchObject({
+      kind: 'earning',
+      is_taxable: false,
+      amount_minor: fair.amount_minor,
+    });
+
+    d.deleteRun(run.id);
+    expect(d.claim(fair.id).state).toBe('approved');
+    const again = d.createRun('b-main', thisMonth);
+    d.transition(again.id, 'approve');
+    d.pay(again.id, today);
+    expect(d.claim(fair.id)).toMatchObject({ state: 'paid', paid_on: today });
+  });
+});

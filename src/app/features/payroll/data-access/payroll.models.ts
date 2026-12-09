@@ -1452,3 +1452,164 @@ export function arrearsLabel(prefix: string, from: string, to: string): string {
     return `${prefix} (${periodLabel(from).split(' ')[0]} – ${periodLabel(to)})`;
   return `${prefix} (${periodLabel(from)} – ${periodLabel(to)})`;
 }
+
+// ── Reimbursement claims (P7, API D111) ──
+
+export type ClaimCategory =
+  'travel' | 'meals' | 'supplies' | 'training' | 'medical' | 'phone' | 'other';
+
+export const CLAIM_CATEGORIES: { value: ClaimCategory; label: string }[] = [
+  { value: 'travel', label: 'Travel' },
+  { value: 'meals', label: 'Meals' },
+  { value: 'supplies', label: 'Supplies' },
+  { value: 'training', label: 'Training' },
+  { value: 'medical', label: 'Medical' },
+  { value: 'phone', label: 'Phone and internet' },
+  { value: 'other', label: 'Other' },
+];
+
+export const CLAIM_CATEGORY_LABEL = Object.fromEntries(
+  CLAIM_CATEGORIES.map((c) => [c.value, c.label]),
+) as Record<ClaimCategory, string>;
+
+/** submitted → approved (waiting to be paid) → in_payroll (on a run not yet paid) → paid; or rejected / cancelled. */
+export type ClaimState =
+  'submitted' | 'approved' | 'in_payroll' | 'paid' | 'rejected' | 'cancelled';
+
+export const CLAIM_STATE: Record<
+  ClaimState,
+  { label: string; tone: 'neutral' | 'info' | 'success' | 'warning' | 'danger' }
+> = {
+  submitted: { label: 'Waiting for approval', tone: 'warning' },
+  approved: { label: 'Approved', tone: 'info' },
+  in_payroll: { label: 'In payroll', tone: 'info' },
+  paid: { label: 'Paid', tone: 'success' },
+  rejected: { label: 'Rejected', tone: 'danger' },
+  cancelled: { label: 'Withdrawn', tone: 'neutral' },
+};
+
+export type ClaimPayVia = 'payroll' | 'accounts';
+
+export interface ClaimReceipt {
+  file_id: string;
+  file_name: string;
+  mime: string;
+  size_bytes: number;
+}
+
+export interface Claim {
+  id: string;
+  employee_id: string;
+  employee_name: string;
+  employee_code: string;
+  category: ClaimCategory;
+  title: string;
+  /** YYYY-MM-DD */
+  expense_date: string;
+  amount_minor: number;
+  note: string | null;
+  state: ClaimState;
+  approved_minor: number | null;
+  pay_via: ClaimPayVia | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  payroll_run_id: string | null;
+  /** YYYY-MM of the run that pays it. */
+  run_period: string | null;
+  paid_on: string | null;
+  paid_mode: 'bank' | 'cash' | null;
+  payment_ref: string | null;
+  receipt_count: number;
+  /** On a single claim only. */
+  receipts?: ClaimReceipt[];
+  created_at: string;
+}
+
+export interface ClaimInput {
+  category: ClaimCategory;
+  title: string;
+  expense_date: string;
+  amount_minor: number;
+  note?: string;
+  /** File ids of receipts uploaded first. */
+  receipts?: string[];
+}
+
+export interface ClaimDecision {
+  approve: boolean;
+  approved_minor?: number;
+  pay_via?: ClaimPayVia;
+  note?: string;
+}
+
+export interface ClaimPayment {
+  paid_on: string;
+  mode: 'bank' | 'cash';
+  reference?: string;
+}
+
+export interface ClaimFile {
+  id: string;
+  file_name: string;
+  mime: string;
+  size_bytes: number;
+}
+
+export interface ReceiptLink {
+  file_name: string;
+  url: string;
+  expires_at: string;
+}
+
+export const CLAIM_ERRORS: Record<string, string> = {
+  no_employee_record: 'Your login isn’t linked to a staff record, so you can’t claim expenses.',
+  own_claim: 'You can’t decide your own claim.',
+  invalid_status: 'This claim has already moved on; reload to see where it is.',
+  not_payable: 'Only an approved claim that no payroll run carries can be paid from Accounts.',
+  files_unavailable: 'Receipt uploads aren’t set up on this server.',
+  not_your_step: 'This claim is waiting for someone else in its approval workflow.',
+};
+
+/** The client-side check of a new claim (the API repeats it); null when fine. */
+export function claimProblem(
+  input: ClaimInput,
+  today: string,
+): { field: keyof ClaimInput; message: string } | null {
+  if (!input.title.trim()) return { field: 'title', message: 'Say what the expense was for.' };
+  if (input.title.trim().length > 120)
+    return { field: 'title', message: 'Keep the title to 120 characters.' };
+  if (!input.expense_date)
+    return { field: 'expense_date', message: 'Pick the date of the expense.' };
+  if (input.expense_date > today)
+    return { field: 'expense_date', message: 'The expense date can’t be in the future.' };
+  const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+  if (input.expense_date < yearAgo)
+    return { field: 'expense_date', message: 'Claims are for expenses in the last 12 months.' };
+  if (!Number.isInteger(input.amount_minor) || input.amount_minor <= 0)
+    return { field: 'amount_minor', message: 'Enter the amount spent.' };
+  if ((input.note ?? '').length > 500)
+    return { field: 'note', message: 'Keep the note to 500 characters.' };
+  return null;
+}
+
+/** Where a claim stands, in one line for its drawer. */
+export function claimProgress(c: Claim): string {
+  switch (c.state) {
+    case 'submitted':
+      return 'Waiting for a decision.';
+    case 'approved':
+      return c.pay_via === 'accounts'
+        ? 'Approved; Accounts will pay it.'
+        : 'Approved; it goes on the next payroll run.';
+    case 'in_payroll':
+      return `On the ${periodLabel(c.run_period ?? '')} payroll; paid with that salary.`;
+    case 'paid':
+      return c.run_period
+        ? `Paid with the ${periodLabel(c.run_period)} salary.`
+        : `Paid by Accounts${c.paid_mode ? ` (${c.paid_mode})` : ''}.`;
+    case 'rejected':
+      return 'Not approved.';
+    case 'cancelled':
+      return 'Withdrawn before a decision.';
+  }
+}

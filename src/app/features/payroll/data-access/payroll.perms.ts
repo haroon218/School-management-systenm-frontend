@@ -9,3 +9,7 @@ export const RUN_APPROVE = ['payroll.run.approve'];
 export const OWN = ['payroll.payslip.own'];
 export const LOAN_VIEW = ['payroll.loan.manage', 'payroll.salary.view', 'payroll.salary.manage'];
 export const LOAN_MANAGE = ['payroll.loan.manage'];
+export const CLAIM_OWN = ['payroll.claim.own'];
+export const CLAIM_MANAGE = ['payroll.claim.manage'];
+export const CLAIM_APPROVE = ['payroll.claim.approve'];
+export const CLAIM_VIEW = ['payroll.claim.manage', 'payroll.claim.approve'];

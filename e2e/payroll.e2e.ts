@@ -573,3 +573,92 @@ test('payslips out: options, extras on the payslip, emailing a run and on lock',
     'Emailed 3 times',
   );
 });
+
+test('expense claims: decide, pay from Accounts, claim your own and pay with salary', async ({
+  page,
+}) => {
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  await loginDemo(page);
+  await openSection(page, 'Payroll');
+  await page.getByRole('link', { name: 'Claims', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Expense claims', level: 1 })).toBeVisible();
+
+  // Approve part of a claim for Accounts to pay, then pay it.
+  await page.getByRole('row', { name: /Taxi to the board office/ }).click();
+  let drawer = page.getByRole('dialog');
+  await expect(drawer.getByTestId('claim-receipts')).toContainText('receipt.pdf');
+  await drawer.getByRole('button', { name: 'Approve' }).click();
+  await drawer.getByLabel('Amount to approve').fill('2000');
+  await drawer.getByLabel('Pay it').selectOption('accounts');
+  await drawer.getByRole('button', { name: 'Approve' }).click();
+  await expect(drawer.getByTestId('claim-state')).toHaveText('Approved');
+  await expect(drawer.getByTestId('claim-progress')).toHaveText('Approved; Accounts will pay it.');
+  await drawer.getByRole('button', { name: 'Pay from Accounts' }).click();
+  await drawer.getByLabel('Paid from').selectOption('cash');
+  await drawer.getByRole('button', { name: 'Record payment' }).click();
+  await expect(drawer.getByTestId('claim-state')).toHaveText('Paid');
+  await drawer.getByRole('button', { name: 'Close', exact: true }).last().click();
+
+  // Rejecting needs a reason.
+  await page.getByRole('row', { name: /Science fair materials/ }).click();
+  drawer = page.getByRole('dialog');
+  await drawer.getByRole('button', { name: 'Reject' }).click();
+  await drawer.getByRole('button', { name: 'Reject' }).click();
+  await expect(drawer.getByText('Say why the claim is rejected.')).toBeVisible();
+  await drawer.getByLabel('Why is it rejected?').fill('Bought from the school store already.');
+  await drawer.getByRole('button', { name: 'Reject' }).click();
+  await expect(drawer.getByTestId('claim-state')).toHaveText('Rejected');
+  await drawer.getByRole('button', { name: 'Close', exact: true }).last().click();
+
+  // No one decides their own claim.
+  await page.getByRole('row', { name: /Parent meeting travel/ }).click();
+  drawer = page.getByRole('dialog');
+  await drawer.getByRole('button', { name: 'Approve' }).click();
+  await drawer.getByRole('button', { name: 'Approve' }).click();
+  await expect(drawer.getByRole('alert')).toContainText('You can’t decide your own claim.');
+  await drawer.getByRole('button', { name: 'Back' }).click();
+  await drawer.getByRole('button', { name: 'Close', exact: true }).last().click();
+
+  // Claim something yourself with a receipt, then withdraw it.
+  await page.getByRole('link', { name: 'My claims' }).click();
+  await expect(page.getByRole('heading', { name: 'My expense claims', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'New claim' }).first().click();
+  drawer = page.getByRole('dialog');
+  await drawer.getByRole('button', { name: 'Submit claim' }).click();
+  await expect(drawer.getByText('Say what the expense was for.')).toBeVisible();
+  await drawer.getByLabel('What was it for?').fill('Printer ink for the staff room');
+  await drawer.getByLabel('Category').selectOption('supplies');
+  await drawer.getByLabel('Amount').fill('1850');
+  await drawer.locator('input[type=file]').setInputFiles({
+    name: 'ink.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4 receipt'),
+  });
+  await expect(drawer.getByText('ink.pdf')).toBeVisible();
+  await drawer.getByRole('button', { name: 'Submit claim' }).click();
+  await expect(page.getByText('Claim submitted')).toBeVisible();
+  const row = page.getByRole('row', { name: /Printer ink for the staff room/ });
+  await expect(row).toContainText('Waiting for approval');
+  await row.click();
+  drawer = page.getByRole('dialog');
+  await expect(drawer.getByTestId('claim-receipts')).toContainText('ink.pdf');
+  await drawer.getByRole('button', { name: 'Withdraw' }).click();
+  await page
+    .getByRole('dialog')
+    .filter({ hasText: 'Withdraw this claim?' })
+    .getByRole('button', { name: 'Withdraw' })
+    .click();
+  await expect(drawer.getByTestId('claim-state')).toHaveText('Withdrawn');
+  await drawer.getByRole('button', { name: 'Close', exact: true }).last().click();
+
+  // An approved claim for payroll is paid on the next run as a non-taxable line.
+  await page.getByRole('link', { name: 'Runs' }).click();
+  await page.getByRole('button', { name: 'New run' }).click();
+  drawer = page.getByRole('dialog');
+  await drawer.getByRole('combobox', { name: 'Month' }).selectOption(thisMonth);
+  await drawer.getByRole('button', { name: 'Create and compute' }).click();
+  await expect(page.getByTestId('run-status')).toHaveText('Computed');
+  await page.getByRole('row', { name: /Ayesha Khan/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('Reimbursement · Phonics workshop fee');
+});

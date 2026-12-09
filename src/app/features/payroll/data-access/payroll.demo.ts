@@ -69,6 +69,14 @@ import {
   type EmailResult,
   DEFAULT_PAYSLIP_OPTIONS,
   type PayMode,
+  type Claim,
+  type ClaimDecision,
+  type ClaimFile,
+  type ClaimInput,
+  type ClaimPayment,
+  type ClaimState,
+  type ReceiptLink,
+  claimProblem,
 } from './payroll.models';
 
 const fail = (status: number, code: string, detail: string, field?: string) =>
@@ -104,6 +112,13 @@ const DEMO_LEAVE_USED: Record<string, Record<string, number>> = {
   'emp-6': { CL: 4.5 },
   'emp-9': { AL: 5 },
 };
+
+/** A claim as the demo keeps it; the state is worked out from the status and its payslip. */
+interface StoredClaim extends Omit<Claim, 'state' | 'receipt_count' | 'receipts' | 'run_period'> {
+  status: 'submitted' | 'approved' | 'rejected' | 'paid' | 'cancelled';
+  slip_id: string | null;
+  receipt_ids: string[];
+}
 
 const STAFF: [string, string][] = [
   ['Ayesha Khan', 'Senior Teacher'],
@@ -196,6 +211,11 @@ export class PayrollDemoBackend {
   private recoveries: { loan_id: string; slip_id: string; period: string; amount_minor: number }[] =
     [];
   private taxable = new Map<string, number>();
+  /** Staff expense claims (P7, API D111); the first was paid with the salary two months back. */
+  private claimFiles = new Map<string, ClaimFile>();
+  private claimList: StoredClaim[] = [
+    this.seedClaim('emp-5', 'supplies', 'Exam paper printing', -80, 650000, 'approved', 1),
+  ];
   /** One-time items and recovery overrides per run (P1, API D105). */
   private adjustments: (AdjustmentRow & { run_id: string })[] = [];
   private overrides: { run_id: string; loan_id: string; amount_minor: number; note: string }[] = [];
@@ -296,6 +316,75 @@ export class PayrollDemoBackend {
       }
       this.totals(run);
     }
+    // Claims after the paid months: some waiting, one approved for the next run, one for Accounts to pay.
+    this.claimList.push(
+      this.seedClaim('emp-3', 'travel', 'Taxi to the board office', -6, 250000, 'submitted', 1),
+      this.seedClaim('emp-4', 'supplies', 'Science fair materials', -4, 480000, 'submitted', 2),
+      this.seedClaim('emp-1', 'training', 'Phonics workshop fee', -12, 300000, 'approved', 1),
+      this.seedClaim(
+        'emp-6',
+        'meals',
+        'Sports day lunch for volunteers',
+        -9,
+        120000,
+        'approved',
+        1,
+      ),
+      this.seedClaim('emp-2', 'phone', 'Phone top-up', -15, 30000, 'rejected', 0),
+      this.seedClaim('emp-9', 'travel', 'Parent meeting travel', -3, 150000, 'submitted', 1),
+    );
+    const lunch = this.claimList.find((c) => c.title.startsWith('Sports day'))!;
+    lunch.approved_minor = 100000;
+    lunch.pay_via = 'accounts';
+    lunch.decision_note = 'Lunch is capped at Rs 1,000.';
+  }
+
+  private seedClaim(
+    emp: string,
+    category: Claim['category'],
+    title: string,
+    daysAgo: number,
+    amount: number,
+    status: StoredClaim['status'],
+    receipts: number,
+  ): StoredClaim {
+    const i = Number(emp.replace('emp-', '')) - 1;
+    const date = addDays(todayIso(), daysAgo);
+    const ids = Array.from({ length: receipts }, (_, k) => {
+      const f = {
+        id: nid('rcpt'),
+        file_name: k ? `receipt-${k + 1}.jpg` : 'receipt.pdf',
+        mime: k ? 'image/jpeg' : 'application/pdf',
+        size_bytes: 180000 + k * 52000,
+      };
+      this.claimFiles.set(f.id, f);
+      return f.id;
+    });
+    const decided = status === 'approved' || status === 'rejected';
+    return {
+      id: nid('claim'),
+      employee_id: emp,
+      employee_name: STAFF[i][0],
+      employee_code: `EMP-${String(i + 1).padStart(3, '0')}`,
+      category,
+      title,
+      expense_date: date,
+      amount_minor: amount,
+      note: null,
+      status,
+      approved_minor: status === 'approved' ? amount : null,
+      pay_via: status === 'approved' ? 'payroll' : null,
+      decided_at: decided ? `${addDays(date, 2)}T10:00:00Z` : null,
+      decision_note:
+        status === 'rejected' ? 'Phone use is covered by the monthly allowance.' : null,
+      payroll_run_id: null,
+      slip_id: null,
+      paid_on: null,
+      paid_mode: null,
+      payment_ref: null,
+      receipt_ids: ids,
+      created_at: `${addDays(date, 1)}T09:00:00Z`,
+    };
   }
 
   private structure(id: string): SalaryStructure {
@@ -523,6 +612,7 @@ export class PayrollDemoBackend {
     const gone = new Set(run.payslips.map((p) => p.id));
     for (const id of gone) this.slips.delete(id);
     this.recoveries = this.recoveries.filter((r) => !gone.has(r.slip_id));
+    this.releaseClaims(run.id);
     const end = `${shiftMonth(run.period, 1)}-01`;
     const last = addDays(end, -1);
     const dim = Number(last.slice(8));
@@ -699,6 +789,25 @@ export class PayrollDemoBackend {
             amount_minor: amt,
           });
       }
+      // Approved expense claims come last, outside tax, so nothing taken from pay eats into them (D111).
+      let claimed = 0;
+      for (const c of this.claimList) {
+        if (c.employee_id !== id || c.status !== 'approved' || c.pay_via !== 'payroll') continue;
+        if (c.payroll_run_id) continue;
+        const amt = c.approved_minor ?? c.amount_minor;
+        lines.push({
+          component_id: NIL_COMPONENT,
+          code: 'CLAIM',
+          name: `Reimbursement · ${c.title}`,
+          kind: 'earning',
+          is_taxable: false,
+          amount_minor: amt,
+        });
+        claimed += amt;
+        c.payroll_run_id = run.id;
+        c.slip_id = slipId;
+      }
+      extra += claimed;
       this.taxable.set(slipId, taxable);
       const deductions = lines
         .filter((l) => l.kind === 'deduction')
@@ -1692,6 +1801,7 @@ export class PayrollDemoBackend {
       throw fail(409, 'invalid_status', `A run that is ${run.status} can’t be deleted.`);
     const gone = new Set(run.payslips.map((p) => p.id));
     this.recoveries = this.recoveries.filter((r) => !gone.has(r.slip_id));
+    this.releaseClaims(id);
     this.runs = this.runs.filter((r) => r.id !== id);
   }
 
@@ -1850,6 +1960,168 @@ export class PayrollDemoBackend {
       throw fail(409, 'invalid_status', 'Only an active loan can be cancelled.');
     l.cancelled_at = new Date().toISOString();
     return this.loanDetail(id);
+  }
+
+  // ── Reimbursement claims (P7, API D111) ──
+
+  private releaseClaims(runId: string): void {
+    for (const c of this.claimList.filter((x) => x.payroll_run_id === runId)) {
+      c.payroll_run_id = null;
+      c.slip_id = null;
+    }
+  }
+
+  private claimOut(c: StoredClaim, receipts = false): Claim {
+    const { status, slip_id, receipt_ids, ...rest } = c;
+    let state: ClaimState = status;
+    let paidOn = c.paid_on;
+    const slip = slip_id ? this.slips.get(slip_id) : undefined;
+    if (status === 'approved' && c.payroll_run_id) {
+      state = slip && (slip.paid_minor ?? 0) >= slip.net_minor ? 'paid' : 'in_payroll';
+      if (state === 'paid') paidOn = slip?.payments?.at(-1)?.paid_on ?? slip?.paid_on ?? null;
+    }
+    const run = c.payroll_run_id ? this.runs.find((r) => r.id === c.payroll_run_id) : undefined;
+    return {
+      ...rest,
+      state,
+      paid_on: paidOn,
+      run_period: run?.period ?? slip?.period ?? null,
+      receipt_count: receipt_ids.length,
+      ...(receipts ? { receipts: receipt_ids.map((id) => this.receiptOut(id)) } : {}),
+    };
+  }
+
+  private receiptOut(id: string) {
+    const f = this.claimFiles.get(id)!;
+    return { file_id: f.id, file_name: f.file_name, mime: f.mime, size_bytes: f.size_bytes };
+  }
+
+  private findClaim(id: string, mine = false): StoredClaim {
+    const c = this.claimList.find((x) => x.id === id && (!mine || x.employee_id === 'emp-9'));
+    if (!c) throw fail(404, 'not_found', 'Claim not found.');
+    return c;
+  }
+
+  claims(f: { state?: ClaimState | ''; employee_id?: string } = {}): Claim[] {
+    return this.claimList
+      .map((c) => this.claimOut(c))
+      .filter((c) => !f.state || c.state === f.state)
+      .filter((c) => !f.employee_id || c.employee_id === f.employee_id)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  claim(id: string): Claim {
+    return this.claimOut(this.findClaim(id), true);
+  }
+
+  myClaims(): Claim[] {
+    return this.claims({ employee_id: 'emp-9' });
+  }
+
+  myClaim(id: string): Claim {
+    return this.claimOut(this.findClaim(id, true), true);
+  }
+
+  registerReceipt(name: string, mime: string, size: number): ClaimFile {
+    if (!['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(mime))
+      throw fail(422, 'mime_not_allowed', 'Receipts are PDFs or images (JPG, PNG, WebP).');
+    if (size > 10 * 1024 * 1024) throw fail(422, 'too_large', 'Each receipt can be up to 10 MB.');
+    const f = { id: nid('rcpt'), file_name: name, mime, size_bytes: size };
+    this.claimFiles.set(f.id, f);
+    return f;
+  }
+
+  submitClaim(input: ClaimInput): Claim {
+    const bad = claimProblem(input, todayIso());
+    if (bad) throw fail(422, 'validation_failed', bad.message, bad.field);
+    const ids = [...new Set(input.receipts ?? [])];
+    if (ids.some((id) => !this.claimFiles.has(id)))
+      throw fail(422, 'validation_failed', 'A receipt wasn’t found; upload it again.', 'receipts');
+    const c: StoredClaim = {
+      id: nid('claim'),
+      employee_id: 'emp-9',
+      employee_name: STAFF[8][0],
+      employee_code: 'EMP-009',
+      category: input.category,
+      title: input.title.trim(),
+      expense_date: input.expense_date,
+      amount_minor: input.amount_minor,
+      note: input.note?.trim() || null,
+      status: 'submitted',
+      approved_minor: null,
+      pay_via: null,
+      decided_at: null,
+      decision_note: null,
+      payroll_run_id: null,
+      slip_id: null,
+      paid_on: null,
+      paid_mode: null,
+      payment_ref: null,
+      receipt_ids: ids,
+      created_at: new Date().toISOString(),
+    };
+    this.claimList.push(c);
+    return this.claimOut(c, true);
+  }
+
+  withdrawClaim(id: string): Claim {
+    const c = this.findClaim(id, true);
+    if (c.status !== 'submitted')
+      throw fail(409, 'invalid_status', 'Only a claim waiting for a decision can be withdrawn.');
+    c.status = 'cancelled';
+    return this.claimOut(c, true);
+  }
+
+  decideClaim(id: string, input: ClaimDecision): Claim {
+    const c = this.findClaim(id);
+    if (c.status !== 'submitted')
+      throw fail(409, 'invalid_status', 'Only a claim waiting for a decision can be changed.');
+    if (c.employee_id === 'emp-9') throw fail(403, 'own_claim', 'You can’t decide your own claim.');
+    const note = input.note?.trim() || null;
+    if (!input.approve && !note)
+      throw fail(422, 'validation_failed', 'Say why the claim is rejected.', 'note');
+    const amount = input.approved_minor ?? c.amount_minor;
+    if (input.approve && (amount <= 0 || amount > c.amount_minor))
+      throw fail(
+        422,
+        'validation_failed',
+        'You can’t approve more than was claimed.',
+        'approved_minor',
+      );
+    c.status = input.approve ? 'approved' : 'rejected';
+    c.approved_minor = input.approve ? amount : null;
+    c.pay_via = input.approve ? (input.pay_via ?? 'payroll') : null;
+    c.decision_note = note;
+    c.decided_at = new Date().toISOString();
+    return this.claimOut(c, true);
+  }
+
+  payClaim(id: string, input: ClaimPayment): Claim {
+    const c = this.findClaim(id);
+    if (c.status !== 'approved' || c.payroll_run_id)
+      throw fail(
+        409,
+        'not_payable',
+        'Only an approved claim that no payroll run carries can be paid from Accounts.',
+      );
+    if (input.paid_on > todayIso())
+      throw fail(422, 'validation_failed', 'The payment date can’t be in the future.', 'paid_on');
+    c.status = 'paid';
+    c.pay_via = 'accounts';
+    c.paid_on = input.paid_on;
+    c.paid_mode = input.mode;
+    c.payment_ref = input.reference?.trim() || null;
+    return this.claimOut(c, true);
+  }
+
+  receiptLink(id: string, fileId: string, mine: boolean): ReceiptLink {
+    const c = this.findClaim(id, mine);
+    if (!c.receipt_ids.includes(fileId)) throw fail(404, 'not_found', 'Receipt not found.');
+    return {
+      file_name: this.claimFiles.get(fileId)!.file_name,
+      url: '',
+      expires_at: new Date().toISOString(),
+    };
   }
 
   myLoans(): Loan[] {

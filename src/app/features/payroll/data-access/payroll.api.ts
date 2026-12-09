@@ -1,6 +1,6 @@
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, defer, delay, map, of, throwError } from 'rxjs';
+import { Observable, defer, delay, map, of, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../core/auth/auth.service';
 import { cleanParams, type ItemResponse, type ListParams } from '../../../core/http/api.models';
@@ -41,6 +41,13 @@ import type {
   SalaryRevisionInput,
   SalaryStructure,
   SalaryStructureInput,
+  Claim,
+  ClaimDecision,
+  ClaimFile,
+  ClaimInput,
+  ClaimPayment,
+  ClaimState,
+  ReceiptLink,
 } from './payroll.models';
 
 const silent = () => new HttpContext().set(SILENT_ERRORS, true);
@@ -379,6 +386,78 @@ export class PayrollApi {
 
   myLoans(): Observable<Loan[]> {
     return this.demo((d) => d.myLoans()) ?? this.req('GET', '/my/loans');
+  }
+
+  // ── Reimbursement claims (P7, D111) ──
+
+  claims(f: { state?: ClaimState | ''; employee_id?: string } = {}): Observable<Claim[]> {
+    return (
+      this.demo((d) => d.claims(f)) ??
+      this.req('GET', '/payroll/claims', undefined, {
+        state: f.state || undefined,
+        employee_id: f.employee_id,
+      } as ListParams)
+    );
+  }
+
+  claim(id: string): Observable<Claim> {
+    return this.demo((d) => d.claim(id)) ?? this.req('GET', `/payroll/claims/${id}`);
+  }
+
+  decideClaim(id: string, input: ClaimDecision): Observable<Claim> {
+    return (
+      this.demo((d) => d.decideClaim(id, input)) ??
+      this.req('POST', `/payroll/claims/${id}/decide`, input)
+    );
+  }
+
+  payClaim(id: string, input: ClaimPayment): Observable<Claim> {
+    return (
+      this.demo((d) => d.payClaim(id, input)) ??
+      this.req('POST', `/payroll/claims/${id}/pay`, input)
+    );
+  }
+
+  receiptLink(id: string, fileId: string, mine = false): Observable<ReceiptLink> {
+    const base = mine ? '/my/claims' : '/payroll/claims';
+    return (
+      this.demo((d) => d.receiptLink(id, fileId, mine)) ??
+      this.req('GET', `${base}/${id}/receipts/${fileId}`)
+    );
+  }
+
+  myClaims(): Observable<Claim[]> {
+    return this.demo((d) => d.myClaims()) ?? this.req('GET', '/my/claims');
+  }
+
+  myClaim(id: string): Observable<Claim> {
+    return this.demo((d) => d.myClaim(id)) ?? this.req('GET', `/my/claims/${id}`);
+  }
+
+  submitClaim(input: ClaimInput): Observable<Claim> {
+    return this.demo((d) => d.submitClaim(input)) ?? this.req('POST', '/my/claims', input);
+  }
+
+  withdrawClaim(id: string): Observable<Claim> {
+    return this.demo((d) => d.withdrawClaim(id)) ?? this.req('POST', `/my/claims/${id}/withdraw`);
+  }
+
+  /** Uploads a receipt straight to storage; it is attached when the claim is submitted. */
+  uploadReceipt(file: File): Observable<ClaimFile> {
+    const meta = { file_name: file.name, mime: file.type, size_bytes: file.size };
+    const demo = this.demo((d) => d.registerReceipt(meta.file_name, meta.mime, meta.size_bytes));
+    if (demo) return demo;
+    return this.req<{ file_id: string; url: string; headers?: Record<string, string> }>(
+      'POST',
+      '/my/claims/receipts',
+      meta,
+    ).pipe(
+      switchMap((t) =>
+        this.http
+          .put(t.url, file, { headers: t.headers })
+          .pipe(map(() => ({ id: t.file_id, ...meta }))),
+      ),
+    );
   }
 
   taxSlabs(year?: number): Observable<TaxTable> {

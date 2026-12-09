@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  claimProblem,
+  claimProgress,
+  type Claim,
   attendanceRulesProblem,
   arrearFor,
   arrearsLabel,
@@ -379,5 +382,43 @@ describe('payslips out (P6)', () => {
         no_email: [{ payslip_id: 'x', employee_name: 'A', employee_code: 'E' }],
       }),
     ).toBe('9 payslips emailed · 1 without an email address · 1 held');
+  });
+});
+
+describe('expense claims (P7)', () => {
+  const base = {
+    category: 'travel' as const,
+    title: 'Taxi',
+    expense_date: '2026-12-01',
+    amount_minor: 1000,
+  };
+  it('checks a new claim like the API', () => {
+    const today = '2026-12-09';
+    expect(claimProblem(base, today)).toBeNull();
+    expect(claimProblem({ ...base, title: '  ' }, today)?.field).toBe('title');
+    expect(claimProblem({ ...base, expense_date: '2026-12-10' }, today)?.message).toMatch(/future/);
+    expect(claimProblem({ ...base, expense_date: '2025-12-09' }, today)).toBeNull();
+    expect(claimProblem({ ...base, expense_date: '2025-12-08' }, today)?.message).toMatch(
+      /12 months/,
+    );
+    expect(claimProblem({ ...base, amount_minor: 0 }, today)?.field).toBe('amount_minor');
+    expect(claimProblem({ ...base, note: 'x'.repeat(501) }, today)?.field).toBe('note');
+  });
+
+  it('says where a claim stands', () => {
+    const c = {
+      state: 'in_payroll',
+      run_period: '2026-12',
+      pay_via: 'payroll',
+      paid_mode: null,
+    } as unknown as Claim;
+    expect(claimProgress(c)).toBe('On the December 2026 payroll; paid with that salary.');
+    expect(claimProgress({ ...c, state: 'paid' })).toBe('Paid with the December 2026 salary.');
+    expect(claimProgress({ ...c, state: 'paid', run_period: null, paid_mode: 'cash' })).toBe(
+      'Paid by Accounts (cash).',
+    );
+    expect(claimProgress({ ...c, state: 'approved', pay_via: 'accounts' })).toBe(
+      'Approved; Accounts will pay it.',
+    );
   });
 });
