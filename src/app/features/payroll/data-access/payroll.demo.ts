@@ -2,6 +2,18 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { addDays, todayIso } from '../../../shared/ui/date-picker/date-utils';
 import { fromMinor } from '../../../shared/utils/money';
 import {
+  arrearFor,
+  arrearsLabel,
+  incrementProblem,
+  NIL_COMPONENT,
+  periodLabel,
+  raiseAmount,
+  regularEarnings,
+  type ArrearMonth,
+  type Increment,
+  type IncrementInput,
+  type IncrementPreview,
+  type IncrementRow,
   contribute,
   schemeProblem,
   type Contribution,
@@ -171,6 +183,7 @@ export class PayrollDemoBackend {
   private slabs = new Map<number, TaxSlab[]>();
   private rules: AttendanceRules = { ...DEFAULT_ATTENDANCE_RULES };
   private schemeList: Scheme[] = [];
+  private incrementList: Increment[] = [];
   private schemeMemberList: {
     scheme_id: string;
     employee_id: string;
@@ -579,6 +592,24 @@ export class PayrollDemoBackend {
           if (r.overtime_taxable) extraTaxable += ot;
         }
       }
+      // Arrears for earlier approved months on an older salary (D108): owed → an earning taxed in full.
+      const months = this.slipArrears(run, id);
+      const arTotal = months.reduce((a, m) => a + m.amount_minor, 0);
+      const arTax = months.reduce((a, m) => a + m.taxable_minor, 0);
+      const arLabel = (prefix: string) =>
+        arrearsLabel(prefix, months[0].period, months[months.length - 1].period);
+      if (arTotal > 0) {
+        lines.push({
+          component_id: NIL_COMPONENT,
+          code: 'ARREARS',
+          name: arLabel('Arrears'),
+          kind: 'earning',
+          is_taxable: arTax > 0,
+          amount_minor: arTotal,
+        });
+        extra += arTotal;
+        extraTaxable += Math.max(0, arTax);
+      }
       // Scheme shares on earned pay (D107); deductible employee shares lower taxable pay.
       const contribs = this.slipSchemes(id, lines);
       const deductible = contribs
@@ -604,6 +635,24 @@ export class PayrollDemoBackend {
       const slabs = this.slabs.get(fiscalYearOf(`${run.period}-01`, this.fyStart)) ?? [];
       if (slabs.length) take('TAX', 'Income tax', monthlyTax(slabs, taxable));
       for (const c of contribs) c.employee_minor = take(`SC_${c.code}`, c.name, c.employee_minor);
+      let settle: ArrearMonth[] = months;
+      if (arTotal < 0) {
+        // Overpaid earlier: recovered as far as pay allows, oldest month first.
+        let budget =
+          take('ARREARS_REC', arLabel('Overpaid earlier'), -arTotal) +
+          months.filter((m) => m.amount_minor > 0).reduce((a, m) => a + m.amount_minor, 0);
+        settle = months.filter((m) => m.amount_minor > 0);
+        for (const m of months.filter((x) => x.amount_minor < 0)) {
+          const got = Math.min(-m.amount_minor, budget);
+          if (got <= 0) break;
+          settle.push({
+            period: m.period,
+            amount_minor: -got,
+            taxable_minor: -Math.round((-m.taxable_minor * got) / -m.amount_minor),
+          });
+          budget -= got;
+        }
+      }
       for (const a of oneTime.filter((x) => x.kind === 'deduction')) {
         const amt = take(`OT_D_${a.category.toUpperCase()}`, a.label, a.amount_minor);
         if (amt) lines[lines.length - 1].ref_id = a.id;
@@ -658,6 +707,7 @@ export class PayrollDemoBackend {
         paid_on: null,
         contributions: contribs.filter((c) => c.employee_minor || c.employer_minor),
         employer_minor: contribs.reduce((a, c) => a + c.employer_minor, 0),
+        arrears: settle.filter((m) => m.amount_minor),
       };
       this.slips.set(slip.id, slip);
       const {
@@ -673,6 +723,7 @@ export class PayrollDemoBackend {
         paid_on: _po,
         contributions: _c,
         employer_minor: _e,
+        arrears: _ar,
         ...row
       } = slip;
       run.payslips.push(row);
@@ -705,6 +756,190 @@ export class PayrollDemoBackend {
     );
   }
 
+  // ── Arrears and increments (P4, API D108) ──
+
+  /** Earlier approved months (up to 12 back) whose salary has since changed, as the API works them out. */
+  private slipArrears(run: PayrollRun, employeeId: string): ArrearMonth[] {
+    const from = shiftMonth(run.period, -12);
+    const paid = new Map<string, SalaryLine[]>();
+    for (const sl of this.slips.values()) {
+      if (sl.employee_id !== employeeId || sl.period < from || sl.period >= run.period) continue;
+      if (!['approved', 'paid', 'locked'].includes(sl.run_status)) continue;
+      paid.set(sl.period, [...(paid.get(sl.period) ?? []), ...sl.lines]);
+    }
+    const out: ArrearMonth[] = [];
+    for (const [period, lines] of [...paid].sort(([a], [b]) => a.localeCompare(b))) {
+      const rev = this.revisionOn(employeeId, addDays(`${shiftMonth(period, 1)}-01`, -1));
+      const due = rev ? regularEarnings(rev.lines) : { earn: 0, taxable: 0 };
+      let settled = 0;
+      let settledTax = 0;
+      for (const sl of this.slips.values()) {
+        if (sl.employee_id !== employeeId || sl.payroll_run_id === run.id) continue;
+        for (const a of sl.arrears ?? []) {
+          if (a.period !== period) continue;
+          settled += a.amount_minor;
+          settledTax += a.taxable_minor;
+        }
+      }
+      const r = arrearFor(lines, due.earn, due.taxable, settled, settledTax);
+      if (r.amount) out.push({ period, amount_minor: r.amount, taxable_minor: r.taxable });
+    }
+    return out;
+  }
+
+  private static readonly DEPTS = [
+    { id: 'dep-acad', name: 'Academics' },
+    { id: 'dep-sci', name: 'Science' },
+    { id: 'dep-admin', name: 'Administration' },
+  ];
+
+  private deptOf(designation: string): string {
+    if (['Teacher', 'Senior Teacher', 'Coordinator'].includes(designation)) return 'dep-acad';
+    return designation === 'Lab Assistant' ? 'dep-sci' : 'dep-admin';
+  }
+
+  private desId(name: string): string {
+    return `des-${name.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+  }
+
+  departments(): { id: string; name: string }[] {
+    return PayrollDemoBackend.DEPTS;
+  }
+
+  designations(): { id: string; name: string }[] {
+    return [...new Set(STAFF.map(([, d]) => d))]
+      .sort()
+      .map((name) => ({ id: this.desId(name), name }));
+  }
+
+  private incrementRows(input: IncrementInput) {
+    const p = incrementProblem(input);
+    if (p) throw fail(422, 'validation_failed', p.message, p.field);
+    const rows: (IncrementRow & { amounts?: Record<string, number>; structure_id?: string })[] = [];
+    STAFF.forEach(([full_name, designation_name], i) => {
+      const id = `emp-${i + 1}`;
+      const latest = this.latest(id);
+      if (
+        input.department_ids?.length &&
+        !input.department_ids.includes(this.deptOf(designation_name))
+      )
+        return;
+      if (
+        input.designation_ids?.length &&
+        !input.designation_ids.includes(this.desId(designation_name))
+      )
+        return;
+      if (input.structure_ids?.length && !input.structure_ids.includes(latest?.structure_id ?? ''))
+        return;
+      if (input.employee_ids?.length && !input.employee_ids.includes(id)) return;
+      const row: IncrementRow & { amounts?: Record<string, number>; structure_id?: string } = {
+        employee_id: id,
+        full_name,
+        employee_code: `EMP-${String(i + 1).padStart(3, '0')}`,
+        branch_name: 'Main Campus',
+        department_name:
+          PayrollDemoBackend.DEPTS.find((d) => d.id === this.deptOf(designation_name))?.name ?? '',
+        designation_name,
+        structure_name: latest?.structure_name ?? '',
+        current_from: latest?.effective_from ?? null,
+        gross_before_minor: latest?.gross_minor ?? 0,
+        gross_after_minor: latest?.gross_minor ?? 0,
+        skip: null,
+      };
+      if (!latest) row.skip = 'no_salary';
+      else if (input.effective_from <= latest.effective_from) row.skip = 'not_after_latest';
+      else if (input.effective_from < '2023-08-01') row.skip = 'before_joining';
+      else {
+        const st = this.structure(latest.structure_id);
+        const amounts = { ...latest.amounts };
+        for (const l of latest.lines) {
+          const c = this.components.find((x) => x.id === l.component_id);
+          if (!c || c.kind === 'deduction' || c.calc === 'percent_of_basic') continue;
+          if (c.is_basic || (input.target === 'earnings' && input.mode === 'percent'))
+            amounts[c.id] = raiseAmount(input, l.amount_minor);
+        }
+        const b = computeSalary(this.components, st, amounts);
+        if (!st.is_active) row.skip = 'structure_inactive';
+        else if (!isBreakdown(b)) row.skip = b.error;
+        else if (b.gross_minor === latest.gross_minor) row.skip = 'no_change';
+        else {
+          row.gross_after_minor = b.gross_minor;
+          row.amounts = amounts;
+          row.structure_id = st.id;
+        }
+      }
+      rows.push(row);
+    });
+    return rows;
+  }
+
+  previewIncrement(input: IncrementInput): IncrementPreview {
+    const rows = this.incrementRows(input);
+    const ok = rows.filter((r) => !r.skip);
+    const eff = input.effective_from.slice(0, 7);
+    const latestPaid = [...this.slips.values()]
+      .filter(
+        (sl) =>
+          ok.some((r) => r.employee_id === sl.employee_id) &&
+          ['approved', 'paid', 'locked'].includes(sl.run_status),
+      )
+      .reduce((a, sl) => (sl.period > a ? sl.period : a), '');
+    let arrears = 0;
+    if (latestPaid >= eff) {
+      const [y1, m1] = eff.split('-').map(Number);
+      const [y2, m2] = latestPaid.split('-').map(Number);
+      arrears = (y2 - y1) * 12 + (m2 - m1) + 1;
+    }
+    return {
+      rows: rows.map(({ amounts: _a, structure_id: _s, ...r }) => r),
+      employees: ok.length,
+      skipped: rows.length - ok.length,
+      gross_before_minor: ok.reduce((a, r) => a + r.gross_before_minor, 0),
+      gross_after_minor: ok.reduce((a, r) => a + r.gross_after_minor, 0),
+      arrears_months: arrears,
+    };
+  }
+
+  applyIncrement(input: IncrementInput): Increment {
+    const rows = this.incrementRows(input).filter((r) => !r.skip);
+    if (!rows.length)
+      throw fail(422, 'nothing_to_apply', 'No one in this selection can take the increment.');
+    const [y, m, d] = input.effective_from.split('-');
+    const label =
+      input.label.trim() ||
+      `Increment from ${Number(d)} ${periodLabel(`${y}-${m}`).split(' ')[0]} ${y}`;
+    for (const r of rows)
+      this.add(r.employee_id, r.structure_id!, input.effective_from, r.amounts!, label);
+    const inc: Increment = {
+      id: nid('inc'),
+      label,
+      effective_from: input.effective_from,
+      mode: input.mode,
+      target: input.target,
+      rate_bp: input.rate_bp,
+      amount_minor: input.amount_minor,
+      round_to_minor: input.round_to_minor,
+      filters: {},
+      employees: rows.length,
+      live: rows.length,
+      gross_before_minor: rows.reduce((a, r) => a + r.gross_before_minor, 0),
+      gross_after_minor: rows.reduce((a, r) => a + r.gross_after_minor, 0),
+      created_by_name: 'Sana Malik',
+      created_at: new Date().toISOString(),
+    };
+    this.incrementList.unshift(inc);
+    return inc;
+  }
+
+  increments(): Increment[] {
+    return this.incrementList.map((i) => ({
+      ...i,
+      live: this.revisions.filter(
+        (r) => r.reason === i.label && r.effective_from === i.effective_from,
+      ).length,
+    }));
+  }
+
   // ── Schemes (P3, API D107) ──
 
   /** Earned basic and regular gross on a slip's lines, then every scheme the employee belongs to. */
@@ -714,7 +949,12 @@ export class PayrollDemoBackend {
     let gross = 0;
     let docked = 0;
     for (const l of lines) {
-      if (l.kind !== 'deduction' && !l.code.startsWith('OT_') && l.code !== 'OVERTIME') {
+      if (
+        l.kind !== 'deduction' &&
+        !l.code.startsWith('OT_') &&
+        l.code !== 'OVERTIME' &&
+        l.code !== 'ARREARS'
+      ) {
         gross += l.amount_minor;
         if (basicIds.has(l.component_id)) basic += l.amount_minor;
       } else if (['UNPAID', 'ABSENT', 'LATE', 'EARLY'].includes(l.code)) docked += l.amount_minor;

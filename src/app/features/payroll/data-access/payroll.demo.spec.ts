@@ -281,4 +281,52 @@ describe('PayrollDemoBackend runs', () => {
     expect(() => d.deleteScheme(pf.id)).toThrow();
     expect(d.schemes().find((x) => x.id === ins.id)!.member_count).toBe(1);
   });
+
+  it('applies a backdated increment and pays arrears on the next run (P4)', () => {
+    const d = new PayrollDemoBackend();
+    const twoBack = new Date();
+    twoBack.setDate(1);
+    twoBack.setMonth(twoBack.getMonth() - 2);
+    const from = `${twoBack.getFullYear()}-${String(twoBack.getMonth() + 1).padStart(2, '0')}-01`;
+    const input = {
+      label: 'Annual 10%',
+      effective_from: from,
+      mode: 'percent' as const,
+      target: 'basic' as const,
+      rate_bp: 1000,
+      amount_minor: null,
+      round_to_minor: 100,
+      designation_ids: [] as string[],
+    };
+    const pv = d.previewIncrement(input);
+    expect(pv.employees).toBe(12);
+    expect(pv.rows.filter((r) => r.skip).map((r) => r.skip)).toEqual(['no_salary', 'no_salary']);
+    expect(pv.arrears_months).toBe(2);
+    const teachers = d.previewIncrement({
+      ...input,
+      designation_ids: [d.designations().find((x) => x.name === 'Principal')!.id],
+    });
+    expect(teachers.rows.map((r) => r.full_name)).toEqual(['Sana Malik']);
+    const ayesha = pv.rows.find((r) => r.employee_id === 'emp-1')!;
+    const inc = d.applyIncrement(input);
+    expect(inc.employees).toBe(12);
+    expect(d.increments()[0].live).toBe(12);
+    expect(() => d.applyIncrement(input)).toThrow();
+
+    const run = d.createRun('b-main', thisMonth);
+    const slip = d.payslip(run.id, run.payslips.find((p) => p.employee_id === 'emp-1')!.id);
+    const ar = slip.lines.find((l) => l.code === 'ARREARS')!;
+    const diff = ayesha.gross_after_minor - ayesha.gross_before_minor;
+    expect(ar.amount_minor).toBe(2 * diff);
+    expect(slip.arrears!.map((a) => a.amount_minor)).toEqual([diff, diff]);
+    // Recomputing doesn't pay twice.
+    d.recompute(run.id);
+    const again = d.payslip(
+      run.id,
+      d.getRun(run.id).payslips.find((p) => p.employee_id === 'emp-1')!.id,
+    );
+    expect(again.lines.filter((l) => l.code === 'ARREARS').map((l) => l.amount_minor)).toEqual([
+      2 * diff,
+    ]);
+  });
 });

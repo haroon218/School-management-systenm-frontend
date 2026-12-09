@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   attendanceRulesProblem,
+  arrearFor,
+  arrearsLabel,
+  incrementProblem,
+  incrementRuleLabel,
+  NIL_COMPONENT,
+  raiseAmount,
   contribute,
   schemeProblem,
   SCHEME_TEMPLATES,
@@ -231,5 +237,69 @@ describe('schemes (P3)', () => {
       'employee_calc',
     );
     expect(schemeProblem({ ...pf, category: 'gratuity' })?.field).toBe('employee_calc');
+  });
+});
+
+describe('increments and arrears (P4)', () => {
+  const base = {
+    label: '',
+    effective_from: '2026-07-01',
+    mode: 'percent' as const,
+    target: 'basic' as const,
+    rate_bp: 1000,
+    amount_minor: null,
+    round_to_minor: 0,
+  };
+
+  it('raises amounts like the API', () => {
+    expect(raiseAmount(base, 10_000_000)).toBe(11_000_000);
+    expect(raiseAmount({ ...base, rate_bp: 750, round_to_minor: 100_000 }, 10_000_000)).toBe(
+      10_800_000,
+    );
+    expect(raiseAmount({ ...base, mode: 'fixed', rate_bp: null, amount_minor: 500_000 }, 100)).toBe(
+      500_100,
+    );
+    expect(raiseAmount({ ...base, rate_bp: -333 }, 1_000)).toBe(967);
+    expect(raiseAmount({ ...base, mode: 'fixed', amount_minor: -5_000 }, 1_000)).toBe(0);
+  });
+
+  it('checks and describes increments', () => {
+    expect(incrementProblem(base)).toBeNull();
+    expect(incrementProblem({ ...base, effective_from: '' })?.field).toBe('effective_from');
+    expect(incrementProblem({ ...base, rate_bp: null })?.field).toBe('rate_bp');
+    expect(incrementProblem({ ...base, rate_bp: 30000 })?.field).toBe('rate_bp');
+    expect(
+      incrementProblem({ ...base, mode: 'fixed', target: 'earnings', amount_minor: 5 })?.field,
+    ).toBe('target');
+    const m = (x: number) => `Rs ${x / 100}`;
+    expect(incrementRuleLabel(base, m)).toBe(`+${percentLabel(1000)} on basic`);
+    expect(incrementRuleLabel({ ...base, mode: 'fixed', amount_minor: -50000 }, m)).toBe(
+      '−Rs 500 on basic',
+    );
+  });
+
+  it('works out a month of arrears, scaled by docking and less what was settled', () => {
+    const line = (code: string, amount: number, kind: 'earning' | 'deduction' = 'earning') => ({
+      component_id: code === 'BASIC' || code === 'HRA' ? `pc-${code}` : NIL_COMPONENT,
+      code,
+      name: code,
+      kind,
+      is_taxable: code === 'BASIC',
+      amount_minor: amount,
+    });
+    const paid = [line('BASIC', 100_000), line('HRA', 45_000), line('OT_E_BONUS', 5_000)];
+    // Due 159,500 (110,000 basic + 49,500 HRA): 14,500 more, taxable 10,000.
+    expect(arrearFor(paid, 159_500, 110_000)).toEqual({ amount: 14_500, taxable: 10_000 });
+    expect(arrearFor(paid, 159_500, 110_000, 14_500, 10_000)).toEqual({ amount: 0, taxable: 0 });
+    // Three of thirty days docked: the month's difference × 27/30.
+    const docked = [...paid, line('UNPAID', 14_500, 'deduction')];
+    expect(arrearFor(docked, 159_500, 110_000).amount).toBe(13_050);
+    // Salary lowered: negative.
+    expect(arrearFor(paid, 140_000, 95_000).amount).toBe(-5_000);
+    expect(arrearsLabel('Arrears', '2026-03', '2026-03')).toBe('Arrears (March 2026)');
+    expect(arrearsLabel('Arrears', '2026-03', '2026-05')).toBe('Arrears (March – May 2026)');
+    expect(arrearsLabel('Arrears', '2025-12', '2026-01')).toBe(
+      'Arrears (December 2025 – January 2026)',
+    );
   });
 });

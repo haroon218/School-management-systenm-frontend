@@ -321,6 +321,14 @@ export interface Payslip extends PayslipRow {
   /** Scheme contributions (D107); employee shares are also SC_ deduction lines. */
   contributions?: Contribution[];
   employer_minor?: number;
+  /** Earlier months settled here (D108); negative = recovered. The total is the ARREARS / ARREARS_REC line. */
+  arrears?: ArrearMonth[];
+}
+
+export interface ArrearMonth {
+  period: string;
+  amount_minor: number;
+  taxable_minor: number;
 }
 
 export interface MyPayslip {
@@ -1109,4 +1117,181 @@ export function schemeProblem(s: SchemeInput): { field: string; message: string 
       return { field: f, message: 'Leave it empty for no limit, or enter an amount above zero.' };
   }
   return null;
+}
+
+// ── Increments and arrears (P4, D108) ──
+
+export const NIL_COMPONENT = '00000000-0000-0000-0000-000000000000';
+
+export interface IncrementInput {
+  label: string;
+  effective_from: string;
+  mode: 'percent' | 'fixed';
+  /** earnings: every fixed earning (percent only); percent-of-basic lines follow basic anyway. */
+  target: 'basic' | 'earnings';
+  rate_bp: number | null;
+  amount_minor: number | null;
+  round_to_minor: number;
+  branch_id?: string | null;
+  department_ids?: string[];
+  designation_ids?: string[];
+  /** Salary structures act as pay grades. */
+  structure_ids?: string[];
+  employment_types?: string[];
+  employee_ids?: string[];
+}
+
+export type IncrementSkip =
+  | 'no_salary'
+  | 'not_after_latest'
+  | 'before_joining'
+  | 'after_exit'
+  | 'structure_inactive'
+  | 'no_change'
+  | string;
+
+export interface IncrementRow {
+  employee_id: string;
+  full_name: string;
+  employee_code: string;
+  branch_name: string;
+  department_name: string;
+  designation_name: string;
+  structure_name: string;
+  current_from: string | null;
+  gross_before_minor: number;
+  gross_after_minor: number;
+  skip: IncrementSkip | null;
+}
+
+export interface IncrementPreview {
+  rows: IncrementRow[];
+  employees: number;
+  skipped: number;
+  gross_before_minor: number;
+  gross_after_minor: number;
+  /** Months from the effective date already approved on the old salary (paid as arrears next run). */
+  arrears_months: number;
+}
+
+export interface Increment {
+  id: string;
+  label: string;
+  effective_from: string;
+  mode: 'percent' | 'fixed';
+  target: 'basic' | 'earnings';
+  rate_bp: number | null;
+  amount_minor: number | null;
+  round_to_minor: number;
+  filters: Record<string, unknown>;
+  employees: number;
+  /** Revisions of the batch still on record (some may have been deleted one by one). */
+  live: number;
+  gross_before_minor: number;
+  gross_after_minor: number;
+  created_by_name: string;
+  created_at: string;
+}
+
+export const INCREMENT_SKIP_LABEL: Record<string, string> = {
+  no_salary: 'No salary yet',
+  not_after_latest: 'Has a revision on or after this date',
+  before_joining: 'Joins after this date',
+  after_exit: 'Leaves before this date',
+  structure_inactive: 'Structure not in use',
+  no_change: 'No change',
+};
+
+export const INCREMENT_ERRORS: Record<string, string> = {
+  nothing_to_apply: 'No one in this selection can take the increment.',
+  too_many_staff: 'Narrow the selection to at most 2000 staff at a time.',
+};
+
+/** "10% of basic", "+Rs 5,000 on basic", "−5% of all earnings". */
+export function incrementRuleLabel(
+  i: Pick<IncrementInput, 'mode' | 'target' | 'rate_bp' | 'amount_minor'>,
+  money: (minor: number) => string,
+): string {
+  const on = i.target === 'basic' ? 'basic' : 'every fixed earning';
+  if (i.mode === 'fixed') {
+    const v = i.amount_minor ?? 0;
+    return `${v < 0 ? '−' : '+'}${money(Math.abs(v))} on basic`;
+  }
+  const bp = i.rate_bp ?? 0;
+  return `${bp < 0 ? '−' : '+'}${percentLabel(Math.abs(bp))} on ${on}`;
+}
+
+/** Signed a × b ÷ c, rounded half away from zero. */
+function mulDiv(a: number, b: number, c: number): number {
+  if (c <= 0) return 0;
+  const n = BigInt(Math.abs(a)) * BigInt(Math.abs(b));
+  const q = Number((n + BigInt(Math.floor(c / 2))) / BigInt(c));
+  return a < 0 !== b < 0 && q ? -q : q;
+}
+
+/** One amount raised by the rule, like the API: percent or fixed, then rounded half-up to `roundTo`, never < 0. */
+export function raiseAmount(
+  i: Pick<IncrementInput, 'mode' | 'rate_bp' | 'amount_minor' | 'round_to_minor'>,
+  v: number,
+): number {
+  let out = i.mode === 'fixed' ? v + (i.amount_minor ?? 0) : v + mulDiv(v, i.rate_bp ?? 0, 10000);
+  const unit = i.round_to_minor;
+  if (unit > 1) out = Math.floor((out + Math.floor(unit / 2)) / unit) * unit;
+  return Math.max(0, out);
+}
+
+/** A field and message for the first problem in an increment, or null. */
+export function incrementProblem(i: IncrementInput): { field: string; message: string } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(i.effective_from))
+    return { field: 'effective_from', message: 'Choose the date it takes effect.' };
+  if (i.mode === 'percent') {
+    if (!i.rate_bp) return { field: 'rate_bp', message: 'Enter the percentage.' };
+    if (i.rate_bp < -5000 || i.rate_bp > 20000)
+      return { field: 'rate_bp', message: 'Use −50% to 200%.' };
+  } else {
+    if (i.target !== 'basic')
+      return { field: 'target', message: 'A fixed amount is added to basic pay.' };
+    if (!i.amount_minor) return { field: 'amount_minor', message: 'Enter the amount to add.' };
+  }
+  return null;
+}
+
+/** Salary-component earnings on a payslip (not one-time pay, overtime or arrears) and their taxable part. */
+export function regularEarnings(lines: SalaryLine[]): { earn: number; taxable: number } {
+  let earn = 0;
+  let taxable = 0;
+  for (const l of lines) {
+    if (l.kind === 'deduction' || l.component_id === NIL_COMPONENT) continue;
+    earn += l.amount_minor;
+    if (l.is_taxable) taxable += l.amount_minor;
+  }
+  return { earn, taxable };
+}
+
+/** What an approved month still owes on today's salary (negative: overpaid), as the API works it out (D108). */
+export function arrearFor(
+  paid: SalaryLine[],
+  dueEarn: number,
+  dueTax: number,
+  settled = 0,
+  settledTax = 0,
+): { amount: number; taxable: number } {
+  const { earn, taxable } = regularEarnings(paid);
+  if (!earn) return { amount: 0, taxable: 0 };
+  const dock = paid
+    .filter((l) => l.kind === 'deduction' && ['UNPAID', 'ABSENT', 'LATE', 'EARLY'].includes(l.code))
+    .reduce((a, l) => a + l.amount_minor, 0);
+  const kept = Math.max(0, earn - dock);
+  return {
+    amount: mulDiv(dueEarn - earn, kept, earn) - settled,
+    taxable: mulDiv(dueTax - taxable, kept, earn) - settledTax,
+  };
+}
+
+/** "Arrears (March 2026)", "Arrears (March – May 2026)". */
+export function arrearsLabel(prefix: string, from: string, to: string): string {
+  if (from === to) return `${prefix} (${periodLabel(from)})`;
+  if (from.slice(0, 4) === to.slice(0, 4))
+    return `${prefix} (${periodLabel(from).split(' ')[0]} – ${periodLabel(to)})`;
+  return `${prefix} (${periodLabel(from)} – ${periodLabel(to)})`;
 }

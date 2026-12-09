@@ -7,6 +7,9 @@ import { cleanParams, type ItemResponse, type ListParams } from '../../../core/h
 import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import { PayrollDemoBackend } from './payroll.demo';
 import type {
+  Increment,
+  IncrementInput,
+  IncrementPreview,
   ContributionReport,
   Scheme,
   SchemeInput,
@@ -381,6 +384,32 @@ export class PayrollApi {
       responseType: 'blob',
       context: silent(),
     });
+  }
+
+  /** Departments and designations for increment filters (GET /departments, /designations). */
+  departments(): Observable<{ id: string; name: string }[]> {
+    return this.demo((d) => d.departments()) ?? this.req('GET', '/departments');
+  }
+
+  designations(): Observable<{ id: string; name: string }[]> {
+    return this.demo((d) => d.designations()) ?? this.req('GET', '/designations');
+  }
+
+  increments(): Observable<Increment[]> {
+    return this.demo((d) => d.increments()) ?? this.req('GET', '/payroll/increments');
+  }
+
+  previewIncrement(input: IncrementInput): Observable<IncrementPreview> {
+    return (
+      this.demo((d) => d.previewIncrement(input)) ??
+      this.req('POST', '/payroll/increments/preview', input)
+    );
+  }
+
+  applyIncrement(input: IncrementInput): Observable<Increment> {
+    return (
+      this.demo((d) => d.applyIncrement(input)) ?? this.req('POST', '/payroll/increments', input)
+    );
   }
 
   attendanceRules(): Observable<AttendanceRules> {

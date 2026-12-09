@@ -133,6 +133,27 @@ export interface PayslipDrawerData {
           <span class="font-medium">Net pay</span>
           <span class="text-lg font-semibold tabular-nums">{{ s.net_minor | money }}</span>
         </p>
+        @if (s.arrears?.length) {
+          <section aria-label="Arrears" class="mt-4 rounded-md border border-border">
+            <h3 class="border-b border-border px-3 py-2 text-sm font-medium text-fg">
+              Arrears for earlier months
+            </h3>
+            <ul class="divide-y divide-border text-sm">
+              @for (a of s.arrears; track a.period) {
+                <li class="flex justify-between gap-3 px-3 py-1.5">
+                  <span class="text-fg">{{ periodLabel(a.period) }}</span>
+                  <span class="tabular-nums" [class.text-danger]="a.amount_minor < 0">
+                    {{ a.amount_minor < 0 ? '−' : '+' }}{{ abs(a.amount_minor) | money }}
+                  </span>
+                </li>
+              }
+            </ul>
+            <p class="border-t border-border px-3 py-2 text-xs text-fg-muted">
+              A salary change was dated back into months already paid; the difference is settled
+              here.
+            </p>
+          </section>
+        }
         @if (s.contributions?.length) {
           <section aria-label="Schemes" class="mt-4 rounded-md border border-border">
             <h3 class="border-b border-border px-3 py-2 text-sm font-medium text-fg">Schemes</h3>
@@ -193,6 +214,7 @@ export class PayslipDrawer {
   protected readonly mode = PAY_MODE_LABEL;
   protected readonly percentLabel = percentLabel;
   protected readonly periodLabel = periodLabel;
+  protected readonly abs = Math.abs;
   protected readonly daysText = daysText;
   protected readonly slip = signal<Payslip | null>(null);
   protected readonly error = signal<string | null>(null);

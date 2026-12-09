@@ -391,3 +391,50 @@ test('schemes: provident fund on payslips, members and the contributions report'
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('Switch it off instead of deleting it.')).toBeVisible();
 });
+
+test('increments: backdated raise with preview, then arrears on the next run', async ({ page }) => {
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const back = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+  const fromText = `01/${String(back.getMonth() + 1).padStart(2, '0')}/${back.getFullYear()}`;
+  await loginDemo(page);
+  await openSection(page, 'Payroll');
+  await page.getByRole('link', { name: 'Increments' }).click();
+  await expect(page.getByText('No increments yet')).toBeVisible();
+  await page.getByRole('link', { name: 'New increment' }).click();
+  await expect(page.getByRole('heading', { name: 'New increment', level: 1 })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await expect(page.getByText('Choose the date it takes effect.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Annual increment');
+  const from = page.getByRole('textbox', { name: 'Takes effect from' });
+  await from.fill(fromText);
+  await from.press('Enter');
+  await page.getByRole('textbox', { name: 'Percentage' }).fill('10');
+  await page.getByRole('combobox', { name: 'Round new amounts to' }).selectOption('Nearest 1');
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await expect(page.getByTestId('arrears-note')).toContainText('2 months already paid');
+  await expect(page.getByRole('row', { name: /Imtiaz Ali/ })).toContainText('No salary yet');
+  await expect(page.getByRole('button', { name: 'Apply to 12 staff' })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Include Sana Malik' }).uncheck();
+  await page.getByRole('button', { name: 'Apply to 11 staff' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByText('Increment applied to 11 staff')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Annual increment/ })).toContainText('11');
+
+  await page.getByRole('link', { name: 'Runs' }).click();
+  await page.getByRole('button', { name: 'New run' }).click();
+  const run = page.getByRole('dialog');
+  await run.getByRole('combobox', { name: 'Month' }).selectOption(thisMonth);
+  await run.getByRole('button', { name: 'Create and compute' }).click();
+  await expect(page.getByTestId('run-status')).toHaveText('Computed');
+  await page.getByRole('row', { name: /Ayesha Khan/ }).click();
+  const slip = page.getByRole('dialog');
+  await expect(slip.getByRole('region', { name: 'Earnings' })).toContainText('Arrears (');
+  await expect(slip.getByRole('region', { name: 'Arrears' }).getByRole('listitem')).toHaveCount(2);
+  await slip.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await page.getByRole('row', { name: /Sana Malik/ }).click();
+  await expect(
+    page.getByRole('dialog').getByRole('region', { name: 'Earnings' }),
+  ).not.toContainText('Arrears');
+});
