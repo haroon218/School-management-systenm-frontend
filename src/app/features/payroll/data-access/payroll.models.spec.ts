@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   attendanceRulesProblem,
+  contribute,
+  schemeProblem,
+  SCHEME_TEMPLATES,
+  shareLabel,
   computeSalary,
   DEFAULT_ATTENDANCE_RULES,
   dockedHalves,
@@ -194,5 +198,38 @@ describe('attendance rules (P2)', () => {
     expect(
       attendanceRulesProblem({ ...DEFAULT_ATTENDANCE_RULES, overtime_multiplier_bp: 5000 })?.field,
     ).toBe('overtime_multiplier_bp');
+  });
+});
+
+describe('schemes (P3)', () => {
+  const pf = SCHEME_TEMPLATES.find((t) => t.input.code === 'PF')!.input;
+
+  it('works out shares with a ceiling and caps', () => {
+    expect(contribute(pf, 80_000_00)).toEqual({
+      base: 80_000_00,
+      employee: 8_000_00,
+      employer: 8_000_00,
+    });
+    const capped = { ...pf, base_ceiling_minor: 50_000_00, employer_cap_minor: 3_000_00 };
+    expect(contribute(capped, 80_000_00)).toEqual({
+      base: 50_000_00,
+      employee: 5_000_00,
+      employer: 3_000_00,
+    });
+    const fixed = { ...pf, employee_calc: 'fixed' as const, employee_fixed_minor: 370_00 };
+    expect(contribute(fixed, 0).employee).toBe(370_00);
+  });
+
+  it('labels and checks schemes', () => {
+    const m = (x: number) => `Rs ${x / 100}`;
+    expect(shareLabel('percent', 1000, null, 'basic', m)).toBe(`${percentLabel(1000)} of basic`);
+    expect(shareLabel('fixed', null, 37000, 'basic', m)).toBe('Rs 370');
+    expect(shareLabel('none', null, null, 'basic', m)).toBe('—');
+    expect(schemeProblem(pf)).toBeNull();
+    expect(schemeProblem({ ...pf, code: 'p f' })?.field).toBe('code');
+    expect(schemeProblem({ ...pf, employee_calc: 'none', employer_calc: 'none' })?.field).toBe(
+      'employee_calc',
+    );
+    expect(schemeProblem({ ...pf, category: 'gratuity' })?.field).toBe('employee_calc');
   });
 });

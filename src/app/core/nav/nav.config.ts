@@ -767,6 +767,7 @@ export const MODULE_PAGES: Readonly<Record<string, readonly NavPage[]>> = {
     },
     { label: 'Tax', link: '/payroll/tax', permissions: PAY_ANY },
     { label: 'Attendance rules', link: '/payroll/attendance-rules', permissions: PAY_ANY },
+    { label: 'Schemes', link: '/payroll/schemes', permissions: PAY_ANY },
     { label: 'Structures', link: '/payroll/structures', permissions: PAY_ANY },
     { label: 'Components', link: '/payroll/components', permissions: PAY_ANY },
     { label: 'My payslips', link: '/payroll/my', permissions: ['payroll.payslip.own'] },

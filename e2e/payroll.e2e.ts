@@ -313,3 +313,81 @@ test('attendance rules: lates, early leaving and overtime reach the payslip', as
   await expect(slip).toContainText('Early leaving (2 → half a day)');
   await expect(slip.getByRole('region', { name: 'Earnings' })).toContainText('Overtime (6 h)');
 });
+
+test('schemes: provident fund on payslips, members and the contributions report', async ({
+  page,
+}) => {
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  await loginDemo(page);
+  await openSection(page, 'Payroll');
+  await page.getByRole('link', { name: 'Schemes' }).click();
+  await expect(page.getByRole('heading', { name: 'Schemes', level: 1 })).toBeVisible();
+  await expect(page.getByText('No schemes yet')).toBeVisible();
+
+  // Provident fund from the template, with a pay ceiling.
+  await page.getByRole('button', { name: 'Add scheme' }).click();
+  await page.getByRole('menuitem', { name: /Provident fund/ }).click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer.getByRole('textbox', { name: 'Code' })).toHaveValue('PF');
+  await expect(drawer.getByTestId('scheme-example')).toContainText('10,000');
+  await drawer.getByRole('textbox', { name: 'Code' }).fill('');
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(drawer.getByText('Use 1–12 capital letters, digits or _.')).toBeVisible();
+  await drawer.getByRole('textbox', { name: 'Code' }).fill('PF');
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Scheme added')).toBeVisible();
+  const row = page.getByRole('row', { name: /Provident fund/ });
+  await expect(row).toContainText('Everyone');
+
+  // Health insurance only for enrolled staff.
+  await page.getByRole('button', { name: 'Add scheme' }).click();
+  await page.getByRole('menuitem', { name: /Health insurance/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('row', { name: /Health insurance/ })).toContainText('0 enrolled');
+  await page.getByRole('button', { name: 'Actions for Health insurance' }).click();
+  await page.getByRole('menuitem', { name: 'Members' }).click();
+  const members = page.getByRole('dialog');
+  await members.getByRole('combobox', { name: 'Add a staff member' }).fill('Usman');
+  await page.getByRole('option', { name: /Usman/ }).first().click();
+  await members.getByRole('textbox', { name: /Member number for Usman/ }).fill('HI-501');
+  await members.getByRole('button', { name: 'Save members' }).click();
+  await expect(page.getByText('Members saved')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Health insurance/ })).toContainText('1 enrolled');
+
+  // A run picks both up.
+  await page.getByRole('link', { name: 'Runs' }).click();
+  await page.getByRole('button', { name: 'New run' }).click();
+  const run = page.getByRole('dialog');
+  await run.getByRole('combobox', { name: 'Month' }).selectOption(thisMonth);
+  await run.getByRole('button', { name: 'Create and compute' }).click();
+  await expect(page.getByTestId('run-status')).toHaveText('Computed');
+  await expect(page.getByTestId('employer-cost')).toContainText('The school also pays');
+  await page.getByRole('row', { name: /Usman/ }).first().click();
+  const slip = page.getByRole('dialog');
+  await expect(slip.getByRole('region', { name: 'Deductions' })).toContainText('Provident fund');
+  const schemes = slip.getByRole('region', { name: 'Schemes' });
+  await expect(schemes).toContainText('Provident fund');
+  await expect(schemes).toContainText('Health insurance');
+  await slip.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.getByTestId('run-status')).toHaveText('Approved');
+
+  // The report lists approved contributions and downloads as CSV.
+  await openSection(page, 'Payroll');
+  await page.getByRole('link', { name: 'Schemes' }).click();
+  await page.getByRole('button', { name: 'Actions for Health insurance' }).click();
+  await page.getByRole('menuitem', { name: 'Contributions' }).click();
+  await expect(page.getByRole('heading', { name: 'Health insurance', level: 1 })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Usman/ })).toContainText('No. HI-501');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download CSV' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^HI-.*\.csv$/);
+
+  // A scheme on payslips can't be deleted.
+  await page.getByRole('link', { name: 'Schemes' }).first().click();
+  await page.getByRole('button', { name: 'Actions for Provident fund' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('Switch it off instead of deleting it.')).toBeVisible();
+});

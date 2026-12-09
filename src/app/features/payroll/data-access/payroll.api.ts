@@ -7,6 +7,10 @@ import { cleanParams, type ItemResponse, type ListParams } from '../../../core/h
 import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import { PayrollDemoBackend } from './payroll.demo';
 import type {
+  ContributionReport,
+  Scheme,
+  SchemeInput,
+  SchemeMember,
   AttendanceRules,
   AdjustmentImport,
   AdjustmentInput,
@@ -319,6 +323,64 @@ export class PayrollApi {
       this.demo((d) => d.taxSlabs(year)) ??
       this.req('GET', '/payroll/tax-slabs', undefined, { fiscal_year: year } as ListParams)
     );
+  }
+
+  // ── Schemes (P3, D107) ──
+
+  schemes(): Observable<Scheme[]> {
+    return this.demo((d) => d.schemes()) ?? this.req('GET', '/payroll/schemes');
+  }
+
+  /** Adds (id null) or edits a scheme. */
+  saveScheme(id: string | null, input: SchemeInput): Observable<Scheme> {
+    return (
+      this.demo((d) => d.saveScheme(id, input)) ??
+      (id
+        ? this.req('PUT', `/payroll/schemes/${id}`, input)
+        : this.req('POST', '/payroll/schemes', input))
+    );
+  }
+
+  deleteScheme(id: string): Observable<unknown> {
+    return this.demo((d) => d.deleteScheme(id)) ?? this.req('DELETE', `/payroll/schemes/${id}`);
+  }
+
+  schemeMembers(id: string): Observable<SchemeMember[]> {
+    return (
+      this.demo((d) => d.schemeMembers(id)) ?? this.req('GET', `/payroll/schemes/${id}/members`)
+    );
+  }
+
+  setSchemeMembers(
+    id: string,
+    members: { employee_id: string; member_number: string }[],
+  ): Observable<SchemeMember[]> {
+    return (
+      this.demo((d) => d.setSchemeMembers(id, members)) ??
+      this.req('PUT', `/payroll/schemes/${id}/members`, { members })
+    );
+  }
+
+  contributions(id: string, from: string, to: string): Observable<ContributionReport> {
+    return (
+      this.demo((d) => d.contributions(id, from, to)) ??
+      this.req('GET', `/payroll/schemes/${id}/contributions`, undefined, {
+        from,
+        to,
+      } as ListParams)
+    );
+  }
+
+  contributionsCsv(id: string, from: string, to: string): Observable<Blob> {
+    if (this.auth.isDemo()) {
+      const d = (this.demoBackend ??= new PayrollDemoBackend());
+      return defer(() => of(new Blob([d.contributionsCsv(id, from, to)], { type: 'text/csv' })));
+    }
+    return this.http.get(`${this.api}/payroll/schemes/${id}/contributions.csv`, {
+      params: { from, to },
+      responseType: 'blob',
+      context: silent(),
+    });
   }
 
   attendanceRules(): Observable<AttendanceRules> {

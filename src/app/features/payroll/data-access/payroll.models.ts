@@ -272,6 +272,8 @@ export interface PayrollRunSummary {
   gross_minor: number;
   deductions_minor: number;
   net_minor: number;
+  /** The school's scheme contributions (D107). */
+  employer_minor?: number;
   skipped_count: number;
   paid_on: string | null;
 }
@@ -316,6 +318,9 @@ export interface Payslip extends PayslipRow {
   account_title: string | null;
   account_number: string | null;
   paid_on: string | null;
+  /** Scheme contributions (D107); employee shares are also SC_ deduction lines. */
+  contributions?: Contribution[];
+  employer_minor?: number;
 }
 
 export interface MyPayslip {
@@ -859,5 +864,249 @@ export function attendanceRulesProblem(
     return { field: 'overtime_component_id', message: 'Choose the component overtime is paid on.' };
   if (r.overtime_basis === 'hourly' && !(r.overtime_hourly_minor && r.overtime_hourly_minor > 0))
     return { field: 'overtime_hourly_minor', message: 'Enter the hourly rate.' };
+  return null;
+}
+
+// ── Statutory and voluntary schemes (P3, D107) ──
+
+export type SchemeCategory =
+  | 'provident_fund'
+  | 'eobi'
+  | 'social_security'
+  | 'pension'
+  | 'health_insurance'
+  | 'gratuity'
+  | 'other';
+export type ShareCalc = 'none' | 'percent' | 'fixed';
+
+export interface SchemeInput {
+  name: string;
+  code: string;
+  category: SchemeCategory;
+  /** Earned basic or regular gross, after leave and attendance docking. */
+  base: 'basic' | 'gross';
+  employee_calc: ShareCalc;
+  employee_rate_bp: number | null;
+  employee_fixed_minor: number | null;
+  employer_calc: ShareCalc;
+  employer_rate_bp: number | null;
+  employer_fixed_minor: number | null;
+  base_ceiling_minor: number | null;
+  employee_cap_minor: number | null;
+  employer_cap_minor: number | null;
+  employee_tax_deductible: boolean;
+  membership: 'all' | 'enrolled';
+  is_active: boolean;
+}
+
+export interface Scheme extends SchemeInput {
+  id: string;
+  member_count: number;
+  used: boolean;
+}
+
+export interface SchemeMember {
+  employee_id: string;
+  employee_name: string;
+  employee_code: string;
+  branch_name: string;
+  member_number: string | null;
+}
+
+export interface Contribution {
+  scheme_id: string;
+  code: string;
+  name: string;
+  category: SchemeCategory;
+  base_minor: number;
+  employee_minor: number;
+  employer_minor: number;
+}
+
+export interface ContributionReport {
+  scheme: Scheme;
+  from: string;
+  to: string;
+  employees: number;
+  employee_minor: number;
+  employer_minor: number;
+  rows: {
+    period: string;
+    branch_name: string;
+    employee_id: string;
+    employee_name: string;
+    employee_code: string;
+    member_number: string | null;
+    base_minor: number;
+    employee_minor: number;
+    employer_minor: number;
+  }[];
+}
+
+export const SCHEME_CATEGORY_LABEL: Record<SchemeCategory, string> = {
+  provident_fund: 'Provident fund',
+  eobi: 'EOBI',
+  social_security: 'Social security',
+  pension: 'Pension',
+  health_insurance: 'Health insurance',
+  gratuity: 'Gratuity',
+  other: 'Other',
+};
+
+export const SCHEME_ERRORS: Record<string, string> = {
+  scheme_used: 'This scheme is on payslips. Switch it off instead of deleting it.',
+  too_many_schemes: 'A school can have at most 50 schemes.',
+};
+
+const blank: SchemeInput = {
+  name: '',
+  code: '',
+  category: 'other',
+  base: 'basic',
+  employee_calc: 'none',
+  employee_rate_bp: null,
+  employee_fixed_minor: null,
+  employer_calc: 'none',
+  employer_rate_bp: null,
+  employer_fixed_minor: null,
+  base_ceiling_minor: null,
+  employee_cap_minor: null,
+  employer_cap_minor: null,
+  employee_tax_deductible: false,
+  membership: 'all',
+  is_active: true,
+};
+
+/** Starting points for a new scheme; schools check the current statutory rates before saving. */
+export const SCHEME_TEMPLATES: { label: string; hint: string; input: SchemeInput }[] = [
+  {
+    label: 'Provident fund',
+    hint: '10 % of basic from staff, matched by the school',
+    input: {
+      ...blank,
+      name: 'Provident fund',
+      code: 'PF',
+      category: 'provident_fund',
+      employee_calc: 'percent',
+      employee_rate_bp: 1000,
+      employer_calc: 'percent',
+      employer_rate_bp: 1000,
+    },
+  },
+  {
+    label: 'EOBI',
+    hint: 'Fixed monthly amounts from staff and the school',
+    input: {
+      ...blank,
+      name: 'EOBI',
+      code: 'EOBI',
+      category: 'eobi',
+      employee_calc: 'fixed',
+      employee_fixed_minor: 37000,
+      employer_calc: 'fixed',
+      employer_fixed_minor: 185000,
+    },
+  },
+  {
+    label: 'Gratuity',
+    hint: "One month's basic a year, accrued by the school (8.33 %)",
+    input: {
+      ...blank,
+      name: 'Gratuity',
+      code: 'GRAT',
+      category: 'gratuity',
+      employer_calc: 'percent',
+      employer_rate_bp: 833,
+    },
+  },
+  {
+    label: 'Health insurance',
+    hint: 'Enrolled staff, a fixed premium shared',
+    input: {
+      ...blank,
+      name: 'Health insurance',
+      code: 'HI',
+      category: 'health_insurance',
+      base: 'gross',
+      employee_calc: 'fixed',
+      employee_fixed_minor: 50000,
+      employer_calc: 'fixed',
+      employer_fixed_minor: 100000,
+      membership: 'enrolled',
+    },
+  },
+  { label: 'Blank scheme', hint: 'Set every share yourself', input: { ...blank } },
+];
+
+/** "10 % of basic", "Rs 370", "—". `money` formats a minor amount. */
+export function shareLabel(
+  calc: ShareCalc,
+  rateBp: number | null,
+  fixed: number | null,
+  base: 'basic' | 'gross',
+  money: (minor: number) => string,
+): string {
+  if (calc === 'percent' && rateBp != null) return `${percentLabel(rateBp)} of ${base}`;
+  if (calc === 'fixed' && fixed != null) return money(fixed);
+  return '—';
+}
+
+/** Both shares on a monthly base, like the API: base capped at the ceiling, then each share capped. */
+export function contribute(
+  s: SchemeInput,
+  base: number,
+): { base: number; employee: number; employer: number } {
+  const b = Math.max(0, s.base_ceiling_minor != null ? Math.min(base, s.base_ceiling_minor) : base);
+  const share = (
+    calc: ShareCalc,
+    rate: number | null,
+    fixed: number | null,
+    cap: number | null,
+  ) => {
+    let v = 0;
+    if (calc === 'percent' && rate != null) v = Math.floor((b * rate + 5000) / 10000);
+    if (calc === 'fixed' && fixed != null) v = fixed;
+    return Math.max(0, cap != null ? Math.min(v, cap) : v);
+  };
+  return {
+    base: b,
+    employee: share(
+      s.employee_calc,
+      s.employee_rate_bp,
+      s.employee_fixed_minor,
+      s.employee_cap_minor,
+    ),
+    employer: share(
+      s.employer_calc,
+      s.employer_rate_bp,
+      s.employer_fixed_minor,
+      s.employer_cap_minor,
+    ),
+  };
+}
+
+/** The first problem with a scheme as a field and message, or null (mirrors the API). */
+export function schemeProblem(s: SchemeInput): { field: string; message: string } | null {
+  if (!s.name.trim()) return { field: 'name', message: 'Enter a name.' };
+  if (!/^[A-Z0-9_]{1,12}$/.test(s.code.trim().toUpperCase()))
+    return { field: 'code', message: 'Use 1–12 capital letters, digits or _.' };
+  if (s.employee_calc === 'none' && s.employer_calc === 'none')
+    return { field: 'employee_calc', message: 'Give the employee, the school or both a share.' };
+  if (s.category === 'gratuity' && s.employee_calc !== 'none')
+    return { field: 'employee_calc', message: 'Gratuity is paid by the school only.' };
+  for (const who of ['employee', 'employer'] as const) {
+    const calc = s[`${who}_calc`];
+    const rate = s[`${who}_rate_bp`];
+    const fixed = s[`${who}_fixed_minor`];
+    if (calc === 'percent' && (rate == null || rate < 1 || rate > 10000))
+      return { field: `${who}_rate_bp`, message: 'Enter a rate above 0 % and up to 100 %.' };
+    if (calc === 'fixed' && (fixed == null || fixed <= 0))
+      return { field: `${who}_fixed_minor`, message: 'Enter an amount above zero.' };
+  }
+  for (const f of ['base_ceiling_minor', 'employee_cap_minor', 'employer_cap_minor'] as const) {
+    const v = s[f];
+    if (v != null && v <= 0)
+      return { field: f, message: 'Leave it empty for no limit, or enter an amount above zero.' };
+  }
   return null;
 }

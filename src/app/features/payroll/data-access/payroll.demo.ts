@@ -1,6 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { addDays, todayIso } from '../../../shared/ui/date-picker/date-utils';
+import { fromMinor } from '../../../shared/utils/money';
 import {
+  contribute,
+  schemeProblem,
+  type Contribution,
+  type ContributionReport,
+  type Scheme,
+  type SchemeInput,
+  type SchemeMember,
   attendanceRulesProblem,
   DEFAULT_ATTENDANCE_RULES,
   dockedHalves,
@@ -162,6 +170,12 @@ export class PayrollDemoBackend {
   private overrides: { run_id: string; loan_id: string; amount_minor: number; note: string }[] = [];
   private slabs = new Map<number, TaxSlab[]>();
   private rules: AttendanceRules = { ...DEFAULT_ATTENDANCE_RULES };
+  private schemeList: Scheme[] = [];
+  private schemeMemberList: {
+    scheme_id: string;
+    employee_id: string;
+    member_number: string | null;
+  }[] = [];
   private readonly fyStart = 7;
 
   constructor() {
@@ -565,10 +579,16 @@ export class PayrollDemoBackend {
           if (r.overtime_taxable) extraTaxable += ot;
         }
       }
-      const taxable =
+      // Scheme shares on earned pay (D107); deductible employee shares lower taxable pay.
+      const contribs = this.slipSchemes(id, lines);
+      const deductible = contribs
+        .filter((c) => this.schemeList.find((x) => x.id === c.scheme_id)?.employee_tax_deductible)
+        .reduce((a, c) => a + c.employee_minor, 0);
+      const taxable0 =
         (gross && taxableEarn
           ? Math.max(0, taxableEarn - Math.floor((docked * taxableEarn + gross / 2) / gross))
           : 0) + extraTaxable;
+      const taxable = Math.max(0, taxable0 - deductible);
       const slipId = nid('slip');
       let left =
         gross +
@@ -583,6 +603,7 @@ export class PayrollDemoBackend {
       };
       const slabs = this.slabs.get(fiscalYearOf(`${run.period}-01`, this.fyStart)) ?? [];
       if (slabs.length) take('TAX', 'Income tax', monthlyTax(slabs, taxable));
+      for (const c of contribs) c.employee_minor = take(`SC_${c.code}`, c.name, c.employee_minor);
       for (const a of oneTime.filter((x) => x.kind === 'deduction')) {
         const amt = take(`OT_D_${a.category.toUpperCase()}`, a.label, a.amount_minor);
         if (amt) lines[lines.length - 1].ref_id = a.id;
@@ -635,6 +656,8 @@ export class PayrollDemoBackend {
         account_title: acct.account_title,
         account_number: acct.pay_mode === 'bank' ? acct.account_number : null,
         paid_on: null,
+        contributions: contribs.filter((c) => c.employee_minor || c.employer_minor),
+        employer_minor: contribs.reduce((a, c) => a + c.employer_minor, 0),
       };
       this.slips.set(slip.id, slip);
       const {
@@ -648,6 +671,8 @@ export class PayrollDemoBackend {
         account_title: _at,
         account_number: _an,
         paid_on: _po,
+        contributions: _c,
+        employer_minor: _e,
         ...row
       } = slip;
       run.payslips.push(row);
@@ -674,6 +699,212 @@ export class PayrollDemoBackend {
     run.gross_minor = run.payslips.reduce((a, p) => a + p.gross_minor, 0);
     run.deductions_minor = run.payslips.reduce((a, p) => a + p.deductions_minor, 0);
     run.net_minor = run.payslips.reduce((a, p) => a + p.net_minor, 0);
+    run.employer_minor = run.payslips.reduce(
+      (a, p) => a + (this.slips.get(p.id)?.employer_minor ?? 0),
+      0,
+    );
+  }
+
+  // ── Schemes (P3, API D107) ──
+
+  /** Earned basic and regular gross on a slip's lines, then every scheme the employee belongs to. */
+  private slipSchemes(employeeId: string, lines: SalaryLine[]): Contribution[] {
+    const basicIds = new Set(this.components.filter((c) => c.is_basic).map((c) => c.id));
+    let basic = 0;
+    let gross = 0;
+    let docked = 0;
+    for (const l of lines) {
+      if (l.kind !== 'deduction' && !l.code.startsWith('OT_') && l.code !== 'OVERTIME') {
+        gross += l.amount_minor;
+        if (basicIds.has(l.component_id)) basic += l.amount_minor;
+      } else if (['UNPAID', 'ABSENT', 'LATE', 'EARLY'].includes(l.code)) docked += l.amount_minor;
+    }
+    if (gross) basic -= Math.floor((docked * basic + Math.floor(gross / 2)) / gross);
+    gross = Math.max(0, gross - docked);
+    const out: Contribution[] = [];
+    for (const sc of this.schemeList) {
+      if (!sc.is_active) continue;
+      if (
+        sc.membership === 'enrolled' &&
+        !this.schemeMemberList.some((m) => m.scheme_id === sc.id && m.employee_id === employeeId)
+      )
+        continue;
+      const c = contribute(sc, sc.base === 'gross' ? gross : Math.max(0, basic));
+      if (c.employee || c.employer)
+        out.push({
+          scheme_id: sc.id,
+          code: sc.code,
+          name: sc.name,
+          category: sc.category,
+          base_minor: c.base,
+          employee_minor: c.employee,
+          employer_minor: c.employer,
+        });
+    }
+    return out;
+  }
+
+  private schemeView(sc: Scheme): Scheme {
+    return {
+      ...sc,
+      member_count: this.schemeMemberList.filter((m) => m.scheme_id === sc.id).length,
+      used: [...this.slips.values()].some((sl) =>
+        (sl.contributions ?? []).some((c) => c.scheme_id === sc.id),
+      ),
+    };
+  }
+
+  schemes(): Scheme[] {
+    return this.schemeList
+      .map((sc) => this.schemeView(sc))
+      .sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name));
+  }
+
+  saveScheme(id: string | null, input: SchemeInput): Scheme {
+    const bad = schemeProblem(input);
+    if (bad) throw fail(422, 'validation_failed', bad.message, bad.field);
+    const code = input.code.trim().toUpperCase();
+    if (this.schemeList.some((x) => x.code === code && x.id !== id))
+      throw fail(422, 'validation_failed', 'Another scheme uses this code.', 'code');
+    const clean: SchemeInput = {
+      ...input,
+      name: input.name.trim(),
+      code,
+      employee_rate_bp: input.employee_calc === 'percent' ? input.employee_rate_bp : null,
+      employee_fixed_minor: input.employee_calc === 'fixed' ? input.employee_fixed_minor : null,
+      employer_rate_bp: input.employer_calc === 'percent' ? input.employer_rate_bp : null,
+      employer_fixed_minor: input.employer_calc === 'fixed' ? input.employer_fixed_minor : null,
+      employee_cap_minor: input.employee_calc === 'none' ? null : input.employee_cap_minor,
+      employer_cap_minor: input.employer_calc === 'none' ? null : input.employer_cap_minor,
+      employee_tax_deductible: input.employee_calc !== 'none' && input.employee_tax_deductible,
+    };
+    if (id) {
+      const i = this.schemeList.findIndex((x) => x.id === id);
+      if (i < 0) throw fail(404, 'not_found', 'Scheme not found.');
+      this.schemeList[i] = { ...this.schemeList[i], ...clean };
+      return this.schemeView(this.schemeList[i]);
+    }
+    if (this.schemeList.length >= 50)
+      throw fail(422, 'too_many_schemes', 'A school can have at most 50 schemes.');
+    const sc: Scheme = { ...clean, id: nid('scheme'), member_count: 0, used: false };
+    this.schemeList.push(sc);
+    return this.schemeView(sc);
+  }
+
+  deleteScheme(id: string): null {
+    const sc = this.schemeList.find((x) => x.id === id);
+    if (!sc) throw fail(404, 'not_found', 'Scheme not found.');
+    if (this.schemeView(sc).used)
+      throw fail(409, 'scheme_used', 'This scheme is on payslips; switch it off instead.');
+    this.schemeList = this.schemeList.filter((x) => x.id !== id);
+    this.schemeMemberList = this.schemeMemberList.filter((m) => m.scheme_id !== id);
+    return null;
+  }
+
+  schemeMembers(id: string): SchemeMember[] {
+    if (!this.schemeList.some((x) => x.id === id))
+      throw fail(404, 'not_found', 'Scheme not found.');
+    return this.schemeMemberList
+      .filter((m) => m.scheme_id === id)
+      .map((m) => {
+        const i = Number(m.employee_id.replace('emp-', '')) - 1;
+        return {
+          employee_id: m.employee_id,
+          employee_name: STAFF[i]?.[0] ?? '',
+          employee_code: `EMP-${String(i + 1).padStart(3, '0')}`,
+          branch_name: 'Main Campus',
+          member_number: m.member_number,
+        };
+      })
+      .sort((a, b) => a.employee_name.localeCompare(b.employee_name));
+  }
+
+  setSchemeMembers(
+    id: string,
+    members: { employee_id: string; member_number: string }[],
+  ): SchemeMember[] {
+    if (!this.schemeList.some((x) => x.id === id))
+      throw fail(404, 'not_found', 'Scheme not found.');
+    const seen = new Set<string>();
+    members.forEach((m, i) => {
+      if (seen.has(m.employee_id))
+        throw fail(422, 'validation_failed', 'Listed more than once.', `members.${i}.employee_id`);
+      seen.add(m.employee_id);
+    });
+    this.schemeMemberList = [
+      ...this.schemeMemberList.filter((m) => m.scheme_id !== id),
+      ...members.map((m) => ({
+        scheme_id: id,
+        employee_id: m.employee_id,
+        member_number: m.member_number.trim() || null,
+      })),
+    ];
+    return this.schemeMembers(id);
+  }
+
+  contributions(id: string, from: string, to: string): ContributionReport {
+    const sc = this.schemeList.find((x) => x.id === id);
+    if (!sc) throw fail(404, 'not_found', 'Scheme not found.');
+    if (to < from)
+      throw fail(422, 'validation_failed', "The end month can't be before the start.", 'to');
+    const rows: ContributionReport['rows'] = [];
+    for (const sl of [...this.slips.values()]) {
+      if (!['approved', 'paid', 'locked'].includes(sl.run_status)) continue;
+      if (sl.period < from || sl.period > to) continue;
+      const c = (sl.contributions ?? []).find((x) => x.scheme_id === id);
+      if (!c) continue;
+      rows.push({
+        period: sl.period,
+        branch_name: sl.branch_name,
+        employee_id: sl.employee_id,
+        employee_name: sl.employee_name,
+        employee_code: sl.employee_code,
+        member_number:
+          this.schemeMemberList.find((m) => m.scheme_id === id && m.employee_id === sl.employee_id)
+            ?.member_number ?? null,
+        base_minor: c.base_minor,
+        employee_minor: c.employee_minor,
+        employer_minor: c.employer_minor,
+      });
+    }
+    rows.sort(
+      (a, b) => a.period.localeCompare(b.period) || a.employee_name.localeCompare(b.employee_name),
+    );
+    return {
+      scheme: this.schemeView(sc),
+      from,
+      to,
+      rows,
+      employees: new Set(rows.map((r) => r.employee_id)).size,
+      employee_minor: rows.reduce((a, r) => a + r.employee_minor, 0),
+      employer_minor: rows.reduce((a, r) => a + r.employer_minor, 0),
+    };
+  }
+
+  contributionsCsv(id: string, from: string, to: string): string {
+    const r = this.contributions(id, from, to);
+    const major = (m: number) => {
+      const t = fromMinor(m);
+      return t.includes('.') ? t : `${t}.00`;
+    };
+    const out = [
+      'Period,Branch,Employee code,Employee,Member number,Base,Employee share,Employer share,Total',
+      ...r.rows.map((x) =>
+        [
+          x.period,
+          x.branch_name,
+          x.employee_code,
+          x.employee_name,
+          x.member_number ?? '',
+          major(x.base_minor),
+          major(x.employee_minor),
+          major(x.employer_minor),
+          major(x.employee_minor + x.employer_minor),
+        ].join(','),
+      ),
+      `Total,,,,,,${major(r.employee_minor)},${major(r.employer_minor)},${major(r.employee_minor + r.employer_minor)}`,
+    ];
+    return out.join('\n') + '\n';
   }
 
   private findRun(id: string): PayrollRun {

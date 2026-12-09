@@ -66,6 +66,21 @@ const routes: Routes = [
     loadComponent: () => import('./pages/attendance-rules.page').then((m) => m.AttendanceRulesPage),
   },
   {
+    path: 'schemes',
+    title: 'Schemes',
+    canMatch: [permissionGuard],
+    data: { permissions: ANY_PAYROLL },
+    loadComponent: () => import('./pages/schemes.page').then((m) => m.SchemesPage),
+  },
+  {
+    path: 'schemes/:id/contributions',
+    title: 'Scheme contributions',
+    canMatch: [permissionGuard],
+    data: { permissions: [...ANY_PAYROLL, ...RUN_VIEW] },
+    loadComponent: () =>
+      import('./pages/scheme-contributions.page').then((m) => m.SchemeContributionsPage),
+  },
+  {
     path: 'my',
     title: 'My payslips',
     canMatch: [permissionGuard],

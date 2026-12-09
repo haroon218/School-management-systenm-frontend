@@ -133,6 +133,36 @@ export interface PayslipDrawerData {
           <span class="font-medium">Net pay</span>
           <span class="text-lg font-semibold tabular-nums">{{ s.net_minor | money }}</span>
         </p>
+        @if (s.contributions?.length) {
+          <section aria-label="Schemes" class="mt-4 rounded-md border border-border">
+            <h3 class="border-b border-border px-3 py-2 text-sm font-medium text-fg">Schemes</h3>
+            <table class="w-full text-sm">
+              <thead class="text-xs text-fg-muted">
+                <tr>
+                  <th class="px-3 py-1.5 text-left font-medium">Scheme</th>
+                  <th class="px-3 py-1.5 text-right font-medium">Your share</th>
+                  <th class="px-3 py-1.5 text-right font-medium">School's share</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                @for (c of s.contributions; track c.scheme_id) {
+                  <tr>
+                    <td class="px-3 py-1.5 text-fg">{{ c.name }}</td>
+                    <td class="px-3 py-1.5 text-right tabular-nums">
+                      {{ c.employee_minor | money }}
+                    </td>
+                    <td class="px-3 py-1.5 text-right tabular-nums">
+                      {{ c.employer_minor | money }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <p class="border-t border-border px-3 py-2 text-xs text-fg-muted">
+              Your share is already in deductions. The school's share is paid on top of your salary.
+            </p>
+          </section>
+        }
         @if (s.paid_on) {
           <p class="mt-2 flex items-center gap-1 text-xs text-fg-muted">
             <ui-icon name="circle-check" [size]="14" /> Paid on {{ date(s.paid_on) }}

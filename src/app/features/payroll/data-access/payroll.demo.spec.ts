@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PayrollDemoBackend } from './payroll.demo';
-import { fiscalYearOf } from './payroll.models';
+import { fiscalYearOf, SCHEME_TEMPLATES } from './payroll.models';
 
 describe('PayrollDemoBackend', () => {
   it('lists staff with and without a salary', () => {
@@ -245,5 +245,40 @@ describe('PayrollDemoBackend runs', () => {
     const ot = hamza.lines.find((l) => l.code === 'OVERTIME')!;
     expect(ot.name).toBe('Overtime (6 h)');
     expect(hamza.gross_minor).toBe(before + ot.amount_minor);
+  });
+
+  it('works out schemes on payslips and reports approved contributions (P3)', () => {
+    const d = new PayrollDemoBackend();
+    const pf = d.saveScheme(null, {
+      ...SCHEME_TEMPLATES.find((t) => t.input.code === 'PF')!.input,
+      employee_tax_deductible: true,
+    });
+    const ins = d.saveScheme(
+      null,
+      SCHEME_TEMPLATES.find((t) => t.input.category === 'health_insurance')!.input,
+    );
+    expect(() => d.saveScheme(null, { ...pf, name: 'Again' })).toThrow();
+    d.setSchemeMembers(ins.id, [{ employee_id: 'emp-6', member_number: 'H-1' }]);
+    const run = d.createRun('b-main', thisMonth);
+    const slipOf = (emp: string) =>
+      d.payslip(run.id, d.getRun(run.id).payslips.find((p) => p.employee_id === emp)!.id);
+    const usman = slipOf('emp-6');
+    const own = usman.lines.find((l) => l.code === 'SC_PF')!;
+    expect(own.kind).toBe('deduction');
+    expect(usman.contributions!.map((c) => c.code).sort()).toEqual(['HI', 'PF']);
+    const c = usman.contributions!.find((x) => x.code === 'PF')!;
+    expect(c.employee_minor).toBe(own.amount_minor);
+    expect(c.employer_minor).toBe(c.employee_minor);
+    expect(slipOf('emp-4').contributions!.map((x) => x.code)).toEqual(['PF']);
+    expect(d.getRun(run.id).employer_minor).toBeGreaterThan(0);
+    // Nothing reported until the run is approved.
+    expect(d.contributions(pf.id, thisMonth, thisMonth).rows).toHaveLength(0);
+    d.transition(run.id, 'approve');
+    const rep = d.contributions(pf.id, thisMonth, thisMonth);
+    expect(rep.employees).toBe(12);
+    expect(rep.employer_minor).toBe(rep.employee_minor);
+    expect(d.contributionsCsv(ins.id, thisMonth, thisMonth)).toContain('H-1');
+    expect(() => d.deleteScheme(pf.id)).toThrow();
+    expect(d.schemes().find((x) => x.id === ins.id)!.member_count).toBe(1);
   });
 });

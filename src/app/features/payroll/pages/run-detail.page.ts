@@ -231,6 +231,12 @@ import {
           [value]="r.net_minor | money: { compact: true }"
         />
       </div>
+      @if (r.employer_minor) {
+        <p class="-mt-2 mb-5 text-sm text-fg-muted" data-testid="employer-cost">
+          The school also pays {{ r.employer_minor | money }} into staff schemes, so this payroll
+          costs {{ r.gross_minor + r.employer_minor | money }} in all.
+        </p>
+      }
 
       @if (r.skipped.length) {
         <div
