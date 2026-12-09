@@ -14,6 +14,7 @@ import { ToastService } from '../../../shared/ui/toast/toast';
 import { saveBlob } from '../../../shared/utils/download';
 import {
   daysText,
+  isOneTime,
   PAY_MODE_LABEL,
   percentLabel,
   periodLabel,
@@ -87,6 +88,9 @@ export interface PayslipDrawerData {
                     @if (l.rate_bp != null) {
                       <span class="text-xs text-fg-muted">{{ percentLabel(l.rate_bp) }}</span>
                     }
+                    @if (oneTime(l)) {
+                      <span class="text-xs text-fg-muted">one-time</span>
+                    }
                   </span>
                   <span class="tabular-nums">{{ l.amount_minor | money }}</span>
                 </li>
@@ -103,7 +107,12 @@ export interface PayslipDrawerData {
             <ul class="divide-y divide-border text-sm">
               @for (l of deductions(); track $index) {
                 <li class="flex justify-between gap-3 px-3 py-1.5">
-                  <span class="text-fg">{{ l.name }}</span>
+                  <span class="text-fg"
+                    >{{ l.name }}
+                    @if (oneTime(l)) {
+                      <span class="text-xs text-fg-muted">one-time</span>
+                    }
+                  </span>
                   <span class="tabular-nums text-danger">−{{ l.amount_minor | money }}</span>
                 </li>
               } @empty {
@@ -158,6 +167,7 @@ export class PayslipDrawer {
   protected readonly slip = signal<Payslip | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly downloading = signal(false);
+  protected readonly oneTime = isOneTime;
   protected readonly earnings = computed(() =>
     (this.slip()?.lines ?? []).filter((l) => l.kind === 'earning'),
   );

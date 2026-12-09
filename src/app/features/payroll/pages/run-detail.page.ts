@@ -79,6 +79,14 @@ import {
       ]"
     >
       @if (r) {
+        <a
+          uiButton
+          variant="outline"
+          icon="receipt"
+          [routerLink]="['/payroll/runs', r.id, 'one-time']"
+        >
+          One-time pay
+        </a>
         <button
           uiButton
           variant="outline"

@@ -7,6 +7,9 @@ import { cleanParams, type ItemResponse, type ListParams } from '../../../core/h
 import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import { PayrollDemoBackend } from './payroll.demo';
 import type {
+  AdjustmentImport,
+  AdjustmentInput,
+  RunAdjustments,
   EmployeeSalary,
   Loan,
   LoanInput,
@@ -196,6 +199,90 @@ export class PayrollApi {
       responseType: 'blob',
       context: silent(),
     });
+  }
+
+  // ── One-time pay per run (P1, API D105) ──
+
+  adjustments(runId: string): Observable<RunAdjustments> {
+    return (
+      this.demo((d) => d.runAdjustments(runId)) ??
+      this.req('GET', `/payroll/runs/${runId}/adjustments`)
+    );
+  }
+
+  /** Saves one or many items, all or none. */
+  addAdjustments(runId: string, items: AdjustmentInput[]): Observable<RunAdjustments> {
+    return (
+      this.demo((d) => d.addAdjustments(runId, items)) ??
+      this.req('POST', `/payroll/runs/${runId}/adjustments`, { items })
+    );
+  }
+
+  updateAdjustment(runId: string, id: string, input: AdjustmentInput): Observable<RunAdjustments> {
+    return (
+      this.demo((d) => d.updateAdjustment(runId, id, input)) ??
+      this.req('PUT', `/payroll/runs/${runId}/adjustments/${id}`, input)
+    );
+  }
+
+  deleteAdjustment(runId: string, id: string): Observable<RunAdjustments> {
+    return (
+      this.demo((d) => d.deleteAdjustment(runId, id)) ??
+      this.req('DELETE', `/payroll/runs/${runId}/adjustments/${id}`)
+    );
+  }
+
+  /** Reads a CSV/.xlsx file of one-time items; nothing is saved. The demo reads CSV only. */
+  importAdjustments(runId: string, file: File): Observable<AdjustmentImport> {
+    if (this.auth.isDemo()) {
+      const d = (this.demoBackend ??= new PayrollDemoBackend());
+      return defer(async () => {
+        if (/\.xlsx$/i.test(file.name)) {
+          throw new HttpErrorResponse({
+            status: 422,
+            error: {
+              detail: 'The demo reads CSV files only. Save the sheet as CSV and try again.',
+            },
+          });
+        }
+        return structuredClone(d.importAdjustments(runId, await file.text()));
+      });
+    }
+    const type = /\.xlsx$/i.test(file.name)
+      ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      : 'text/csv';
+    return this.http
+      .post<ItemResponse<AdjustmentImport>>(
+        `${this.api}/payroll/runs/${runId}/adjustments/import`,
+        file,
+        { headers: { 'Content-Type': type }, context: silent() },
+      )
+      .pipe(map((r) => r.data));
+  }
+
+  /** CSV listing the run's staff, ready to fill. */
+  adjustmentTemplate(runId: string): Observable<Blob> {
+    if (this.auth.isDemo()) {
+      const d = (this.demoBackend ??= new PayrollDemoBackend());
+      return defer(() => of(new Blob([d.adjustmentTemplate(runId)], { type: 'text/csv' })));
+    }
+    return this.http.get(`${this.api}/payroll/runs/${runId}/adjustments/template.csv`, {
+      responseType: 'blob',
+      context: silent(),
+    });
+  }
+
+  /** Overrides a loan/advance recovery for the run; null clears it, 0 skips this month. */
+  setRecovery(
+    runId: string,
+    loanId: string,
+    amount: number | null,
+    note = '',
+  ): Observable<RunAdjustments> {
+    return (
+      this.demo((d) => d.setRecovery(runId, loanId, amount, note)) ??
+      this.req('PUT', `/payroll/runs/${runId}/recoveries/${loanId}`, { amount_minor: amount, note })
+    );
   }
 
   // ── Loans and tax (D051) ──

@@ -213,3 +213,67 @@ test('income tax slabs and certificates', async ({ page }) => {
   await cert.getByRole('button', { name: 'Download PDF' }).click();
   await expect(page.getByText('PDF downloads aren’t set up')).toBeVisible();
 });
+
+test('one-time pay on a run: bonus, fine, import and recovery change', async ({ page }) => {
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  await loginDemo(page);
+  await openSection(page, 'Payroll');
+  await page.getByRole('link', { name: 'Runs' }).click();
+  await page.getByRole('button', { name: 'New run' }).click();
+  const drawer = page.getByRole('dialog');
+  await drawer.getByRole('combobox', { name: 'Month' }).selectOption(thisMonth);
+  await drawer.getByRole('button', { name: 'Create and compute' }).click();
+  await expect(page.getByTestId('run-status')).toHaveText('Computed');
+
+  await page.getByRole('link', { name: 'One-time pay' }).click();
+  await expect(page.getByRole('heading', { name: 'One-time pay', level: 1 })).toBeVisible();
+  await expect(page.getByText('No one-time items')).toBeVisible();
+
+  // A taxable bonus.
+  await page.getByRole('button', { name: 'Add item' }).click();
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(drawer.getByText('Choose an employee.')).toBeVisible();
+  await drawer.getByRole('combobox', { name: 'Employee' }).fill('Fatima');
+  await page.getByRole('option', { name: /Fatima Noor/ }).click();
+  await drawer.getByRole('textbox', { name: 'Amount' }).fill('5,000');
+  await drawer.getByRole('textbox', { name: 'Shown on the payslip as' }).fill('Eid bonus');
+  await drawer.getByRole('checkbox', { name: /Taxable/ }).check();
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Item added')).toBeVisible();
+  const bonus = page.getByRole('row', { name: /Fatima Noor/ });
+  await expect(bonus).toContainText('Eid bonus');
+  await expect(bonus).toContainText('On payslip');
+
+  // Import a fine and an overtime line from a CSV; a bad row is reported.
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'one-time.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      'Employee Code,Category,Label,Amount\nEMP-004,fine,Late fine,500\nEMP-005,overtime,,1200\nEMP-999,bonus,,1\n',
+    ),
+  });
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Row 4:')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Add 2 items' }).click();
+  await expect(page.getByText('Added 2 items')).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: 'Late fine' })).toContainText('Hamza Raza');
+
+  // Skip Bilal's loan instalment this month.
+  const loan = page
+    .getByRole('row')
+    .filter({ hasText: /Bilal Ahmed/ })
+    .filter({ hasText: 'owed' });
+  await loan.getByRole('button', { name: /Change recovery/ }).click();
+  await drawer.getByRole('radio', { name: /Skip this month/ }).check();
+  await drawer.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Recovery updated')).toBeVisible();
+  await expect(loan).toContainText('Skipped this month');
+
+  // The bonus is on Fatima's payslip.
+  await page.getByRole('link', { name: 'run', exact: true }).click();
+  await page.getByRole('row', { name: /Fatima Noor/ }).click();
+  await expect(page.getByRole('dialog').getByRole('region', { name: 'Earnings' })).toContainText(
+    'Eid bonus',
+  );
+});

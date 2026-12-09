@@ -1,6 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { addDays, todayIso } from '../../../shared/ui/date-picker/date-utils';
 import {
+  CATEGORY_LABEL,
+  categoriesOf,
+  csvRows,
+  parseAdjustmentRows,
+  type AdjustmentImport,
+  type AdjustmentInput,
+  type AdjustmentRow,
+  type RecoveryRow,
+  type RunAdjustments,
   computeSalary,
   dayPay,
   fiscalYearLabel,
@@ -31,8 +40,18 @@ import {
   type SalaryStructureInput,
 } from './payroll.models';
 
-const fail = (status: number, code: string, detail: string) =>
-  new HttpErrorResponse({ status, error: { type: '', title: detail, status, code, detail } });
+const fail = (status: number, code: string, detail: string, field?: string) =>
+  new HttpErrorResponse({
+    status,
+    error: {
+      type: '',
+      title: detail,
+      status,
+      code,
+      detail,
+      errors: field ? [{ field, code, message: detail }] : undefined,
+    },
+  });
 
 /** Same names and ids as the staff demo. */
 const STAFF: [string, string][] = [
@@ -126,6 +145,9 @@ export class PayrollDemoBackend {
   private recoveries: { loan_id: string; slip_id: string; period: string; amount_minor: number }[] =
     [];
   private taxable = new Map<string, number>();
+  /** One-time items and recovery overrides per run (P1, API D105). */
+  private adjustments: (AdjustmentRow & { run_id: string })[] = [];
+  private overrides: { run_id: string; loan_id: string; amount_minor: number; note: string }[] = [];
   private slabs = new Map<number, TaxSlab[]>();
   private readonly fyStart = 7;
 
@@ -476,13 +498,32 @@ export class PayrollDemoBackend {
       const docked = lines
         .filter((l) => l.code === 'UNPAID' || l.code === 'ABSENT')
         .reduce((a, l) => a + l.amount_minor, 0);
+      // One-time earnings join before tax; taxable ones are taxed in full (D105).
+      const oneTime = this.adjustments.filter((a) => a.run_id === run.id && a.employee_id === id);
+      let extra = 0;
+      let extraTaxable = 0;
+      for (const a of oneTime.filter((x) => x.kind === 'earning')) {
+        lines.push({
+          component_id: '00000000-0000-0000-0000-000000000000',
+          code: `OT_E_${a.category.toUpperCase()}`,
+          name: a.label,
+          kind: 'earning',
+          is_taxable: a.is_taxable,
+          amount_minor: a.amount_minor,
+          ref_id: a.id,
+        });
+        extra += a.amount_minor;
+        if (a.is_taxable) extraTaxable += a.amount_minor;
+      }
       const taxable =
-        gross && taxableEarn
+        (gross && taxableEarn
           ? Math.max(0, taxableEarn - Math.floor((docked * taxableEarn + gross / 2) / gross))
-          : 0;
+          : 0) + extraTaxable;
       const slipId = nid('slip');
       let left =
-        gross - lines.filter((l) => l.kind === 'deduction').reduce((a, l) => a + l.amount_minor, 0);
+        gross +
+        extra -
+        lines.filter((l) => l.kind === 'deduction').reduce((a, l) => a + l.amount_minor, 0);
       const take = (code: string, name: string, want: number) => {
         const amt = Math.min(want, left);
         if (amt <= 0) return 0;
@@ -492,13 +533,21 @@ export class PayrollDemoBackend {
       };
       const slabs = this.slabs.get(fiscalYearOf(`${run.period}-01`, this.fyStart)) ?? [];
       if (slabs.length) take('TAX', 'Income tax', monthlyTax(slabs, taxable));
+      for (const a of oneTime.filter((x) => x.kind === 'deduction')) {
+        const amt = take(`OT_D_${a.category.toUpperCase()}`, a.label, a.amount_minor);
+        if (amt) lines[lines.length - 1].ref_id = a.id;
+      }
       for (const l of this.loans) {
         const st = this.loanOut(l);
         if (l.employee_id !== id || st.status !== 'active' || l.start_period > run.period) continue;
         const amt = take(
           l.kind === 'advance' ? 'ADVANCE' : 'LOAN',
           l.kind === 'advance' ? 'Salary advance recovery' : 'Loan recovery',
-          Math.min(l.installment_minor, st.outstanding_minor),
+          Math.min(
+            this.overrides.find((o) => o.run_id === run.id && o.loan_id === l.id)?.amount_minor ??
+              l.installment_minor,
+            st.outstanding_minor,
+          ),
         );
         if (amt)
           this.recoveries.push({
@@ -522,9 +571,9 @@ export class PayrollDemoBackend {
         payable_days: dim - unpaid - absent,
         unpaid_leave_days: unpaid,
         absent_days: absent,
-        gross_minor: gross,
+        gross_minor: gross + extra,
         deductions_minor: deductions,
-        net_minor: gross - deductions,
+        net_minor: gross + extra - deductions,
         pay_mode: acct.pay_mode,
         payroll_run_id: run.id,
         period: run.period,
@@ -581,6 +630,183 @@ export class PayrollDemoBackend {
     const r = this.runs.find((x) => x.id === id);
     if (!r) throw fail(404, 'not_found', 'Payroll run not found.');
     return r;
+  }
+
+  // ---- One-time pay (P1, API D105) ----
+
+  private editableRun(id: string): PayrollRun {
+    const run = this.findRun(id);
+    if (run.status !== 'draft' && run.status !== 'computed')
+      throw fail(409, 'run_not_editable', 'Reopen the run to change its one-time pay.');
+    return run;
+  }
+
+  private runStaff(run: PayrollRun): { id: string; name: string; code: string }[] {
+    if (run.branch_id !== 'b-main') return [];
+    return STAFF.map(([name], i) => ({
+      id: `emp-${i + 1}`,
+      name,
+      code: `EMP-${String(i + 1).padStart(3, '0')}`,
+    }));
+  }
+
+  runAdjustments(id: string): RunAdjustments {
+    const run = this.findRun(id);
+    const computed = run.status !== 'draft';
+    const applied = new Map<string, number>();
+    for (const p of run.payslips)
+      for (const l of this.slips.get(p.id)?.lines ?? [])
+        if (l.ref_id) applied.set(l.ref_id, (applied.get(l.ref_id) ?? 0) + l.amount_minor);
+    const items = this.adjustments
+      .filter((a) => a.run_id === id)
+      .sort(
+        (a, b) =>
+          a.employee_name.localeCompare(b.employee_name) ||
+          a.created_at.localeCompare(b.created_at),
+      )
+      .map(({ run_id: _r, ...a }) => ({
+        ...a,
+        applied_minor: computed ? (applied.get(a.id) ?? 0) : null,
+      }));
+    const slipIds = new Set(run.payslips.map((p) => p.id));
+    const recoveries: RecoveryRow[] = [];
+    for (const l of this.loans) {
+      if (l.start_period > run.period) continue;
+      const before = this.recoveries
+        .filter((r) => r.loan_id === l.id && !slipIds.has(r.slip_id))
+        .reduce((a, r) => a + r.amount_minor, 0);
+      const outstanding = l.principal_minor - before;
+      const st = this.loanOut(l);
+      if (outstanding <= 0 || st.status === 'cancelled') continue;
+      const ov = this.overrides.find((o) => o.run_id === id && o.loan_id === l.id);
+      recoveries.push({
+        loan_id: l.id,
+        employee_id: l.employee_id,
+        employee_name: l.employee_name,
+        employee_code: l.employee_code,
+        kind: l.kind,
+        installment_minor: l.installment_minor,
+        outstanding_minor: outstanding,
+        override_minor: ov?.amount_minor ?? null,
+        note: ov?.note ?? '',
+        planned_minor: Math.max(0, Math.min(ov?.amount_minor ?? l.installment_minor, outstanding)),
+        recovered_minor: computed
+          ? this.recoveries
+              .filter((r) => r.loan_id === l.id && slipIds.has(r.slip_id))
+              .reduce((a, r) => a + r.amount_minor, 0)
+          : null,
+      });
+    }
+    return {
+      editable: run.status === 'draft' || run.status === 'computed',
+      computed,
+      items,
+      recoveries,
+      earnings_minor: items
+        .filter((a) => a.kind === 'earning')
+        .reduce((a, x) => a + x.amount_minor, 0),
+      deductions_minor: items
+        .filter((a) => a.kind === 'deduction')
+        .reduce((a, x) => a + x.amount_minor, 0),
+    };
+  }
+
+  private checkAdjustment(run: PayrollRun, a: AdjustmentInput, field: string) {
+    const who = this.runStaff(run).find((e) => e.id === a.employee_id);
+    if (!who)
+      throw fail(
+        422,
+        'not_in_run',
+        "This person isn't on this run's staff for the month.",
+        `${field}employee_id`,
+      );
+    if (!categoriesOf(a.kind).includes(a.category))
+      throw fail(
+        422,
+        'kind',
+        "That category doesn't fit an earning or deduction.",
+        `${field}category`,
+      );
+    if (!(a.amount_minor > 0))
+      throw fail(422, 'min', 'Enter an amount above zero.', `${field}amount_minor`);
+    return who;
+  }
+
+  private afterAdjust(run: PayrollRun): RunAdjustments {
+    if (run.status === 'computed') this.compute(run);
+    return this.runAdjustments(run.id);
+  }
+
+  addAdjustments(id: string, items: AdjustmentInput[]): RunAdjustments {
+    const run = this.editableRun(id);
+    if (this.adjustments.filter((a) => a.run_id === id).length + items.length > 2000)
+      throw fail(409, 'too_many_adjustments', 'A run can hold up to 2000 one-time items.');
+    const rows = items.map((a, i) => {
+      const who = this.checkAdjustment(run, a, `items.${i}.`);
+      return {
+        ...a,
+        label: a.label.trim() || CATEGORY_LABEL[a.category],
+        is_taxable: a.kind === 'earning' && a.is_taxable,
+        note: a.note.trim(),
+        id: nid('adj'),
+        run_id: id,
+        employee_name: who.name,
+        employee_code: who.code,
+        applied_minor: null,
+        created_at: new Date().toISOString(),
+      };
+    });
+    this.adjustments.push(...rows);
+    return this.afterAdjust(run);
+  }
+
+  updateAdjustment(id: string, adjId: string, a: AdjustmentInput): RunAdjustments {
+    const run = this.editableRun(id);
+    const cur = this.adjustments.find((x) => x.id === adjId && x.run_id === id);
+    if (!cur) throw fail(404, 'not_found', 'One-time item not found.');
+    const who = this.checkAdjustment(run, a, '');
+    Object.assign(cur, {
+      ...a,
+      label: a.label.trim() || CATEGORY_LABEL[a.category],
+      is_taxable: a.kind === 'earning' && a.is_taxable,
+      note: a.note.trim(),
+      employee_name: who.name,
+      employee_code: who.code,
+    });
+    return this.afterAdjust(run);
+  }
+
+  deleteAdjustment(id: string, adjId: string): RunAdjustments {
+    const run = this.editableRun(id);
+    this.adjustments = this.adjustments.filter((x) => !(x.id === adjId && x.run_id === id));
+    return this.afterAdjust(run);
+  }
+
+  importAdjustments(id: string, text: string): AdjustmentImport {
+    const run = this.editableRun(id);
+    return parseAdjustmentRows(csvRows(text), this.runStaff(run));
+  }
+
+  adjustmentTemplate(id: string): string {
+    const run = this.findRun(id);
+    return [
+      'employee_code,employee_name,type,category,label,amount,taxable,note',
+      ...this.runStaff(run).map((e) => `${e.code},${e.name},,,,,,`),
+    ].join('\n');
+  }
+
+  setRecovery(id: string, loanId: string, amount: number | null, note: string): RunAdjustments {
+    const run = this.editableRun(id);
+    const row = this.runAdjustments(id).recoveries.find((r) => r.loan_id === loanId);
+    if (!row) throw fail(404, 'not_found', 'Loan not found.');
+    this.overrides = this.overrides.filter((o) => !(o.run_id === id && o.loan_id === loanId));
+    if (amount !== null) {
+      if (amount < 0) throw fail(422, 'min', "The amount can't be negative.", 'amount_minor');
+      if (amount > row.outstanding_minor)
+        throw fail(422, 'max', "That's more than the balance still owed.", 'amount_minor');
+      this.overrides.push({ run_id: id, loan_id: loanId, amount_minor: amount, note: note.trim() });
+    }
+    return this.afterAdjust(run);
   }
 
   listRuns(year: number): PayrollRunSummary[] {

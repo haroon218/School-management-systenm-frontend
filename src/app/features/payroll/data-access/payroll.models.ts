@@ -1,3 +1,4 @@
+import { toMinor } from '../../../shared/utils/money';
 /** Payroll setup (M13, D049): components, structures and employee salary revisions. Money is integer minor units. */
 
 export type ComponentKind = 'earning' | 'deduction';
@@ -61,6 +62,8 @@ export interface SalaryLine {
   is_taxable: boolean;
   rate_bp?: number | null;
   amount_minor: number;
+  /** One-time lines (codes OT_E_* / OT_D_*) point at their payroll adjustment (P1, API D105). */
+  ref_id?: string;
 }
 
 export interface Breakdown {
@@ -507,4 +510,250 @@ export function fiscalYearOf(iso: string, startMonth: number): number {
 /** 2026 → "2026–27" (or "2026" for a calendar tax year). */
 export function fiscalYearLabel(year: number, startMonth: number): string {
   return startMonth === 1 ? String(year) : `${year}–${String((year + 1) % 100).padStart(2, '0')}`;
+}
+
+// ---- One-time earnings and deductions per run (P1, API D105) ----
+
+export type AdjustmentKind = 'earning' | 'deduction';
+export type AdjustmentCategory =
+  'bonus' | 'arrears' | 'allowance' | 'overtime' | 'fine' | 'recovery' | 'other';
+
+export const EARNING_CATEGORIES: AdjustmentCategory[] = [
+  'bonus',
+  'arrears',
+  'allowance',
+  'overtime',
+  'other',
+];
+export const DEDUCTION_CATEGORIES: AdjustmentCategory[] = ['fine', 'recovery', 'other'];
+export const CATEGORY_LABEL: Record<AdjustmentCategory, string> = {
+  bonus: 'Bonus',
+  arrears: 'Arrears',
+  allowance: 'Allowance',
+  overtime: 'Overtime',
+  fine: 'Fine',
+  recovery: 'Recovery',
+  other: 'Other',
+};
+
+export const categoriesOf = (k: AdjustmentKind) =>
+  k === 'earning' ? EARNING_CATEGORIES : DEDUCTION_CATEGORIES;
+
+/** The kind a category decides on its own ('' for "other"). */
+export function kindOfCategory(c: string): AdjustmentKind | '' {
+  if (['bonus', 'arrears', 'allowance', 'overtime'].includes(c)) return 'earning';
+  if (c === 'fine' || c === 'recovery') return 'deduction';
+  return '';
+}
+
+export interface AdjustmentInput {
+  employee_id: string;
+  kind: AdjustmentKind;
+  category: AdjustmentCategory;
+  label: string;
+  amount_minor: number;
+  is_taxable: boolean;
+  note: string;
+}
+
+export interface AdjustmentRow extends AdjustmentInput {
+  id: string;
+  employee_name: string;
+  employee_code: string;
+  /** What the computed payslip carries (deductions are capped at net pay); null before compute. */
+  applied_minor: number | null;
+  created_at: string;
+}
+
+export interface RecoveryRow {
+  loan_id: string;
+  employee_id: string;
+  employee_name: string;
+  employee_code: string;
+  kind: LoanKind;
+  installment_minor: number;
+  outstanding_minor: number;
+  override_minor: number | null;
+  note: string;
+  planned_minor: number;
+  recovered_minor: number | null;
+}
+
+export interface RunAdjustments {
+  editable: boolean;
+  computed: boolean;
+  items: AdjustmentRow[];
+  recoveries: RecoveryRow[];
+  earnings_minor: number;
+  deductions_minor: number;
+}
+
+export interface AdjustmentImportRecord extends AdjustmentInput {
+  employee_name: string;
+  employee_code: string;
+  row: number;
+}
+
+export interface AdjustmentImport {
+  records: AdjustmentImportRecord[];
+  problems: { row: number; message: string }[];
+  columns: string[];
+}
+
+export const ADJUSTMENT_ERRORS: Record<string, string> = {
+  run_not_editable: 'Reopen the run to change its one-time pay.',
+  too_many_adjustments: 'A run can hold up to 2000 one-time items.',
+  not_in_run: "This person isn't on this run's staff for the month.",
+  kind: "That category doesn't fit an earning or deduction.",
+  max: "That's more than the balance still owed.",
+};
+
+/** Whether a payslip line came from a one-time adjustment. */
+export const isOneTime = (l: Pick<SalaryLine, 'code' | 'ref_id'>) =>
+  !!l.ref_id || l.code.startsWith('OT_');
+
+/** "5,000" or "1250.50" (major units) → minor units; null when not an amount above zero. */
+export function parseMajor(text: string): number | null {
+  const n = toMinor(text.replace(/\s/g, ''));
+  return n && n <= 100_000_000_000 ? n : null;
+}
+
+function importHeader(h: string): string {
+  const n = h
+    .toLowerCase()
+    .trim()
+    .replace(/\./g, '')
+    .replace(/[_\-/]/g, ' ')
+    .replace(/#/g, 'no')
+    .split(/\s+/)
+    .join(' ');
+  const map: Record<string, string[]> = {
+    employee_code: [
+      'employee code',
+      'emp code',
+      'employee no',
+      'employee id',
+      'staff code',
+      'staff id',
+      'code',
+      'emp id',
+      'emp no',
+    ],
+    kind: ['type', 'kind', 'earning or deduction'],
+    category: ['category', 'head', 'item'],
+    label: ['label', 'description', 'name on payslip', 'title'],
+    amount: ['amount', 'value', 'amount rs', 'amount pkr'],
+    taxable: ['taxable', 'is taxable', 'tax'],
+    note: ['note', 'notes', 'remarks', 'comment', 'reason'],
+  };
+  for (const [k, names] of Object.entries(map)) if (names.includes(n)) return k;
+  return 'ignored';
+}
+
+/** Splits CSV text into rows (quotes, commas or semicolons). */
+export function csvRows(text: string): string[][] {
+  text = text.replace(/^\uFEFF/, '');
+  const first = text.split('\n', 1)[0];
+  const sep = (first.match(/;/g)?.length ?? 0) > (first.match(/,/g)?.length ?? 0) ? ';' : ',';
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === sep) {
+      row.push(cell);
+      cell = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else cell += c;
+  }
+  if (cell || row.length) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows;
+}
+
+/** Reads a one-time pay sheet against the run's staff by employee code (mirrors the API, D105). */
+export function parseAdjustmentRows(
+  rows: string[][],
+  staff: { id: string; name: string; code: string }[],
+): AdjustmentImport {
+  const out: AdjustmentImport = { records: [], problems: [], columns: [] };
+  if (rows.length < 2) {
+    out.problems.push({ row: 1, message: 'The file has a header row but no items.' });
+    return out;
+  }
+  const col: Record<string, number> = {};
+  out.columns = rows[0].map((h, i) => {
+    let k = importHeader(h);
+    if (k !== 'ignored' && k in col) k = 'ignored';
+    if (k !== 'ignored') col[k] = i;
+    return k;
+  });
+  if (!('employee_code' in col) || !('amount' in col) || !('category' in col || 'kind' in col)) {
+    out.problems.push({
+      row: 1,
+      message: 'The header needs employee code, amount, and a category or type column.',
+    });
+    return out;
+  }
+  const byCode = new Map(staff.map((e) => [e.code.toLowerCase(), e]));
+  const cell = (r: string[], k: string) => (k in col ? (r[col[k]] ?? '').trim() : '');
+  rows.slice(1).forEach((r, n) => {
+    const row = n + 2;
+    if (r.every((c) => !c.trim())) return;
+    const bad = (message: string) => out.problems.push({ row, message });
+    const code = cell(r, 'employee_code');
+    const e = byCode.get(code.toLowerCase());
+    if (!e) return bad(`No one with employee code “${code}” is on this run.`);
+    let cat = cell(r, 'category').toLowerCase();
+    let kind: string = cell(r, 'kind').toLowerCase();
+    if (['e', 'earning', 'earnings', 'addition', 'add', '+'].includes(kind)) kind = 'earning';
+    else if (['d', 'deduction', 'deductions', 'less', '-'].includes(kind)) kind = 'deduction';
+    else if (!kind) kind = kindOfCategory(cat);
+    else return bad('Type should be earning or deduction.');
+    if (!cat) cat = 'other';
+    if (!kind || !categoriesOf(kind as AdjustmentKind).includes(cat as AdjustmentCategory))
+      return bad(
+        'Use a category of bonus, arrears, allowance, overtime or other (earnings), or fine, recovery or other (deductions); “other” needs a type.',
+      );
+    const amount = parseMajor(cell(r, 'amount'));
+    if (amount === null) return bad('The amount should be a number above zero.');
+    const t = cell(r, 'taxable').toLowerCase();
+    if (!['', 'no', 'n', 'false', '0', 'yes', 'y', 'true', '1'].includes(t))
+      return bad('Taxable should be yes or no.');
+    const label = cell(r, 'label');
+    const note = cell(r, 'note');
+    if (label.length > 60 || note.length > 200)
+      return bad('Keep the label to 60 characters and the note to 200.');
+    out.records.push({
+      row,
+      employee_id: e.id,
+      employee_name: e.name,
+      employee_code: e.code,
+      kind: kind as AdjustmentKind,
+      category: cat as AdjustmentCategory,
+      label,
+      amount_minor: amount,
+      is_taxable: kind === 'earning' && ['yes', 'y', 'true', '1'].includes(t),
+      note,
+    });
+    return undefined;
+  });
+  if (!out.records.length && !out.problems.length)
+    out.problems.push({ row: 1, message: 'The file has a header row but no items.' });
+  return out;
 }

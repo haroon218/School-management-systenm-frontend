@@ -119,4 +119,103 @@ describe('PayrollDemoBackend runs', () => {
     expect(cert.tax_minor).toBeGreaterThan(0);
     expect(d.myLoans()).toHaveLength(1);
   });
+
+  it('adds one-time pay, caps deductions at net pay and overrides recovery (P1)', () => {
+    const d = new PayrollDemoBackend();
+    const run = d.createRun('b-main', thisMonth);
+    const slipOf = (emp: string) =>
+      d.payslip(run.id, d.getRun(run.id).payslips.find((p) => p.employee_id === emp)!.id);
+    const before = slipOf('emp-3');
+    const a = d.addAdjustments(run.id, [
+      {
+        employee_id: 'emp-3',
+        kind: 'earning',
+        category: 'bonus',
+        label: 'Eid bonus',
+        amount_minor: 500000,
+        is_taxable: true,
+        note: '',
+      },
+      {
+        employee_id: 'emp-3',
+        kind: 'deduction',
+        category: 'fine',
+        label: '',
+        amount_minor: 10000,
+        is_taxable: false,
+        note: '',
+      },
+      {
+        employee_id: 'emp-4',
+        kind: 'deduction',
+        category: 'recovery',
+        label: 'Laptop',
+        amount_minor: 999_999_999,
+        is_taxable: false,
+        note: '',
+      },
+    ]);
+    expect(a.items).toHaveLength(3);
+    expect(a.items.find((i) => i.category === 'fine')!.label).toBe('Fine');
+    const after = slipOf('emp-3');
+    expect(after.gross_minor).toBe(before.gross_minor + 500000);
+    expect(after.lines.map((l) => l.code)).toEqual(
+      expect.arrayContaining(['OT_E_BONUS', 'OT_D_FINE']),
+    );
+    const laptop = a.items.find((i) => i.label === 'Laptop')!;
+    expect(laptop.applied_minor).toBeLessThan(laptop.amount_minor);
+    expect(slipOf('emp-4').net_minor).toBe(0);
+    expect(() =>
+      d.addAdjustments(run.id, [
+        {
+          employee_id: 'emp-3',
+          kind: 'earning',
+          category: 'fine',
+          label: '',
+          amount_minor: 1,
+          is_taxable: false,
+          note: '',
+        },
+      ]),
+    ).toThrow();
+    expect(() =>
+      d.addAdjustments(run.id, [
+        {
+          employee_id: 'nobody',
+          kind: 'earning',
+          category: 'bonus',
+          label: '',
+          amount_minor: 1,
+          is_taxable: false,
+          note: '',
+        },
+      ]),
+    ).toThrow();
+
+    const loan = a.recoveries.find((r) => r.employee_id === 'emp-2')!;
+    expect(loan.planned_minor).toBe(loan.installment_minor);
+    const skipped = d.setRecovery(run.id, loan.loan_id, 0, 'Hardship');
+    const row = skipped.recoveries.find((r) => r.loan_id === loan.loan_id)!;
+    expect(row.override_minor).toBe(0);
+    expect(row.recovered_minor).toBe(0);
+    expect(slipOf('emp-2').lines.map((l) => l.code)).not.toContain('LOAN');
+    expect(() => d.setRecovery(run.id, loan.loan_id, loan.outstanding_minor + 1, '')).toThrow();
+    d.setRecovery(run.id, loan.loan_id, null, '');
+    expect(slipOf('emp-2').lines.map((l) => l.code)).toContain('LOAN');
+
+    const imp = d.importAdjustments(
+      run.id,
+      'Employee Code,Category,Amount\nEMP-005,overtime,1500\nEMP-999,bonus,1\n',
+    );
+    expect(imp.records).toHaveLength(1);
+    expect(imp.records[0].amount_minor).toBe(150000);
+    expect(imp.problems[0].row).toBe(3);
+    expect(d.adjustmentTemplate(run.id).split('\n')).toHaveLength(15);
+
+    d.deleteAdjustment(run.id, laptop.id);
+    expect(slipOf('emp-4').net_minor).toBeGreaterThan(0);
+    d.transition(run.id, 'approve');
+    expect(d.runAdjustments(run.id).editable).toBe(false);
+    expect(() => d.deleteAdjustment(run.id, a.items[0].id)).toThrow();
+  });
 });

@@ -38,6 +38,13 @@ const routes: Routes = [
     loadComponent: () => import('./pages/run-detail.page').then((m) => m.RunDetailPage),
   },
   {
+    path: 'runs/:id/one-time',
+    title: 'One-time pay',
+    canMatch: [permissionGuard],
+    data: { permissions: RUN_VIEW },
+    loadComponent: () => import('./pages/run-adjustments.page').then((m) => m.RunAdjustmentsPage),
+  },
+  {
     path: 'loans',
     title: 'Loans and advances',
     canMatch: [permissionGuard],

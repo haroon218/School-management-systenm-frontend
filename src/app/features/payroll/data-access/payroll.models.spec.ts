@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeSalary,
+  csvRows,
+  isOneTime,
+  kindOfCategory,
+  parseAdjustmentRows,
+  parseMajor,
   isBreakdown,
   percentLabel,
   percentOf,
@@ -95,5 +100,56 @@ describe('payroll models', () => {
     expect(computeSalary(comps, standard, { basic: 1000, conv: 0 })).toEqual({
       error: 'negative_net',
     });
+  });
+});
+
+describe('one-time pay (P1)', () => {
+  const staff = [{ id: 'e1', name: 'Ali Khan', code: 'EMP-001' }];
+
+  it('parses amounts and kinds', () => {
+    expect(parseMajor('5,000')).toBe(500000);
+    expect(parseMajor('1250.5')).toBe(125050);
+    expect(parseMajor('0')).toBeNull();
+    expect(parseMajor('abc')).toBeNull();
+    expect(kindOfCategory('overtime')).toBe('earning');
+    expect(kindOfCategory('fine')).toBe('deduction');
+    expect(kindOfCategory('other')).toBe('');
+    expect(isOneTime({ code: 'OT_E_BONUS' })).toBe(true);
+    expect(isOneTime({ code: 'BASIC' })).toBe(false);
+  });
+
+  it('splits CSV with quotes and semicolons', () => {
+    expect(csvRows('a,"b, c",d\r\n1,2,3')).toEqual([
+      ['a', 'b, c', 'd'],
+      ['1', '2', '3'],
+    ]);
+    expect(csvRows('a;b\n1;2')).toEqual([
+      ['a', 'b'],
+      ['1', '2'],
+    ]);
+  });
+
+  it('reads a sheet like the API does', () => {
+    const out = parseAdjustmentRows(
+      csvRows(
+        'Employee Code,Type,Category,Amount,Taxable\nemp-001,,Bonus,"5,000",yes\nEMP-001,deduction,other,10,\nEMP-001,,other,1,\nEMP-404,,bonus,1,\nEMP-001,,bonus,1,maybe',
+      ),
+      staff,
+    );
+    expect(out.records.map((r) => [r.kind, r.category, r.amount_minor, r.is_taxable])).toEqual([
+      ['earning', 'bonus', 500000, true],
+      ['deduction', 'other', 1000, false],
+    ]);
+    expect(out.problems.map((p) => p.row)).toEqual([4, 5, 6]);
+    expect(parseAdjustmentRows([['name', 'amount']], staff).problems[0].row).toBe(1);
+    expect(
+      parseAdjustmentRows(
+        [
+          ['code', 'amount'],
+          ['x', '1'],
+        ],
+        staff,
+      ).problems[0].message,
+    ).toContain('header');
   });
 });
