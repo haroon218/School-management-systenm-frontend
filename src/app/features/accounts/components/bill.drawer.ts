@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { toProblem } from '../../../core/http/api.models';
+import { ApprovalProgress } from '../../../shared/approvals/approval-progress';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { UiBadge } from '../../../shared/ui/badge/badge';
@@ -45,6 +46,7 @@ export type BillDrawerResult = 'edit' | 'changed' | undefined;
 @Component({
   selector: 'app-bill-drawer',
   imports: [
+    ApprovalProgress,
     DatePipe,
     FormsModule,
     HasPermissionDirective,
@@ -88,6 +90,12 @@ export type BillDrawerResult = 'edit' | 'changed' | undefined;
             }}{{ e.reference ? 'Ref ' + e.reference : '' }}
           </p>
         }
+        <app-approval-progress
+          type="bill"
+          [subjectId]="e.id"
+          [version]="e.status"
+          class="mb-4 block"
+        />
         @if (e.status === 'rejected' && e.reject_reason) {
           <p class="mb-4 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
             Rejected by {{ e.decided_by_name }}: {{ e.reject_reason }}

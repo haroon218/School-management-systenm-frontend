@@ -120,7 +120,10 @@ export class HostelDemoBackend {
       phone: '+92 333 1112223',
       id_no: '',
       purpose: 'Bringing winter clothes',
-      in_at: hoursFromNow(-0.1),
+      // Six minutes ago, but never before midnight, so it always counts as today's visitor.
+      in_at: new Date(
+        Math.max(Date.now() - 360_000, new Date().setHours(0, 0, 0, 0)),
+      ).toISOString(),
       out_at: null,
       logged_by_name: 'Demo Admin',
     });

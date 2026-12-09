@@ -21,6 +21,7 @@ const IMPLEMENTED = new Set([
   '/attendance',
   '/timetable',
   '/exams',
+  '/approvals',
   '/communication',
   '/messages',
   '/admissions',
@@ -235,6 +236,10 @@ export const routes: Routes = [
       {
         path: 'exams',
         loadChildren: () => import('./features/exams/exams.routes'),
+      },
+      {
+        path: 'approvals',
+        loadChildren: () => import('./features/approvals/approvals.routes'),
       },
       {
         path: 'admissions',

@@ -2,6 +2,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { toProblem } from '../../../core/http/api.models';
+import { ApprovalProgress } from '../../../shared/approvals/approval-progress';
 import { UiButton } from '../../../shared/ui/button/button';
 import { formatDate } from '../../../shared/ui/date-picker/date-utils';
 import { UiDrawerShell } from '../../../shared/ui/drawer/drawer';
@@ -18,7 +19,7 @@ export interface DecisionData {
 /** Approve or reject a pending leave request, with an optional note to the employee. */
 @Component({
   selector: 'app-leave-decision-drawer',
-  imports: [FormsModule, UiButton, UiDrawerShell, UiFormField, UiIcon, UiInput],
+  imports: [ApprovalProgress, FormsModule, UiButton, UiDrawerShell, UiFormField, UiIcon, UiInput],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-drawer-shell
@@ -43,6 +44,7 @@ export interface DecisionData {
           <dd class="text-fg">{{ r.reason }}</dd>
         }
       </dl>
+      <app-approval-progress type="leave" [subjectId]="r.id" class="mb-4 block" />
       @if (data.approve) {
         <p class="mb-4 text-sm text-fg-muted">
           The days come off their {{ r.type_name.toLowerCase() }} balance and staff attendance is

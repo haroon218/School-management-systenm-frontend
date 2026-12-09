@@ -12,6 +12,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { toProblem } from '../../../core/http/api.models';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { ApprovalProgress } from '../../../shared/approvals/approval-progress';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import {
   DialogService,
@@ -50,6 +51,7 @@ import {
 @Component({
   selector: 'app-run-detail-page',
   imports: [
+    ApprovalProgress,
     HasPermissionDirective,
     MoneyPipe,
     RouterLink,
@@ -149,6 +151,15 @@ import {
         }
       }
     </ui-page-header>
+
+    @if (r) {
+      <app-approval-progress
+        type="payroll_run"
+        [subjectId]="r.id"
+        [version]="r.status"
+        class="mb-5 block"
+      />
+    }
 
     @if (error(); as err) {
       <ui-card>

@@ -348,6 +348,18 @@ export class StaffDemoBackend {
     // Like the backend: an explicit flag wins, else a new designation sets it.
     if (req.is_teaching !== undefined) e.is_teaching = req.is_teaching;
     else if (derived !== undefined) e.is_teaching = derived;
+    if (req.reports_to_id !== undefined) {
+      const m = this.employees.find((x) => x.id === req.reports_to_id);
+      if (req.reports_to_id && !m)
+        throw fail(422, 'exists', 'Pick a current employee.', 'reports_to_id');
+      if (m && m.id === e.id)
+        throw fail(422, 'self', "Someone can't report to themselves.", 'reports_to_id');
+      for (let up = m; up; up = this.employees.find((x) => x.id === up!.reports_to_id))
+        if (up.reports_to_id === e.id)
+          throw fail(422, 'loop', 'That manager already reports to this person.', 'reports_to_id');
+      e.reports_to_id = m?.id ?? null;
+      e.reports_to_name = m?.full_name;
+    }
   }
 
   private summary(e: Stored): EmployeeSummary {

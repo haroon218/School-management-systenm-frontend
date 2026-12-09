@@ -93,6 +93,8 @@ export const DEMO_ME: Me = {
     'exams.marks.enter',
     'exams.marks.approve',
     'exams.results.view',
+    'approvals.inbox',
+    'approvals.workflow.manage',
     'exams.results.manage',
     'exams.results.remark',
     'exams.questions.manage',

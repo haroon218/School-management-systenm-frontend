@@ -31,11 +31,13 @@ import {
   EMPLOYMENT_TYPES,
   type Employee,
   type EmployeeInput,
+  type EmployeeSummary,
   type EmploymentType,
   type Gender,
   STAFF_ERRORS,
   employeePatch,
 } from '../data-access/staff.models';
+import { StaffApi } from '../data-access/staff.api';
 
 export interface EmployeeDrawerData {
   employee?: Employee;
@@ -123,6 +125,22 @@ export interface EmployeeDrawerData {
               </select>
             </ui-form-field>
           </div>
+          <ui-form-field
+            label="Reports to"
+            for="em-mgr"
+            hint="Approves their requests when a workflow asks for the reporting manager"
+            [error]="e('reports_to_id')"
+          >
+            <select uiSelect id="em-mgr" formControlName="reports_to_id">
+              <option value="">No one</option>
+              @if (emp?.reports_to_id && !hasManager(emp!.reports_to_id!)) {
+                <option [value]="emp!.reports_to_id">{{ emp!.reports_to_name }}</option>
+              }
+              @for (m of managers(); track m.id) {
+                <option [value]="m.id">{{ m.full_name }}</option>
+              }
+            </select>
+          </ui-form-field>
           <div class="grid gap-4 sm:grid-cols-2">
             <ui-form-field label="Employment" for="em-type">
               <select uiSelect id="em-type" formControlName="employment_type">
@@ -272,6 +290,12 @@ export class EmployeeDrawer {
   protected readonly custom = useCustomFields('employee', this.emp?.custom_fields);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  private readonly api = inject(StaffApi);
+  protected readonly managers = signal<EmployeeSummary[]>([]);
+
+  protected hasManager(id: string): boolean {
+    return this.managers().some((m) => m.id === id);
+  }
 
   protected readonly form = this.fb.group({
     first_name: [this.emp?.first_name ?? '', [Validators.required, Validators.maxLength(80)]],
@@ -285,6 +309,7 @@ export class EmployeeDrawer {
     city: [this.emp?.address?.city ?? ''],
     designation_id: [this.emp?.designation_id ?? ''],
     department_id: [this.emp?.department_id ?? ''],
+    reports_to_id: [this.emp?.reports_to_id ?? ''],
     employment_type: [(this.emp?.employment_type ?? 'permanent') as EmploymentType],
     joining_date: [this.emp?.joining_date ?? todayIso(), Validators.required],
     employee_code: [this.emp?.employee_code ?? '', Validators.maxLength(30)],
@@ -301,6 +326,11 @@ export class EmployeeDrawer {
 
   constructor() {
     if (this.emp) this.form.controls.employee_code.disable();
+    // Possible managers: active staff other than this person (silent; the field just stays short on error).
+    this.api.list({ status: 'active' }, { limit: 100 }).subscribe({
+      next: (r) => this.managers.set(r.data.filter((m) => m.id !== this.emp?.id)),
+      error: () => undefined,
+    });
     // A designation brings its teaching flag, as on the backend.
     this.form.controls.designation_id.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => {
       const d = this.data.designations.find((x) => x.id === id);
@@ -343,6 +373,7 @@ export class EmployeeDrawer {
       address: strip(address),
       designation_id: v.designation_id,
       department_id: v.department_id,
+      reports_to_id: v.reports_to_id,
       employment_type: v.employment_type,
       joining_date: v.joining_date,
       employee_code: t(v.employee_code).toUpperCase(),

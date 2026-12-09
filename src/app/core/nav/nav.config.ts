@@ -112,6 +112,13 @@ export const ADMIN_NAV: NavSection[] = [
         permissions: ['reports.dashboard.teacher'],
         module: 'M23',
       },
+      {
+        label: 'Approvals',
+        icon: 'circle-check',
+        link: '/approvals',
+        permissions: ['approvals.inbox', 'approvals.workflow.manage'],
+        module: 'M02',
+      },
     ],
   },
   {
@@ -570,6 +577,7 @@ const ADM_VIEW = [
   'admissions.application.decide',
 ];
 const LEAVE_STAFF = ['hr.leave.approve', 'hr.leave.manage'];
+const AP_INBOX = ['approvals.inbox', 'approvals.workflow.manage'];
 const COMMS_VIEW = ['comms.announcement.view', 'comms.announcement.manage'];
 const FO_VIEW = ['frontoffice.view', 'frontoffice.manage'];
 const TR_VIEW = ['transport.view', 'transport.manage'];
@@ -595,6 +603,16 @@ export const MODULE_PAGES: Readonly<Record<string, readonly NavPage[]>> = {
     { label: 'Applications', link: '/admissions/applications', permissions: ADM_VIEW },
     { label: 'Seats', link: '/admissions/seats', permissions: ADM_VIEW },
     { label: 'Online form', link: '/admissions/form', permissions: ['admissions.setup.manage'] },
+  ],
+  '/approvals': [
+    { label: 'Inbox', link: '/approvals', exact: true, permissions: AP_INBOX },
+    { label: 'Requests', link: '/approvals/requests', permissions: AP_INBOX },
+    {
+      label: 'Workflows',
+      link: '/approvals/workflows',
+      permissions: ['approvals.workflow.manage'],
+    },
+    { label: 'Delegations', link: '/approvals/delegations', permissions: AP_INBOX },
   ],
   '/leave': [
     { label: 'My leave', link: '/leave', exact: true, permissions: ['hr.leave.apply'] },

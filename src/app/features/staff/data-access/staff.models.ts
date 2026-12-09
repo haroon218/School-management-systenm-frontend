@@ -83,6 +83,9 @@ export interface Employee extends EmployeeSummary {
   emergency_contact: EmergencyContact | null;
   /** The school's custom fields (D093), keyed by field key. */
   custom_fields?: Record<string, unknown> | null;
+  /** Reporting manager (an employee), used by "reporting manager" approval steps (H1). */
+  reports_to_id?: string | null;
+  reports_to_name?: string;
   updated_at: string;
 }
 
@@ -106,6 +109,8 @@ export interface EmployeeInput {
   qualifications?: Qualification[];
   emergency_contact?: EmergencyContact;
   custom_fields?: Record<string, unknown>;
+  /** "" clears it on update. */
+  reports_to_id?: string;
 }
 
 export interface StaffFilters {
@@ -142,6 +147,8 @@ export const STAFF_ERRORS: Record<string, string> = {
   employee_code_taken: 'Another employee already uses this code.',
   user_already_linked: 'This login is already linked to another employee.',
   forbidden: "You don't have permission to do that.",
+  self: "Someone can't report to themselves.",
+  loop: 'That manager already reports to this person, directly or through others.',
 };
 
 /** "3 yrs 2 mos" since joining (as of `on`), or "Joins Mar 1" for future dates. */
@@ -191,6 +198,7 @@ export function employeePatch(before: Employee, after: EmployeeInput): EmployeeI
     employment_type: before.employment_type,
     is_teaching: before.is_teaching,
     joining_date: before.joining_date,
+    reports_to_id: before.reports_to_id ?? '',
   };
   for (const [k, v] of Object.entries(after)) {
     if (k === 'address' || k === 'qualifications' || k === 'emergency_contact') continue;

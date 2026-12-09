@@ -1,11 +1,8 @@
 import { type Page, expect, test } from '@playwright/test';
-import { loginDemo, openSection } from './helpers';
+import { loginDemo, openPage, openSection } from './helpers';
 
 async function openTab(page: Page, name: string): Promise<void> {
-  await page
-    .getByRole('navigation', { name: 'Accounts' })
-    .getByRole('link', { name, exact: true })
-    .click();
+  await openPage(page, 'Accounts', name);
 }
 
 async function pickAccount(page: Page, line: number, code: string): Promise<void> {

@@ -145,6 +145,8 @@ import { EMPLOYEE_STATUS, TYPE_LABEL, tenure } from '../data-access/staff.models
                 <dd class="text-fg">{{ e.designation_name || '—' }}</dd>
                 <dt class="text-fg-muted">Department</dt>
                 <dd class="text-fg">{{ e.department_name || '—' }}</dd>
+                <dt class="text-fg-muted">Reports to</dt>
+                <dd class="text-fg">{{ e.reports_to_name || '—' }}</dd>
                 <dt class="text-fg-muted">Employment</dt>
                 <dd class="text-fg">{{ typeLabel[e.employment_type] }}</dd>
                 <dt class="text-fg-muted">Joined</dt>

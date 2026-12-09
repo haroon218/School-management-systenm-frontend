@@ -1,8 +1,7 @@
-import { expect, test } from '@playwright/test';
-import { loginDemo, openSection } from './helpers';
+import { expect, type Page, test } from '@playwright/test';
+import { loginDemo, openPage, openSection } from './helpers';
 
-const openTab = (page: import('@playwright/test').Page, name: string) =>
-  page.getByRole('navigation', { name: 'Leave' }).getByRole('link', { name, exact: true }).click();
+const openTab = (page: Page, name: string) => openPage(page, 'Leave', name);
 
 /** dd/mm/yyyy for the first Monday of March next year, plus n days. */
 function marchDay(n: number): { text: string; year: number } {

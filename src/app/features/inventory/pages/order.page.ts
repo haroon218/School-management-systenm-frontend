@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } fro
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { ApprovalProgress } from '../../../shared/approvals/approval-progress';
 import { MoneyPipe } from '../../../shared/pipes/money.pipe';
 import { UiBadge } from '../../../shared/ui/badge/badge';
 import { UiButton } from '../../../shared/ui/button/button';
@@ -40,6 +41,7 @@ const BILL_STATUS: Record<string, string> = {
 @Component({
   selector: 'app-order-page',
   imports: [
+    ApprovalProgress,
     DatePipe,
     HasPermissionDirective,
     MoneyPipe,
@@ -93,6 +95,13 @@ const BILL_STATUS: Record<string, string> = {
           }
         </ng-container>
       </ui-page-header>
+
+      <app-approval-progress
+        type="purchase_order"
+        [subjectId]="o.id"
+        [version]="o.status"
+        class="mb-4 block"
+      />
 
       <div class="mb-4 flex flex-wrap items-center gap-3 text-sm">
         <ui-badge [tone]="tone(o.status)" data-testid="po-status">{{ label(o.status) }}</ui-badge>
