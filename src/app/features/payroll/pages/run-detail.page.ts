@@ -33,7 +33,11 @@ import {
 } from '../../../shared/ui';
 import { saveBlob } from '../../../shared/utils/download';
 import { PayDrawer, type PayDrawerData } from '../components/pay.drawer';
-import { PayslipDrawer, type PayslipDrawerData } from '../components/payslip.drawer';
+import {
+  PayslipDrawer,
+  type PayslipDrawerData,
+  type PayslipPayActions,
+} from '../components/payslip.drawer';
 import { RUN_APPROVE, RUN_MANAGE, SALARY_VIEW } from '../data-access/payroll.perms';
 import { PayrollApi } from '../data-access/payroll.api';
 import {
@@ -41,6 +45,8 @@ import {
   periodLabel,
   RUN_ERRORS,
   RUN_STATUS,
+  SLIP_PAY_STATE,
+  slipPayState,
   type RunStatus,
   type PayrollRun,
   type PayslipRow,
@@ -238,6 +244,29 @@ import {
         </p>
       }
 
+      @if (paidStage(r) && (r.outstanding_minor ?? 0) > 0) {
+        <div
+          role="status"
+          data-testid="run-outstanding"
+          class="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-border bg-surface-2 px-4 py-3 text-sm text-fg"
+        >
+          <ui-icon name="wallet" [size]="16" class="text-fg-muted" />
+          <span
+            ><span class="font-medium tabular-nums">{{ r.outstanding_minor ?? 0 | money }}</span>
+            still to pay</span
+          >
+          @if (r.held_count) {
+            <span class="text-fg-muted"
+              >· {{ r.held_count }}
+              {{ r.held_count === 1 ? 'payslip is' : 'payslips are' }} held</span
+            >
+          }
+          @if (r.status === 'paid') {
+            <span class="text-fg-muted">· open a payslip to pay it before locking the run</span>
+          }
+        </div>
+      }
+
       @if (r.skipped.length) {
         <div
           role="status"
@@ -298,7 +327,13 @@ import {
           <ng-template uiCell="net_minor" let-row>
             <span class="font-medium text-fg tabular-nums">{{ row.net_minor | money }}</span>
           </ng-template>
-          <ng-template uiCell="pay_mode" let-row>{{ mode[row.pay_mode] }}</ng-template>
+          <ng-template uiCell="pay_mode" let-row>
+            {{ mode[row.pay_mode] }}
+            @if (paidStage(r) || row.held) {
+              @let st = payState[slipState(row)];
+              <ui-badge [tone]="st.tone" class="ml-1">{{ st.label }}</ui-badge>
+            }
+          </ng-template>
           <ui-empty-state
             empty
             icon="users"
@@ -319,10 +354,14 @@ export class RunDetailPage {
   private readonly router = inject(Router);
   protected readonly manage = RUN_MANAGE;
   protected readonly approve = RUN_APPROVE;
-  protected readonly canSalary = inject(AuthService).canAny(SALARY_VIEW);
+  private readonly auth = inject(AuthService);
+  protected readonly canSalary = this.auth.canAny(SALARY_VIEW);
+  private readonly canManage = this.auth.canAny(RUN_MANAGE);
   protected readonly status: Record<string, (typeof RUN_STATUS)[RunStatus]> = RUN_STATUS;
   protected readonly mode: Record<string, string> = PAY_MODE_LABEL;
   protected readonly label = periodLabel;
+  protected readonly payState = SLIP_PAY_STATE;
+  protected readonly slipState = slipPayState;
   protected readonly run = signal<PayrollRun | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal<string | null>(null);
@@ -338,7 +377,7 @@ export class RunDetailPage {
       class: 'hidden lg:table-cell',
     },
     { key: 'net_minor', header: 'Net', align: 'right' },
-    { key: 'pay_mode', header: 'Paid by', class: 'hidden lg:table-cell' },
+    { key: 'pay_mode', header: 'Paid by', class: 'hidden sm:table-cell' },
   ];
 
   constructor() {
@@ -360,6 +399,20 @@ export class RunDetailPage {
 
   protected date(iso: string): string {
     return formatDate(iso);
+  }
+
+  /** Approved runs onwards show what is paid and still owed (D109). */
+  protected paidStage(r: PayrollRun): boolean {
+    return r.status === 'approved' || r.status === 'paid' || r.status === 'locked';
+  }
+
+  /** Re-reads the run quietly so totals and badges follow a payslip change. */
+  private async refresh(): Promise<void> {
+    try {
+      this.run.set(await firstValueFrom(this.api.run(this.id())));
+    } catch {
+      // The drawer already showed the change; the next load picks it up.
+    }
   }
 
   private async step(key: string, fn: () => Promise<PayrollRun>, done: string): Promise<void> {
@@ -422,10 +475,23 @@ export class RunDetailPage {
 
   protected openSlip(row: PayslipRow): void {
     const runId = this.id();
+    const status = this.run()?.status;
+    const actions: PayslipPayActions | undefined =
+      this.canManage && status
+        ? {
+            runStatus: status,
+            hold: (reason) => this.api.holdPayslip(runId, row.id, reason),
+            release: () => this.api.releasePayslip(runId, row.id),
+            setMode: (mode) => this.api.setPayMode(runId, row.id, mode),
+            pay: (input) => this.api.paySlip(runId, row.id, input),
+            changed: () => void this.refresh(),
+          }
+        : undefined;
     this.drawer.open<void, PayslipDrawerData, PayslipDrawer>(PayslipDrawer, {
       title: row.employee_name,
       load: () => this.api.payslip(runId, row.id),
       pdf: () => this.api.pdf({ run: runId, payslip: row.id }),
+      actions,
     });
   }
 

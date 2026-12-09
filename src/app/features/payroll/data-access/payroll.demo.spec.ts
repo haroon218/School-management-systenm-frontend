@@ -49,6 +49,16 @@ describe('PayrollDemoBackend', () => {
   });
 });
 
+/** The problem code a demo call fails with. */
+function codeOf(fn: () => unknown): string | undefined {
+  try {
+    fn();
+  } catch (e) {
+    return (e as { error?: { code?: string } }).error?.code;
+  }
+  return undefined;
+}
+
 describe('PayrollDemoBackend runs', () => {
   const thisMonth = new Date().toISOString().slice(0, 7);
 
@@ -328,5 +338,56 @@ describe('PayrollDemoBackend runs', () => {
     expect(again.lines.filter((l) => l.code === 'ARREARS').map((l) => l.amount_minor)).toEqual([
       2 * diff,
     ]);
+  });
+
+  it('holds a payslip, pays the rest and settles it in parts before locking (P5)', () => {
+    const d = new PayrollDemoBackend();
+    const seeded = d
+      .listRuns(new Date().getFullYear())
+      .concat(d.listRuns(new Date().getFullYear() - 1));
+    const old = d.getRun(seeded.find((r) => r.status === 'paid')!.id);
+    expect(old.outstanding_minor).toBe(0);
+    expect(old.paid_minor).toBe(old.net_minor);
+
+    const run = d.createRun('b-main', thisMonth);
+    const bank = run.payslips.find((p) => p.pay_mode === 'bank')!;
+    const cash = run.payslips.find((p) => p.pay_mode !== 'bank')!;
+    expect(codeOf(() => d.paySlip(run.id, bank.id, { paid_on: `${thisMonth}-01` }))).toBe(
+      'invalid_status',
+    );
+    d.holdPayslip(run.id, bank.id, true, 'Documents pending');
+    expect(d.getRun(run.id).held_count).toBe(1);
+    d.transition(run.id, 'approve');
+    expect(d.bankCsv(run.id).split('\n').filter(Boolean)).toHaveLength(9); // held left out
+    expect(codeOf(() => d.setPayMode(run.id, cash.id, 'bank'))).toBe('no_bank_account');
+
+    let r = d.pay(run.id, `${thisMonth}-28`, 'Batch 1');
+    expect(r.status).toBe('paid');
+    expect(r.outstanding_minor).toBe(bank.net_minor);
+    expect(r.payslips.find((p) => p.id === bank.id)!.paid_minor).toBe(0);
+    expect(codeOf(() => d.transition(run.id, 'lock'))).toBe('pay_outstanding');
+    expect(codeOf(() => d.paySlip(run.id, bank.id, { paid_on: `${thisMonth}-28` }))).toBe(
+      'payslip_held',
+    );
+
+    d.holdPayslip(run.id, bank.id, false);
+    const half = Math.floor(bank.net_minor / 2);
+    let slip = d.paySlip(run.id, bank.id, {
+      amount_minor: half,
+      paid_on: `${thisMonth}-28`,
+      mode: 'cash',
+    });
+    expect(slip.outstanding_minor).toBe(bank.net_minor - half);
+    expect(
+      codeOf(() =>
+        d.paySlip(run.id, bank.id, { amount_minor: bank.net_minor, paid_on: `${thisMonth}-28` }),
+      ),
+    ).toBe('validation_failed');
+    slip = d.paySlip(run.id, bank.id, { paid_on: `${thisMonth}-29`, reference: 'CHQ 12' });
+    expect(slip.payments!.map((p) => p.mode)).toEqual(['cash', 'bank']);
+    expect(codeOf(() => d.holdPayslip(run.id, bank.id, true))).toBe('payslip_paid');
+    r = d.transition(run.id, 'lock');
+    expect(r.status).toBe('locked');
+    expect(r.outstanding_minor).toBe(0);
   });
 });

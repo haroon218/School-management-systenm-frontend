@@ -64,6 +64,8 @@ import {
   type SalaryRevisionInput,
   type SalaryStructure,
   type SalaryStructureInput,
+  type SlipPaymentInput,
+  type PayMode,
 } from './payroll.models';
 
 const fail = (status: number, code: string, detail: string, field?: string) =>
@@ -272,7 +274,9 @@ export class PayrollDemoBackend {
         const sl = this.slips.get(p.id)!;
         sl.run_status = status;
         sl.paid_on = run.paid_on;
+        this.addPayment(sl, sl.net_minor, run.paid_on, sl.pay_mode, run.payment_ref, 'Omar Farooq');
       }
+      this.totals(run);
     }
   }
 
@@ -708,6 +712,11 @@ export class PayrollDemoBackend {
         contributions: contribs.filter((c) => c.employee_minor || c.employer_minor),
         employer_minor: contribs.reduce((a, c) => a + c.employer_minor, 0),
         arrears: settle.filter((m) => m.amount_minor),
+        held: false,
+        hold_reason: null,
+        paid_minor: 0,
+        outstanding_minor: gross + extra - deductions,
+        payments: [],
       };
       this.slips.set(slip.id, slip);
       const {
@@ -724,6 +733,7 @@ export class PayrollDemoBackend {
         contributions: _c,
         employer_minor: _e,
         arrears: _ar,
+        payments: _pm,
         ...row
       } = slip;
       run.payslips.push(row);
@@ -754,6 +764,95 @@ export class PayrollDemoBackend {
       (a, p) => a + (this.slips.get(p.id)?.employer_minor ?? 0),
       0,
     );
+    // D109: copy each slip's hold and payment state onto its row.
+    for (const row of run.payslips) {
+      const sl = this.slips.get(row.id);
+      if (!sl) continue;
+      row.pay_mode = sl.pay_mode;
+      row.held = sl.held ?? false;
+      row.hold_reason = sl.hold_reason ?? null;
+      row.paid_minor = sl.paid_minor ?? 0;
+      row.outstanding_minor = row.net_minor - row.paid_minor;
+      sl.outstanding_minor = row.outstanding_minor;
+    }
+    run.held_count = run.payslips.filter((p) => p.held).length;
+    run.paid_minor = run.payslips.reduce((a, p) => a + (p.paid_minor ?? 0), 0);
+    run.outstanding_minor = run.net_minor - run.paid_minor;
+  }
+
+  // ── Holds and part-payments (P5, API D109) ──
+
+  private addPayment(
+    sl: Payslip,
+    amount: number,
+    paidOn: string,
+    mode: PayMode,
+    reference: string | null | undefined,
+    by = 'Sana Malik',
+  ): void {
+    if (amount <= 0) return;
+    sl.payments = [
+      ...(sl.payments ?? []),
+      {
+        id: nid('pp'),
+        amount_minor: amount,
+        paid_on: paidOn,
+        mode,
+        reference: reference || null,
+        created_by_name: by,
+        created_at: new Date().toISOString(),
+      },
+    ];
+    sl.paid_minor = (sl.paid_minor ?? 0) + amount;
+    sl.outstanding_minor = sl.net_minor - sl.paid_minor;
+  }
+
+  private runSlip(runId: string, id: string): { run: PayrollRun; sl: Payslip } {
+    const run = this.findRun(runId);
+    const sl = this.slips.get(id);
+    if (!sl || sl.payroll_run_id !== runId) throw fail(404, 'not_found', 'Payslip not found.');
+    return { run, sl };
+  }
+
+  holdPayslip(runId: string, id: string, hold: boolean, reason?: string): Payslip {
+    const { run, sl } = this.runSlip(runId, id);
+    if (!['computed', 'approved', 'paid'].includes(run.status))
+      throw fail(409, 'invalid_status', `A payslip on a ${run.status} run can’t be held.`);
+    if (hold && (sl.paid_minor ?? 0) >= sl.net_minor && sl.net_minor > 0)
+      throw fail(409, 'payslip_paid', 'This payslip is already fully paid.');
+    sl.held = hold;
+    sl.hold_reason = hold ? reason?.trim() || null : null;
+    this.totals(run);
+    return sl;
+  }
+
+  setPayMode(runId: string, id: string, mode: PayMode): Payslip {
+    const { run, sl } = this.runSlip(runId, id);
+    if (run.status === 'locked') throw fail(409, 'invalid_status', 'This run is locked.');
+    const acct = this.account(sl.employee_id);
+    if (mode === 'bank' && !acct.account_number)
+      throw fail(422, 'no_bank_account', 'Add a bank account for this employee first.');
+    sl.pay_mode = mode;
+    sl.bank_name = mode === 'bank' ? acct.bank_name : null;
+    sl.account_number = mode === 'bank' ? acct.account_number : null;
+    this.totals(run);
+    return sl;
+  }
+
+  paySlip(runId: string, id: string, input: SlipPaymentInput): Payslip {
+    const { run, sl } = this.runSlip(runId, id);
+    if (run.status !== 'approved' && run.status !== 'paid')
+      throw fail(409, 'invalid_status', 'Approve the run before paying.');
+    if (sl.held) throw fail(409, 'payslip_held', 'Release the payslip before paying it.');
+    const owed = sl.net_minor - (sl.paid_minor ?? 0);
+    if (owed <= 0) throw fail(409, 'payslip_paid', 'This payslip is already fully paid.');
+    const amount = input.amount_minor ?? owed;
+    if (amount > owed)
+      throw fail(422, 'validation_failed', 'The amount is more than what is owed.', 'amount_minor');
+    this.addPayment(sl, amount, input.paid_on, input.mode ?? sl.pay_mode, input.reference);
+    sl.paid_on = input.paid_on;
+    this.totals(run);
+    return sl;
   }
 
   // ── Arrears and increments (P4, API D108) ──
@@ -1403,6 +1502,18 @@ export class PayrollDemoBackend {
       throw fail(409, 'invalid_status', `A run that is ${run.status} can’t do that.`);
     if (action === 'approve' && run.employees === 0)
       throw fail(422, 'empty_run', 'No payslips were computed.');
+    if (action === 'reopen' && (run.paid_minor ?? 0) > 0)
+      throw fail(
+        409,
+        'has_payments',
+        'Some payslips are already paid, so the run can’t be reopened.',
+      );
+    if (action === 'lock' && (run.outstanding_minor ?? 0) > 0)
+      throw fail(
+        409,
+        'pay_outstanding',
+        'Pay or settle every payslip before locking. Held or part-paid pay is still owed.',
+      );
     run.status = action === 'approve' ? 'approved' : action === 'reopen' ? 'computed' : 'locked';
     if (action === 'approve') {
       run.approved_at = new Date().toISOString();
@@ -1427,8 +1538,11 @@ export class PayrollDemoBackend {
     for (const p of run.payslips) {
       const sl = this.slips.get(p.id)!;
       sl.run_status = 'paid';
+      if (sl.held) continue; // D109: held pay waits for release
+      this.addPayment(sl, sl.net_minor - (sl.paid_minor ?? 0), paidOn, sl.pay_mode, reference);
       sl.paid_on = paidOn;
     }
+    this.totals(run);
     return run;
   }
 
@@ -1453,7 +1567,7 @@ export class PayrollDemoBackend {
       throw fail(409, 'not_approved', 'Approve the run before downloading the bank file.');
     const rows = run.payslips
       .map((p) => this.slips.get(p.id)!)
-      .filter((s) => s.pay_mode === 'bank' && s.net_minor > 0)
+      .filter((s) => s.pay_mode === 'bank' && !s.held && s.net_minor - (s.paid_minor ?? 0) > 0)
       .map((s) =>
         [
           s.employee_code,
@@ -1461,7 +1575,7 @@ export class PayrollDemoBackend {
           s.account_title ?? s.employee_name,
           s.bank_name,
           s.account_number,
-          (s.net_minor / 100).toFixed(2),
+          ((s.net_minor - (s.paid_minor ?? 0)) / 100).toFixed(2),
           `Salary ${run.period}`,
         ].join(','),
       );

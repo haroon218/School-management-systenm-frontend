@@ -55,6 +55,18 @@ export interface PayDrawerData {
         <ui-form-field label="Reference" for="pay-ref" hint="Bank batch or cheque numbers">
           <input uiInput id="pay-ref" maxlength="120" [(ngModel)]="reference" />
         </ui-form-field>
+        @if (data.run.held_count) {
+          <p
+            role="status"
+            class="flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2 text-sm text-fg"
+            data-testid="pay-held-note"
+          >
+            <ui-icon name="warning" [size]="16" class="mt-0.5 shrink-0 text-warning" />
+            {{ data.run.held_count }} held
+            {{ data.run.held_count === 1 ? 'payslip is' : 'payslips are' }} left unpaid until
+            released.
+          </p>
+        }
         <p class="text-sm text-fg-muted">
           Staff with a login get a notification and can download their payslip.
         </p>

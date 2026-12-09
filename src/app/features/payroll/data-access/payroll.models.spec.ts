@@ -28,6 +28,9 @@ import {
   toBp,
   type SalaryComponent,
   type SalaryStructure,
+  slipPayState,
+  slipPaymentProblem,
+  type PayslipRow,
 } from './payroll.models';
 
 const comp = (
@@ -301,5 +304,40 @@ describe('increments and arrears (P4)', () => {
     expect(arrearsLabel('Arrears', '2025-12', '2026-01')).toBe(
       'Arrears (December 2025 – January 2026)',
     );
+  });
+});
+
+describe('holds and part-payments (P5)', () => {
+  const row = (over: Partial<PayslipRow> = {}): PayslipRow => ({
+    id: 's1',
+    employee_id: 'e1',
+    employee_name: 'A',
+    employee_code: 'E1',
+    designation_name: '',
+    payable_days: 30,
+    unpaid_leave_days: 0,
+    absent_days: 0,
+    gross_minor: 120000,
+    deductions_minor: 20000,
+    net_minor: 100000,
+    pay_mode: 'bank',
+    ...over,
+  });
+
+  it('works out where a payslip stands', () => {
+    expect(slipPayState(row())).toBe('unpaid');
+    expect(slipPayState(row({ held: true, paid_minor: 50000 }))).toBe('held');
+    expect(slipPayState(row({ paid_minor: 50000 }))).toBe('part_paid');
+    expect(slipPayState(row({ paid_minor: 100000 }))).toBe('paid');
+    expect(slipPayState(row({ net_minor: 0 }))).toBe('paid');
+  });
+
+  it('says why a payment would be refused', () => {
+    expect(slipPaymentProblem(row(), 'computed', null)).toMatch(/Approve/);
+    expect(slipPaymentProblem(row({ held: true }), 'paid', null)).toMatch(/Release/);
+    expect(slipPaymentProblem(row({ paid_minor: 100000 }), 'paid', null)).toMatch(/fully paid/);
+    expect(slipPaymentProblem(row({ paid_minor: 40000 }), 'paid', 70000)).toMatch(/more than/);
+    expect(slipPaymentProblem(row({ paid_minor: 40000 }), 'paid', 60000)).toBeNull();
+    expect(slipPaymentProblem(row(), 'approved', 0)).toMatch(/above zero/);
   });
 });

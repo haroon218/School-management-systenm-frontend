@@ -292,6 +292,11 @@ export interface PayslipRow {
   deductions_minor: number;
   net_minor: number;
   pay_mode: PayMode;
+  /** Held back from bulk payment and the bank file (D109). */
+  held?: boolean;
+  hold_reason?: string | null;
+  paid_minor?: number;
+  outstanding_minor?: number;
 }
 
 export interface PayrollRun extends PayrollRunSummary {
@@ -304,6 +309,10 @@ export interface PayrollRun extends PayrollRunSummary {
   payment_ref: string | null;
   paid_by_name: string;
   locked_at: string | null;
+  /** D109: held payslips and what is still owed. */
+  held_count?: number;
+  paid_minor?: number;
+  outstanding_minor?: number;
   payslips: PayslipRow[];
 }
 
@@ -323,6 +332,61 @@ export interface Payslip extends PayslipRow {
   employer_minor?: number;
   /** Earlier months settled here (D108); negative = recovered. The total is the ARREARS / ARREARS_REC line. */
   arrears?: ArrearMonth[];
+  /** Payments made against this payslip (D109). */
+  payments?: SlipPayment[];
+}
+
+export interface SlipPayment {
+  id: string;
+  amount_minor: number;
+  paid_on: string;
+  mode: PayMode;
+  reference: string | null;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface SlipPaymentInput {
+  /** Defaults to all that is still owed. */
+  amount_minor?: number;
+  paid_on: string;
+  mode?: PayMode;
+  reference?: string;
+}
+
+/** Where a payslip stands on payment (D109). */
+export type SlipPayState = 'held' | 'unpaid' | 'part_paid' | 'paid';
+
+export function slipPayState(s: PayslipRow): SlipPayState {
+  const paid = s.paid_minor ?? 0;
+  if (s.held) return 'held';
+  if (paid <= 0) return s.net_minor === 0 ? 'paid' : 'unpaid';
+  return paid >= s.net_minor ? 'paid' : 'part_paid';
+}
+
+export const SLIP_PAY_STATE: Record<
+  SlipPayState,
+  { label: string; tone: 'neutral' | 'warning' | 'info' | 'success' }
+> = {
+  held: { label: 'Held', tone: 'warning' },
+  unpaid: { label: 'Unpaid', tone: 'neutral' },
+  part_paid: { label: 'Part-paid', tone: 'info' },
+  paid: { label: 'Paid', tone: 'success' },
+};
+
+/** What a new payment against a payslip would be refused for, or null. */
+export function slipPaymentProblem(
+  slip: PayslipRow,
+  runStatus: RunStatus,
+  amountMinor: number | null,
+): string | null {
+  if (runStatus !== 'approved' && runStatus !== 'paid') return 'Approve the run before paying.';
+  if (slip.held) return 'Release the payslip before paying it.';
+  const owed = slip.outstanding_minor ?? slip.net_minor - (slip.paid_minor ?? 0);
+  if (owed <= 0) return 'This payslip is fully paid.';
+  if (amountMinor !== null && amountMinor <= 0) return 'Enter an amount above zero.';
+  if (amountMinor !== null && amountMinor > owed) return 'The amount is more than what is owed.';
+  return null;
 }
 
 export interface ArrearMonth {
@@ -351,6 +415,9 @@ export const RUN_ERRORS: Record<string, string> = {
   invalid_status: 'The run has moved on; reload and try again.',
   not_approved: 'Approve the run before downloading the bank file.',
   pdf_unavailable: 'PDF downloads aren’t set up on this server.',
+  has_payments: 'Some payslips are already paid, so the run can’t be reopened.',
+  pay_outstanding:
+    'Pay or settle every payslip before locking. Held or part-paid pay is still owed.',
 };
 
 /** "2026-03" → "March 2026". */

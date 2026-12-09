@@ -438,3 +438,71 @@ test('increments: backdated raise with preview, then arrears on the next run', a
     page.getByRole('dialog').getByRole('region', { name: 'Earnings' }),
   ).not.toContainText('Arrears');
 });
+
+test('holds and part-payments: held pay is skipped, then settled before locking', async ({
+  page,
+}) => {
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  await loginDemo(page);
+  await openSection(page, 'Payroll');
+  await page.getByRole('link', { name: 'Runs' }).click();
+  await page.getByRole('button', { name: 'New run' }).click();
+  const drawer = page.getByRole('dialog');
+  await drawer.getByRole('combobox', { name: 'Month' }).selectOption(thisMonth);
+  await drawer.getByRole('button', { name: 'Create and compute' }).click();
+  await expect(page.getByTestId('run-status')).toHaveText('Computed');
+
+  // Hold one payslip while the run is computed.
+  await page.getByRole('row', { name: /Usman Tariq/ }).click();
+  let slip = page.getByRole('dialog');
+  const payment = slip.getByRole('region', { name: 'Payment' });
+  await expect(payment.getByTestId('slip-pay-state')).toHaveText('Unpaid');
+  await payment.getByRole('textbox', { name: 'Hold reason' }).fill('Clearance pending');
+  await payment.getByRole('button', { name: 'Hold' }).click();
+  await expect(page.getByText('Payslip held')).toBeVisible();
+  await expect(payment.getByTestId('slip-pay-state')).toHaveText('Held');
+  await expect(payment).toContainText('Clearance pending');
+  await slip.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await expect(page.getByRole('row', { name: /Usman Tariq/ })).toContainText('Held');
+
+  // Approve and pay: the held payslip stays unpaid, so the run can't be locked.
+  await page.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.getByTestId('run-status')).toHaveText('Approved');
+  await page.getByRole('button', { name: 'Mark paid' }).click();
+  const pay = page.getByRole('dialog');
+  await expect(pay.getByTestId('pay-held-note')).toContainText('1 held payslip is left unpaid');
+  await pay.getByRole('button', { name: 'Mark paid' }).click();
+  await expect(page.getByTestId('run-status')).toHaveText('Paid');
+  await expect(page.getByTestId('run-outstanding')).toContainText('1 payslip is held');
+  await expect(page.getByRole('row', { name: /Ayesha Khan/ })).toContainText('Paid');
+  await page.getByRole('button', { name: 'Lock' }).click();
+  await expect(page.getByText('Pay or settle every payslip before locking')).toBeVisible();
+  await expect(page.getByTestId('run-status')).toHaveText('Paid');
+
+  // Release, pay part in cash, then the rest.
+  await page.getByRole('row', { name: /Usman Tariq/ }).click();
+  slip = page.getByRole('dialog');
+  await slip.getByRole('button', { name: 'Release' }).click();
+  await expect(page.getByText('Payslip released')).toBeVisible();
+  const form = slip.getByRole('form', { name: 'Record payment' });
+  await form.getByRole('textbox', { name: 'Amount' }).fill('999999999');
+  await form.getByRole('button', { name: 'Record payment' }).click();
+  await expect(form).toContainText('more than what is owed');
+  await form.getByRole('textbox', { name: 'Amount' }).fill('10000');
+  await form.getByRole('combobox', { name: 'Paid by' }).selectOption('cash');
+  await form.getByRole('textbox', { name: 'Reference' }).fill('Receipt 41');
+  await form.getByRole('button', { name: 'Record payment' }).click();
+  await expect(page.getByText('Payment recorded')).toBeVisible();
+  await expect(slip.getByTestId('slip-pay-state')).toHaveText('Part-paid');
+  await expect(slip.getByRole('list', { name: 'Payments' })).toContainText('Receipt 41');
+  await form.getByRole('button', { name: 'Record payment' }).click(); // the rest, prefilled
+  await expect(slip.getByTestId('slip-pay-state')).toHaveText('Paid');
+  await expect(slip.getByRole('list', { name: 'Payments' }).getByRole('listitem')).toHaveCount(2);
+  await expect(slip.getByRole('form', { name: 'Record payment' })).toHaveCount(0);
+  await slip.getByRole('button', { name: 'Close', exact: true }).last().click();
+
+  await expect(page.getByTestId('run-outstanding')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Lock' }).click();
+  await expect(page.getByTestId('run-status')).toHaveText('Locked');
+});

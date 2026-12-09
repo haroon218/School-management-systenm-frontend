@@ -27,6 +27,8 @@ import type {
   MyPayslip,
   PayAccount,
   Payslip,
+  PayMode,
+  SlipPaymentInput,
   PayrollRun,
   PayrollRunSummary,
   RunAction,
@@ -195,6 +197,38 @@ export class PayrollApi {
 
   myPayslip(id: string): Observable<Payslip> {
     return this.demo((d) => d.myPayslip(id)) ?? this.req('GET', `/my/payslips/${id}`);
+  }
+
+  // ── Holds and part-payments (P5, API D109) ──
+
+  holdPayslip(runId: string, id: string, reason?: string): Observable<Payslip> {
+    return (
+      this.demo((d) => d.holdPayslip(runId, id, true, reason)) ??
+      this.req('POST', `/payroll/runs/${runId}/payslips/${id}/hold`, {
+        reason: reason?.trim() || undefined,
+      })
+    );
+  }
+
+  releasePayslip(runId: string, id: string): Observable<Payslip> {
+    return (
+      this.demo((d) => d.holdPayslip(runId, id, false)) ??
+      this.req('POST', `/payroll/runs/${runId}/payslips/${id}/release`, {})
+    );
+  }
+
+  setPayMode(runId: string, id: string, mode: PayMode): Observable<Payslip> {
+    return (
+      this.demo((d) => d.setPayMode(runId, id, mode)) ??
+      this.req('PUT', `/payroll/runs/${runId}/payslips/${id}/pay-mode`, { pay_mode: mode })
+    );
+  }
+
+  paySlip(runId: string, id: string, input: SlipPaymentInput): Observable<Payslip> {
+    return (
+      this.demo((d) => d.paySlip(runId, id, input)) ??
+      this.req('POST', `/payroll/runs/${runId}/payslips/${id}/payments`, input)
+    );
   }
 
   /** Bank transfer CSV of an approved, paid or locked run. */
