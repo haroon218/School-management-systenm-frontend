@@ -30,9 +30,11 @@ import { type GridMark, type GridRow, MarkGrid } from '../components/mark-grid';
 import { AttendanceApi } from '../data-access/attendance.api';
 import {
   ATTENDANCE_ERRORS,
+  CAME_IN,
   closedLabel,
   countMarks,
   EDIT_BLOCK_TEXT,
+  overtimeMinutes,
   STAFF_STATUSES,
   STATUS_META,
   type StaffDay,
@@ -129,8 +131,11 @@ import {
             [marks]="marks()"
             [statuses]="statuses"
             [readonly]="!d.editable"
+            extras
             (setStatus)="setStatus($event.id, $event.status)"
             (setRemarks)="setRemarks($event.id, $event.remarks)"
+            (setEarly)="patchMark($event.id, { early: $event.early })"
+            (setOvertime)="patchMark($event.id, { overtime: $event.hours })"
           />
         }
       </ui-card>
@@ -152,7 +157,7 @@ import {
             uiButton
             icon="check"
             [loading]="saving()"
-            [disabled]="d.marked && !dirty()"
+            [disabled]="(d.marked && !dirty()) || badOvertime()"
             (click)="save()"
           >
             {{ d.marked ? 'Save changes' : 'Save attendance' }}
@@ -198,9 +203,19 @@ export class StaffAttendancePage {
     const a = this.marks();
     const b = this.saved();
     return Object.keys(a).some(
-      (k) => a[k].status !== b[k]?.status || a[k].remarks !== b[k]?.remarks,
+      (k) =>
+        a[k].status !== b[k]?.status ||
+        a[k].remarks !== b[k]?.remarks ||
+        !!a[k].early !== !!b[k]?.early ||
+        overtimeMinutes(a[k].overtime ?? '') !== overtimeMinutes(b[k]?.overtime ?? ''),
     );
   });
+  /** Someone's overtime isn't 0–16 hours. */
+  protected readonly badOvertime = computed(() =>
+    Object.values(this.marks()).some(
+      (m) => CAME_IN.includes(m.status) && overtimeMinutes(m.overtime ?? '') === null,
+    ),
+  );
 
   constructor() {
     effect(() => {
@@ -227,7 +242,14 @@ export class StaffAttendancePage {
   private adopt(d: StaffDay): void {
     const m: Record<string, GridMark> = {};
     for (const e of d.employees) {
-      m[e.employee_id] = { status: e.status ?? 'present', remarks: e.remarks ?? '' };
+      m[e.employee_id] = {
+        status: e.status ?? 'present',
+        remarks: e.remarks ?? '',
+        early: e.early_leave,
+        overtime: e.overtime_minutes
+          ? String(Math.round((e.overtime_minutes / 60) * 100) / 100)
+          : '',
+      };
     }
     this.data.set(d);
     this.marks.set(m);
@@ -242,10 +264,22 @@ export class StaffAttendancePage {
   }
 
   protected setStatus(id: string, status: GridMark['status']): void {
-    this.marks.update((m) => ({
-      ...m,
-      [id]: { status, remarks: status === 'present' ? '' : (m[id]?.remarks ?? '') },
-    }));
+    this.marks.update((m) => {
+      const came = CAME_IN.includes(status);
+      return {
+        ...m,
+        [id]: {
+          status,
+          remarks: status === 'present' ? '' : (m[id]?.remarks ?? ''),
+          early: came ? m[id]?.early : false,
+          overtime: came ? m[id]?.overtime : '',
+        },
+      };
+    });
+  }
+
+  protected patchMark(id: string, p: Partial<GridMark>): void {
+    this.marks.update((m) => ({ ...m, [id]: { ...m[id], ...p } }));
   }
 
   protected setRemarks(id: string, remarks: string): void {
@@ -254,7 +288,12 @@ export class StaffAttendancePage {
 
   protected allPresent(): void {
     this.marks.update((m) =>
-      Object.fromEntries(Object.keys(m).map((k) => [k, { status: 'present', remarks: '' }])),
+      Object.fromEntries(
+        Object.entries(m).map(([k, v]) => [
+          k,
+          { status: 'present', remarks: '', early: v.early, overtime: v.overtime },
+        ]),
+      ),
     );
   }
 
@@ -262,12 +301,18 @@ export class StaffAttendancePage {
     const d = this.data();
     if (!d || this.saving()) return;
     const records = Object.entries(this.marks())
-      .filter(([, m]) => m.status !== 'present' || m.remarks.trim())
-      .map(([employee_id, m]) => ({
-        employee_id,
-        status: m.status,
-        ...(m.remarks.trim() ? { remarks: m.remarks.trim() } : {}),
-      }));
+      .map(([employee_id, m]) => {
+        const came = CAME_IN.includes(m.status);
+        const ot = came ? (overtimeMinutes(m.overtime ?? '') ?? 0) : 0;
+        return {
+          employee_id,
+          status: m.status,
+          ...(m.remarks.trim() ? { remarks: m.remarks.trim() } : {}),
+          ...(came && m.early ? { early_leave: true } : {}),
+          ...(ot ? { overtime_minutes: ot } : {}),
+        };
+      })
+      .filter((r) => r.status !== 'present' || r.remarks || r.early_leave || r.overtime_minutes);
     this.saving.set(true);
     try {
       const out = await firstValueFrom(

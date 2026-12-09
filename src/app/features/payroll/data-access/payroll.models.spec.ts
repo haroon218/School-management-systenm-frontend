@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  attendanceRulesProblem,
   computeSalary,
+  DEFAULT_ATTENDANCE_RULES,
+  dockedHalves,
+  dockRuleText,
+  hoursLabel,
+  overtimePay,
   csvRows,
   isOneTime,
   kindOfCategory,
@@ -151,5 +157,42 @@ describe('one-time pay (P1)', () => {
         staff,
       ).problems[0].message,
     ).toContain('header');
+  });
+});
+
+describe('attendance rules (P2)', () => {
+  it('docks every N marks and pays overtime like the API', () => {
+    expect(dockedHalves(7, 3, 1)).toBe(2);
+    expect(dockedHalves(2, 3, 1)).toBe(0);
+    expect(dockedHalves(4, 0, 2)).toBe(0);
+    const comp = { ...DEFAULT_ATTENDANCE_RULES, overtime_basis: 'component' as const };
+    // 200,000 ÷ 30 days ÷ 8 h × 2 h × 1.5 = 2,500
+    expect(overtimePay(comp, 200_000, 30, 120)).toBe(2_500);
+    const hourly = {
+      ...DEFAULT_ATTENDANCE_RULES,
+      overtime_basis: 'hourly' as const,
+      overtime_hourly_minor: 1_000,
+    };
+    expect(overtimePay(hourly, 0, 30, 90)).toBe(2_250);
+    expect(overtimePay(DEFAULT_ATTENDANCE_RULES, 200_000, 30, 120)).toBe(0);
+    expect([hoursLabel(90), hoursLabel(125), hoursLabel(45), hoursLabel(120)]).toEqual([
+      '1.5 h',
+      '2 h 5 min',
+      '45 min',
+      '2 h',
+    ]);
+  });
+
+  it('describes and checks the rules', () => {
+    expect(dockRuleText('Late arrivals', 3, 1)).toBe('Every 3 late arrivals dock half a day.');
+    expect(dockRuleText('Late arrivals', 1, 2)).toBe('Every late arrival docks a full day.');
+    expect(dockRuleText('Late arrivals', 0, 1)).toBe('Late arrivals are not docked.');
+    expect(attendanceRulesProblem(DEFAULT_ATTENDANCE_RULES)).toBeNull();
+    expect(
+      attendanceRulesProblem({ ...DEFAULT_ATTENDANCE_RULES, overtime_basis: 'component' })?.field,
+    ).toBe('overtime_component_id');
+    expect(
+      attendanceRulesProblem({ ...DEFAULT_ATTENDANCE_RULES, overtime_multiplier_bp: 5000 })?.field,
+    ).toBe('overtime_multiplier_bp');
   });
 });

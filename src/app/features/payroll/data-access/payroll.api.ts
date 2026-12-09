@@ -7,6 +7,7 @@ import { cleanParams, type ItemResponse, type ListParams } from '../../../core/h
 import { SILENT_ERRORS } from '../../../core/http/error.interceptor';
 import { PayrollDemoBackend } from './payroll.demo';
 import type {
+  AttendanceRules,
   AdjustmentImport,
   AdjustmentInput,
   RunAdjustments,
@@ -317,6 +318,17 @@ export class PayrollApi {
     return (
       this.demo((d) => d.taxSlabs(year)) ??
       this.req('GET', '/payroll/tax-slabs', undefined, { fiscal_year: year } as ListParams)
+    );
+  }
+
+  attendanceRules(): Observable<AttendanceRules> {
+    return this.demo((d) => d.attendanceRules()) ?? this.req('GET', '/payroll/attendance-rules');
+  }
+
+  setAttendanceRules(rules: AttendanceRules): Observable<AttendanceRules> {
+    return (
+      this.demo((d) => d.setAttendanceRules(rules)) ??
+      this.req('PUT', '/payroll/attendance-rules', rules)
     );
   }
 

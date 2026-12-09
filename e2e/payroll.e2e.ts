@@ -277,3 +277,39 @@ test('one-time pay on a run: bonus, fine, import and recovery change', async ({ 
     'Eid bonus',
   );
 });
+
+test('attendance rules: lates, early leaving and overtime reach the payslip', async ({ page }) => {
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  await loginDemo(page);
+  await openSection(page, 'Payroll');
+  await page.getByRole('link', { name: 'Attendance rules' }).click();
+  await expect(page.getByRole('heading', { name: 'Attendance rules', level: 1 })).toBeVisible();
+  await expect(page.getByTestId('late-rule')).toHaveText('Late arrivals are not docked.');
+
+  await page.getByRole('textbox', { name: 'Every … late marks' }).fill('3');
+  await expect(page.getByTestId('late-rule')).toHaveText('Every 3 late arrivals dock half a day.');
+  await page.getByRole('textbox', { name: 'Every … early leavings' }).fill('2');
+  await page.getByRole('combobox', { name: 'Pay overtime on' }).selectOption('component');
+  await expect(page.getByText('Choose the component overtime is paid on.')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Component' }).selectOption({ label: 'Basic salary' });
+  await page.getByRole('textbox', { name: 'Multiplier' }).fill('2');
+  await expect(page.getByTestId('ot-example')).toContainText('833');
+  await page.getByRole('button', { name: 'Save rules' }).click();
+  await expect(page.getByText('Attendance rules saved')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Runs' }).click();
+  await page.getByRole('button', { name: 'New run' }).click();
+  const drawer = page.getByRole('dialog');
+  await drawer.getByRole('combobox', { name: 'Month' }).selectOption(thisMonth);
+  await drawer.getByRole('button', { name: 'Create and compute' }).click();
+  await expect(page.getByTestId('run-status')).toHaveText('Computed');
+
+  await page.getByRole('row', { name: /Fatima Noor/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('Late arrivals (4 → half a day)');
+  await page.keyboard.press('Escape');
+  await page.getByRole('row', { name: /Hamza Raza/ }).click();
+  const slip = page.getByRole('dialog');
+  await expect(slip).toContainText('Early leaving (2 → half a day)');
+  await expect(slip.getByRole('region', { name: 'Earnings' })).toContainText('Overtime (6 h)');
+});

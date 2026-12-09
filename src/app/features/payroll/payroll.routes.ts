@@ -59,6 +59,13 @@ const routes: Routes = [
     loadComponent: () => import('./pages/tax.page').then((m) => m.TaxPage),
   },
   {
+    path: 'attendance-rules',
+    title: 'Attendance rules',
+    canMatch: [permissionGuard],
+    data: { permissions: ANY_PAYROLL },
+    loadComponent: () => import('./pages/attendance-rules.page').then((m) => m.AttendanceRulesPage),
+  },
+  {
     path: 'my',
     title: 'My payslips',
     canMatch: [permissionGuard],

@@ -175,6 +175,10 @@ export interface MarkRecord {
   employee_id?: string;
   status: AttendanceStatus;
   remarks?: string;
+  /** Staff only (D106): left before the end of the day. */
+  early_leave?: boolean;
+  /** Staff only (D106): overtime worked, in minutes (0–960). */
+  overtime_minutes?: number;
 }
 
 export interface MarkRequest {
@@ -261,6 +265,8 @@ export interface StaffRow {
   designation_name: string;
   status: AttendanceStatus | null;
   remarks: string | null;
+  early_leave: boolean;
+  overtime_minutes: number;
 }
 
 export interface StaffDay {
@@ -316,4 +322,16 @@ export function registerCsv(r: Register): string {
     s.percentage,
   ]);
   return [head, ...rows].map((row) => row.map(esc).join(',')).join('\n');
+}
+
+/** Statuses where someone came in, so early leaving and overtime can be recorded (D106). */
+export const CAME_IN: AttendanceStatus[] = ['present', 'late', 'half_day'];
+
+/** Overtime typed in hours ("1.5") as minutes; null when it isn't 0–16 hours. */
+export function overtimeMinutes(hours: string): number | null {
+  const t = hours.trim();
+  if (!t) return 0;
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  const m = Math.round(Number(t) * 60);
+  return m <= 960 ? m : null;
 }

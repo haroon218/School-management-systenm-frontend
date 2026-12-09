@@ -218,4 +218,32 @@ describe('PayrollDemoBackend runs', () => {
     expect(d.runAdjustments(run.id).editable).toBe(false);
     expect(() => d.deleteAdjustment(run.id, a.items[0].id)).toThrow();
   });
+
+  it('applies attendance rules when computing (P2)', () => {
+    const d = new PayrollDemoBackend();
+    const run = d.createRun('b-main', thisMonth);
+    const slipOf = (emp: string) =>
+      d.payslip(run.id, d.getRun(run.id).payslips.find((p) => p.employee_id === emp)!.id);
+    const codes = (emp: string) => slipOf(emp).lines.map((l) => l.code);
+    expect(codes('emp-3')).not.toContain('LATE');
+    expect(() =>
+      d.setAttendanceRules({ ...d.attendanceRules(), overtime_basis: 'component' }),
+    ).toThrow();
+    d.setAttendanceRules({
+      ...d.attendanceRules(),
+      late_count: 3,
+      early_count: 1,
+      early_halves: 2,
+      overtime_basis: 'gross',
+    });
+    const before = slipOf('emp-4').gross_minor;
+    d.recompute(run.id);
+    const fatima = slipOf('emp-3').lines.find((l) => l.code === 'LATE')!;
+    expect(fatima.name).toBe('Late arrivals (4 → half a day)');
+    const hamza = slipOf('emp-4');
+    expect(hamza.lines.find((l) => l.code === 'EARLY')!.name).toBe('Early leaving (2 → 2 days)');
+    const ot = hamza.lines.find((l) => l.code === 'OVERTIME')!;
+    expect(ot.name).toBe('Overtime (6 h)');
+    expect(hamza.gross_minor).toBe(before + ot.amount_minor);
+  });
 });

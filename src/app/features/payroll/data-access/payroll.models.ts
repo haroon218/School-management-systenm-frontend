@@ -757,3 +757,107 @@ export function parseAdjustmentRows(
     out.problems.push({ row: 1, message: 'The file has a header row but no items.' });
   return out;
 }
+
+// ── Attendance rules into pay (P2, D106) ──
+
+export type OvertimeBasis = 'off' | 'gross' | 'component' | 'hourly';
+
+export interface AttendanceRules {
+  /** Every N late marks dock `late_halves` half days; 0 = off. */
+  late_count: number;
+  late_halves: 1 | 2;
+  early_count: number;
+  early_halves: 1 | 2;
+  overtime_basis: OvertimeBasis;
+  overtime_component_id: string | null;
+  overtime_hourly_minor: number | null;
+  /** 15000 = 1.5 ×. */
+  overtime_multiplier_bp: number;
+  /** A working day in minutes, for the hourly rate on a monthly basis. */
+  work_minutes: number;
+  overtime_taxable: boolean;
+}
+
+export const DEFAULT_ATTENDANCE_RULES: AttendanceRules = {
+  late_count: 0,
+  late_halves: 1,
+  early_count: 0,
+  early_halves: 1,
+  overtime_basis: 'off',
+  overtime_component_id: null,
+  overtime_hourly_minor: null,
+  overtime_multiplier_bp: 15000,
+  work_minutes: 480,
+  overtime_taxable: true,
+};
+
+export const OVERTIME_BASIS_LABEL: Record<OvertimeBasis, string> = {
+  off: 'No overtime pay',
+  gross: 'Gross salary',
+  component: 'One salary component',
+  hourly: 'A fixed hourly rate',
+};
+
+/** Half days docked for `count` marks at every `every` → `halves`: 7 lates at 3 → ½ day = 2 halves. */
+export function dockedHalves(count: number, every: number, halves: number): number {
+  return every > 0 && count >= every ? Math.floor(count / every) * halves : 0;
+}
+
+/**
+ * Overtime pay for `minutes`: the monthly basis ÷ days in month ÷ working hours (or a fixed hourly
+ * rate) × hours × multiplier, rounded half up — same as the API.
+ */
+export function overtimePay(
+  r: AttendanceRules,
+  monthlyBasis: number,
+  dim: number,
+  minutes: number,
+): number {
+  if (minutes <= 0 || r.overtime_basis === 'off') return 0;
+  if (r.overtime_basis === 'hourly') {
+    const rate = r.overtime_hourly_minor ?? 0;
+    return Math.floor((rate * minutes * r.overtime_multiplier_bp + 300_000) / 600_000);
+  }
+  const den = dim * r.work_minutes * 10_000;
+  if (monthlyBasis <= 0 || den <= 0) return 0;
+  return Math.floor(
+    (monthlyBasis * minutes * r.overtime_multiplier_bp + Math.floor(den / 2)) / den,
+  );
+}
+
+/** 90 → "1.5 h", 125 → "2 h 5 min". */
+export function hoursLabel(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (m === 0) return `${h} h`;
+  if (m === 30) return `${h}.5 h`;
+  if (h === 0) return `${m} min`;
+  return `${h} h ${m} min`;
+}
+
+/** "Every 3 late arrivals dock half a day." — or why nothing is docked. */
+export function dockRuleText(what: string, every: number, halves: number): string {
+  if (!every) return `${what} are not docked.`;
+  const plural =
+    every === 1 ? what.replace(/s$/, '').toLowerCase() : `${every} ${what.toLowerCase()}`;
+  return `Every ${plural} ${every === 1 ? 'docks' : 'dock'} ${halves === 1 ? 'half a day' : 'a full day'}.`;
+}
+
+/** The first problem with a rule set as a field and message, or null. */
+export function attendanceRulesProblem(
+  r: AttendanceRules,
+): { field: string; message: string } | null {
+  if (r.late_count < 0 || r.late_count > 31 || !Number.isInteger(r.late_count))
+    return { field: 'late_count', message: 'Use 0 (off) to 31.' };
+  if (r.early_count < 0 || r.early_count > 31 || !Number.isInteger(r.early_count))
+    return { field: 'early_count', message: 'Use 0 (off) to 31.' };
+  if (r.overtime_multiplier_bp < 10000 || r.overtime_multiplier_bp > 40000)
+    return { field: 'overtime_multiplier_bp', message: 'Use a multiplier from 1 to 4.' };
+  if (r.work_minutes < 60 || r.work_minutes > 960)
+    return { field: 'work_minutes', message: 'A working day is 1 to 16 hours.' };
+  if (r.overtime_basis === 'component' && !r.overtime_component_id)
+    return { field: 'overtime_component_id', message: 'Choose the component overtime is paid on.' };
+  if (r.overtime_basis === 'hourly' && !(r.overtime_hourly_minor && r.overtime_hourly_minor > 0))
+    return { field: 'overtime_hourly_minor', message: 'Enter the hourly rate.' };
+  return null;
+}

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { loginDemo, openSection } from './helpers';
+import { loginDemo, openPage, openSection } from './helpers';
 
 test('take a register and see it in the monthly register', async ({ page }) => {
   await loginDemo(page);
@@ -50,4 +50,22 @@ test('staff attendance', async ({ page }) => {
   await first.getByRole('radio', { name: 'Leave' }).click();
   await page.getByRole('button', { name: 'Save attendance' }).click();
   await expect(page.getByText('Staff attendance saved')).toBeVisible();
+});
+
+test('staff attendance: early leaving and overtime', async ({ page }) => {
+  await loginDemo(page);
+  await openPage(page, 'Attendance', 'Staff');
+  const row = page.locator('app-mark-grid li').nth(1);
+  await row.getByRole('radio', { name: 'Late' }).click();
+  await row.getByRole('checkbox', { name: /^Left early/ }).check();
+  await row.getByRole('textbox', { name: /^Overtime hours/ }).fill('20');
+  await expect(page.getByRole('button', { name: 'Save attendance' })).toBeDisabled();
+  await row.getByRole('textbox', { name: /^Overtime hours/ }).fill('1.5');
+  await page.getByRole('button', { name: 'Save attendance' }).click();
+  await expect(page.getByText('Staff attendance saved')).toBeVisible();
+  await expect(row.getByRole('textbox', { name: /^Overtime hours/ })).toHaveValue('1.5');
+  await expect(row.getByRole('checkbox', { name: /^Left early/ })).toBeChecked();
+  // Marking absent clears them.
+  await row.getByRole('radio', { name: 'Absent' }).click();
+  await expect(row.getByRole('checkbox', { name: /^Left early/ })).toHaveCount(0);
 });

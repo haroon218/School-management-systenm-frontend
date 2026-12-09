@@ -10,6 +10,8 @@ import {
 import { UiInput } from '../../../shared/ui';
 import {
   type AttendanceStatus,
+  CAME_IN,
+  overtimeMinutes,
   STATUS_META,
   type StatusMeta,
 } from '../data-access/attendance.models';
@@ -24,6 +26,10 @@ export interface GridRow {
 export interface GridMark {
   status: AttendanceStatus;
   remarks: string;
+  /** Staff extras (D106), shown when the grid has `extras`. */
+  early?: boolean;
+  /** Overtime in hours as typed. */
+  overtime?: string;
 }
 
 /** Status-cell colours (token-based) for the selected button. */
@@ -100,6 +106,39 @@ const ON: Record<AttendanceStatus, string> = {
               (keydown)="$event.stopPropagation()"
             />
           }
+          @if (extras() && m && cameIn(m.status) && !(readonly() && !m.early && !m.overtime)) {
+            <span class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+              <label class="flex items-center gap-1.5 text-xs text-fg-muted">
+                <input
+                  type="checkbox"
+                  class="size-4 accent-primary-600"
+                  [checked]="!!m.early"
+                  [disabled]="readonly()"
+                  [attr.aria-label]="'Left early: ' + row.title"
+                  (change)="setEarly.emit({ id: row.id, early: $any($event.target).checked })"
+                  (keydown)="$event.stopPropagation()"
+                />
+                Left early
+              </label>
+              <label class="flex items-center gap-1.5 text-xs text-fg-muted">
+                Overtime
+                <input
+                  uiInput
+                  inputmode="decimal"
+                  class="h-8! w-16 text-xs"
+                  placeholder="0"
+                  [class.border-danger]="overtimeMinutes(m.overtime ?? '') === null"
+                  [attr.aria-label]="'Overtime hours: ' + row.title"
+                  [attr.aria-invalid]="overtimeMinutes(m.overtime ?? '') === null"
+                  [value]="m.overtime ?? ''"
+                  [readOnly]="readonly()"
+                  (input)="setOvertime.emit({ id: row.id, hours: $any($event.target).value })"
+                  (keydown)="$event.stopPropagation()"
+                />
+                h
+              </label>
+            </span>
+          }
         </li>
       }
     </ul>
@@ -111,8 +150,16 @@ export class MarkGrid {
   readonly statuses = input.required<AttendanceStatus[]>();
   readonly readonly = input(false, { transform: booleanAttribute });
   readonly showRoll = input(false, { transform: booleanAttribute });
+  /** Staff: "Left early" and overtime hours on rows where the person came in (D106). */
+  readonly extras = input(false, { transform: booleanAttribute });
   readonly setStatus = output<{ id: string; status: AttendanceStatus }>();
   readonly setRemarks = output<{ id: string; remarks: string }>();
+  readonly setEarly = output<{ id: string; early: boolean }>();
+  readonly setOvertime = output<{ id: string; hours: string }>();
+  protected readonly overtimeMinutes = overtimeMinutes;
+  protected cameIn(s: AttendanceStatus): boolean {
+    return CAME_IN.includes(s);
+  }
 
   protected readonly meta: Record<AttendanceStatus, StatusMeta> = STATUS_META;
   protected readonly on = ON;

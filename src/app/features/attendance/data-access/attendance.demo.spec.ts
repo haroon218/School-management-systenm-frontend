@@ -130,4 +130,26 @@ describe('AttendanceDemoBackend', () => {
       'no_staff',
     );
   });
+
+  it('records early leaving and overtime on staff who came in (D106)', () => {
+    const d = new AttendanceDemoBackend(TODAY);
+    const id = d.staffDay('b-main', TODAY).employees[1].employee_id;
+    const out = d.markStaff({
+      branch_id: 'b-main',
+      date: TODAY,
+      records: [{ employee_id: id, status: 'late', early_leave: true, overtime_minutes: 90 }],
+    });
+    const row = out.employees.find((e) => e.employee_id === id)!;
+    expect([row.status, row.early_leave, row.overtime_minutes]).toEqual(['late', true, 90]);
+    expect(out.employees.find((e) => e.employee_id !== id)!.overtime_minutes).toBe(0);
+    expect(
+      code(() =>
+        d.markStaff({
+          branch_id: 'b-main',
+          date: TODAY,
+          records: [{ employee_id: id, status: 'absent', overtime_minutes: 30 }],
+        }),
+      ),
+    ).toBe('records.0.status');
+  });
 });

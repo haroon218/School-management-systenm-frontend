@@ -1,6 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { addDays, todayIso } from '../../../shared/ui/date-picker/date-utils';
 import {
+  attendanceRulesProblem,
+  DEFAULT_ATTENDANCE_RULES,
+  dockedHalves,
+  hoursLabel,
+  overtimePay,
+  type AttendanceRules,
   CATEGORY_LABEL,
   categoriesOf,
   csvRows,
@@ -54,6 +60,12 @@ const fail = (status: number, code: string, detail: string, field?: string) =>
   });
 
 /** Same names and ids as the staff demo. */
+/** The demo month's late, early and overtime marks (P2): Fatima ran late, Hamza stayed on. */
+const DEMO_MARKS: Record<string, { late: number; early: number; overtime: number }> = {
+  'emp-3': { late: 4, early: 0, overtime: 0 },
+  'emp-4': { late: 0, early: 2, overtime: 360 },
+};
+
 const STAFF: [string, string][] = [
   ['Ayesha Khan', 'Senior Teacher'],
   ['Bilal Ahmed', 'Teacher'],
@@ -149,6 +161,7 @@ export class PayrollDemoBackend {
   private adjustments: (AdjustmentRow & { run_id: string })[] = [];
   private overrides: { run_id: string; loan_id: string; amount_minor: number; note: string }[] = [];
   private slabs = new Map<number, TaxSlab[]>();
+  private rules: AttendanceRules = { ...DEFAULT_ATTENDANCE_RULES };
   private readonly fyStart = 7;
 
   constructor() {
@@ -491,12 +504,29 @@ export class PayrollDemoBackend {
         );
       if (absent)
         lines.push(this.synthetic('ABSENT', 'Absence (1 day)', dayPay(gross, absent, dim)));
+      // Late marks and early leaving dock half days by the school's rules (P2, D106).
+      const att = DEMO_MARKS[id];
+      const r = this.rules;
+      if (att) {
+        const halfPay = (h: number) => Math.floor((gross * h + dim) / (2 * dim));
+        const word = (h: number) => (h === 1 ? 'half a day' : h === 2 ? '1 day' : `${h / 2} days`);
+        const lh = dockedHalves(att.late, r.late_count, r.late_halves);
+        if (lh)
+          lines.push(
+            this.synthetic('LATE', `Late arrivals (${att.late} → ${word(lh)})`, halfPay(lh)),
+          );
+        const eh = dockedHalves(att.early, r.early_count, r.early_halves);
+        if (eh)
+          lines.push(
+            this.synthetic('EARLY', `Early leaving (${att.early} → ${word(eh)})`, halfPay(eh)),
+          );
+      }
       // Tax on annualised taxable pay, then loan recoveries, each capped at what's left (D051).
       const taxableEarn = lines
         .filter((l) => l.kind !== 'deduction' && l.is_taxable)
         .reduce((a, l) => a + l.amount_minor, 0);
       const docked = lines
-        .filter((l) => l.code === 'UNPAID' || l.code === 'ABSENT')
+        .filter((l) => ['UNPAID', 'ABSENT', 'LATE', 'EARLY'].includes(l.code))
         .reduce((a, l) => a + l.amount_minor, 0);
       // One-time earnings join before tax; taxable ones are taxed in full (D105).
       const oneTime = this.adjustments.filter((a) => a.run_id === run.id && a.employee_id === id);
@@ -514,6 +544,26 @@ export class PayrollDemoBackend {
         });
         extra += a.amount_minor;
         if (a.is_taxable) extraTaxable += a.amount_minor;
+      }
+      if (att?.overtime && r.overtime_basis !== 'off') {
+        const basis =
+          r.overtime_basis === 'gross'
+            ? gross
+            : (rev.lines.find((l) => l.component_id === r.overtime_component_id)?.amount_minor ??
+              0);
+        const ot = overtimePay(r, basis, dim, att.overtime);
+        if (ot) {
+          lines.push({
+            component_id: '00000000-0000-0000-0000-000000000000',
+            code: 'OVERTIME',
+            name: `Overtime (${hoursLabel(att.overtime)})`,
+            kind: 'earning',
+            is_taxable: r.overtime_taxable,
+            amount_minor: ot,
+          });
+          extra += ot;
+          if (r.overtime_taxable) extraTaxable += ot;
+        }
       }
       const taxable =
         (gross && taxableEarn
@@ -1095,6 +1145,36 @@ export class PayrollDemoBackend {
 
   taxSlabs(year?: number): TaxTable {
     return this.table(year ?? fiscalYearOf(todayIso(), this.fyStart));
+  }
+
+  attendanceRules(): AttendanceRules {
+    return { ...this.rules };
+  }
+
+  setAttendanceRules(rules: AttendanceRules): AttendanceRules {
+    const bad = attendanceRulesProblem(rules);
+    if (bad) throw fail(422, 'validation_failed', bad.message, bad.field);
+    const comp =
+      rules.overtime_basis === 'component'
+        ? this.components.find((c) => c.id === rules.overtime_component_id)
+        : null;
+    if (
+      rules.overtime_basis === 'component' &&
+      (!comp || comp.kind !== 'earning' || !comp.is_active)
+    )
+      throw fail(
+        422,
+        'validation_failed',
+        'Choose an active earning component.',
+        'overtime_component_id',
+      );
+    this.rules = {
+      ...rules,
+      overtime_component_id:
+        rules.overtime_basis === 'component' ? rules.overtime_component_id : null,
+      overtime_hourly_minor: rules.overtime_basis === 'hourly' ? rules.overtime_hourly_minor : null,
+    };
+    return { ...this.rules };
   }
 
   setTaxSlabs(year: number, slabs: TaxSlab[]): TaxTable {

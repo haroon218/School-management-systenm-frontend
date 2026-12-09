@@ -31,6 +31,13 @@ export const fail = (status: number, code: string, detail: string, field?: strin
     },
   });
 
+/** A staff mark in the demo (early leaving and overtime: D106). */
+interface StaffMark {
+  status: AttendanceStatus;
+  remarks: string | null;
+  early_leave: boolean;
+  overtime_minutes: number;
+}
 const YEAR = {
   id: 'y-2627',
   name: '2026–27',
@@ -150,10 +157,7 @@ export class AttendanceDemoBackend {
   readonly sections: DemoSection[] = [];
   readonly students: DemoStudent[] = [];
   private readonly sessions = new Map<string, Session>(); // `${section}|${date}`
-  private readonly staffMarks = new Map<
-    string,
-    Map<string, { status: AttendanceStatus; remarks: string | null }>
-  >(); // `${branch}|${date}`
+  private readonly staffMarks = new Map<string, Map<string, StaffMark>>(); // `${branch}|${date}`
   private readonly today: string;
 
   constructor(today = todayIso()) {
@@ -455,7 +459,10 @@ export class AttendanceDemoBackend {
       STAFF.map((_, i) => {
         const r = rand('staff', i, date);
         const status: AttendanceStatus = r < 0.9 ? 'present' : r < 0.95 ? 'late' : 'leave';
-        return [`emp-${i + 1}`, { status, remarks: null }] as const;
+        return [
+          `emp-${i + 1}`,
+          { status, remarks: null, early_leave: false, overtime_minutes: 0 },
+        ] as const;
       }),
     );
   }
@@ -473,6 +480,8 @@ export class AttendanceDemoBackend {
               designation_name,
               status: m?.status ?? null,
               remarks: m?.remarks ?? null,
+              early_leave: m?.early_leave ?? false,
+              overtime_minutes: m?.overtime_minutes ?? 0,
             };
           })
         : [];
@@ -497,7 +506,7 @@ export class AttendanceDemoBackend {
     const day = this.staffDay(req.branch_id, req.date);
     if (!day.employees.length)
       throw fail(422, 'no_staff', 'This branch has no staff on this date.');
-    const listed = new Map<string, { status: AttendanceStatus; remarks: string | null }>();
+    const listed = new Map<string, StaffMark>();
     req.records.forEach((r, i) => {
       const id = r.employee_id ?? '';
       if (!day.employees.some((e) => e.employee_id === id))
@@ -509,7 +518,27 @@ export class AttendanceDemoBackend {
         );
       if (!STAFF_STATUSES.includes(r.status))
         throw fail(422, 'validation', 'Not a staff status.', `records.${i}.status`);
-      listed.set(id, { status: r.status, remarks: r.remarks?.trim() || null });
+      const ot = r.overtime_minutes ?? 0;
+      if (!Number.isInteger(ot) || ot < 0 || ot > 960)
+        throw fail(
+          422,
+          'validation',
+          'Overtime is 0 to 16 hours.',
+          `records.${i}.overtime_minutes`,
+        );
+      if ((r.early_leave || ot) && (r.status === 'absent' || r.status === 'leave'))
+        throw fail(
+          422,
+          'validation',
+          'Early leaving and overtime need someone who came in.',
+          `records.${i}.status`,
+        );
+      listed.set(id, {
+        status: r.status,
+        remarks: r.remarks?.trim() || null,
+        early_leave: !!r.early_leave,
+        overtime_minutes: ot,
+      });
     });
     const def = req.default_status ?? 'present';
     this.staffMarks.set(
@@ -517,7 +546,15 @@ export class AttendanceDemoBackend {
       new Map(
         day.employees.map(
           (e) =>
-            [e.employee_id, listed.get(e.employee_id) ?? { status: def, remarks: null }] as const,
+            [
+              e.employee_id,
+              listed.get(e.employee_id) ?? {
+                status: def,
+                remarks: null,
+                early_leave: false,
+                overtime_minutes: 0,
+              },
+            ] as const,
         ),
       ),
     );
