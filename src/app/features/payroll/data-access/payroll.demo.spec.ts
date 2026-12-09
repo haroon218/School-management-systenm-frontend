@@ -390,4 +390,44 @@ describe('PayrollDemoBackend runs', () => {
     expect(r.status).toBe('locked');
     expect(r.outstanding_minor).toBe(0);
   });
+
+  it('shows chosen payslip extras and emails payslips, on lock too (P6)', () => {
+    const d = new PayrollDemoBackend();
+    const run = d.createRun('b-main', thisMonth);
+    const ayesha = run.payslips.find((p) => p.employee_id === 'emp-1')!;
+    let slip = d.payslip(run.id, ayesha.id);
+    expect(slip.ytd!.months).toBeGreaterThanOrEqual(1);
+    expect(slip.ytd!.net_minor).toBeGreaterThanOrEqual(slip.net_minor);
+    expect(slip.leave).toBeNull();
+    expect(slip.attendance).toBeNull();
+
+    d.setPayslipOptions({
+      email_on_lock: true,
+      show_ytd: false,
+      show_leave: true,
+      show_attendance: true,
+    });
+    slip = d.payslip(run.id, ayesha.id);
+    expect(slip.ytd).toBeNull();
+    expect(slip.leave!.find((l) => l.code === 'CL')).toMatchObject({
+      allowed: 10,
+      used: 2,
+      remaining: 8,
+    });
+    expect(slip.attendance!.marked).toBeGreaterThan(20);
+
+    expect(codeOf(() => d.emailPayslips(run.id))).toBe('email_not_ready');
+    d.transition(run.id, 'approve');
+    d.pay(run.id, `${thisMonth}-28`);
+    const one = d.emailPayslips(run.id, [ayesha.id]);
+    expect(one).toEqual({ sent: 1, held: 0, no_email: [] });
+    expect(d.getRun(run.id).emailed_count).toBe(1);
+    expect(codeOf(() => d.emailPayslips(run.id, ['nope']))).toBe('not_found');
+
+    const locked = d.transition(run.id, 'lock'); // emails everyone with an address
+    expect(locked.emailed_count).toBe(run.employees - 2);
+    expect(d.payslip(run.id, ayesha.id).email_count).toBe(2);
+    const again = d.emailPayslips(run.id);
+    expect(again.no_email.map((n) => n.employee_name)).toEqual(['Kashif Iqbal', 'Rashid Mehmood']);
+  });
 });

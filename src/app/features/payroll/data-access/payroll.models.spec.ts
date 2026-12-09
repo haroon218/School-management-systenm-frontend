@@ -29,6 +29,8 @@ import {
   type SalaryComponent,
   type SalaryStructure,
   slipPayState,
+  attendanceText,
+  emailResultText,
   slipPaymentProblem,
   type PayslipRow,
 } from './payroll.models';
@@ -339,5 +341,43 @@ describe('holds and part-payments (P5)', () => {
     expect(slipPaymentProblem(row({ paid_minor: 40000 }), 'paid', 70000)).toMatch(/more than/);
     expect(slipPaymentProblem(row({ paid_minor: 40000 }), 'paid', 60000)).toBeNull();
     expect(slipPaymentProblem(row(), 'approved', 0)).toMatch(/above zero/);
+  });
+});
+
+describe('payslips out (P6)', () => {
+  it('summarises attendance like the API email', () => {
+    const none = {
+      marked: 0,
+      present: 0,
+      late: 0,
+      half_day: 0,
+      absent: 0,
+      on_leave: 0,
+      left_early: 0,
+      overtime_minutes: 0,
+    };
+    expect(attendanceText(none)).toBe('No attendance marked');
+    expect(
+      attendanceText({
+        ...none,
+        marked: 24,
+        present: 20,
+        late: 2,
+        absent: 1,
+        on_leave: 1,
+        overtime_minutes: 95,
+      }),
+    ).toBe('20 present · 2 late · 1 absent · 1 on leave · 1h 35m overtime');
+  });
+
+  it('words an email result', () => {
+    expect(emailResultText({ sent: 1, held: 0, no_email: [] })).toBe('1 payslip emailed');
+    expect(
+      emailResultText({
+        sent: 9,
+        held: 1,
+        no_email: [{ payslip_id: 'x', employee_name: 'A', employee_code: 'E' }],
+      }),
+    ).toBe('9 payslips emailed · 1 without an email address · 1 held');
   });
 });

@@ -506,3 +506,70 @@ test('holds and part-payments: held pay is skipped, then settled before locking'
   await page.getByRole('button', { name: 'Lock' }).click();
   await expect(page.getByTestId('run-status')).toHaveText('Locked');
 });
+
+test('payslips out: options, extras on the payslip, emailing a run and on lock', async ({
+  page,
+}) => {
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  await loginDemo(page);
+  await openSection(page, 'Payroll');
+  await page.getByRole('link', { name: 'Payslip options' }).click();
+  await expect(page.getByRole('heading', { name: 'Payslip options', level: 1 })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Year to date' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await expect(page.getByRole('button', { name: 'Save options' })).toBeDisabled();
+  await page.getByRole('switch', { name: 'Leave balance' }).click();
+  await page.getByRole('switch', { name: 'Attendance' }).click();
+  await page.getByRole('switch', { name: 'Email payslips when a run is locked' }).click();
+  await page.getByRole('button', { name: 'Save options' }).click();
+  await expect(page.getByText('Payslip options saved')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Runs' }).click();
+  await page.getByRole('button', { name: 'New run' }).click();
+  const drawer = page.getByRole('dialog');
+  await drawer.getByRole('combobox', { name: 'Month' }).selectOption(thisMonth);
+  await drawer.getByRole('button', { name: 'Create and compute' }).click();
+  await expect(page.getByTestId('run-status')).toHaveText('Computed');
+  await expect(page.getByRole('button', { name: 'Email payslips' })).toHaveCount(0);
+
+  // The payslip shows the chosen extras.
+  await page.getByRole('row', { name: /Usman Tariq/ }).click();
+  let slip = page.getByRole('dialog');
+  await expect(slip.getByRole('region', { name: 'Year to date' })).toContainText('tax year');
+  await expect(slip.getByRole('region', { name: 'Leave balance' })).toContainText('Casual leave');
+  await expect(slip.getByTestId('slip-attendance')).toContainText('on leave');
+  await slip.getByRole('button', { name: 'Close', exact: true }).last().click();
+
+  await page.getByRole('button', { name: 'Approve' }).click();
+  await page.getByRole('button', { name: 'Mark paid' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Mark paid' }).click();
+  await expect(page.getByTestId('run-status')).toHaveText('Paid');
+
+  // Email one payslip from its drawer.
+  await page.getByRole('row', { name: /Ayesha Khan/ }).click();
+  slip = page.getByRole('dialog');
+  await slip.getByRole('button', { name: 'Email', exact: true }).click();
+  await expect(page.getByText('Payslip emailed')).toBeVisible();
+  await expect(slip.getByTestId('slip-emailed')).toContainText('Emailed once');
+  await slip.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await expect(page.getByTestId('run-emailed')).toHaveText('1 of 12 payslips emailed');
+
+  // Email the whole run: two staff have no address.
+  await page.getByRole('button', { name: 'Email payslips' }).click();
+  const confirm = page.getByRole('dialog');
+  await expect(confirm).toContainText('1 were emailed before');
+  await confirm.getByRole('button', { name: 'Email payslips' }).click();
+  await expect(page.getByText('10 payslips emailed · 2 without an email address')).toBeVisible();
+  await expect(page.getByText('No email address for Kashif Iqbal, Rashid Mehmood.')).toBeVisible();
+  await expect(page.getByTestId('run-emailed')).toHaveText('10 of 12 payslips emailed');
+
+  await page.getByRole('button', { name: 'Lock' }).click();
+  await expect(page.getByTestId('run-status')).toHaveText('Locked');
+  await page.getByRole('row', { name: /Ayesha Khan/ }).click();
+  await expect(page.getByRole('dialog').getByTestId('slip-emailed')).toContainText(
+    'Emailed 3 times',
+  );
+});

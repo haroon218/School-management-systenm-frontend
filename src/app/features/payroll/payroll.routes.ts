@@ -73,6 +73,13 @@ const routes: Routes = [
     loadComponent: () => import('./pages/attendance-rules.page').then((m) => m.AttendanceRulesPage),
   },
   {
+    path: 'payslip-options',
+    title: 'Payslip options',
+    canMatch: [permissionGuard],
+    data: { permissions: ANY_PAYROLL },
+    loadComponent: () => import('./pages/payslip-options.page').then((m) => m.PayslipOptionsPage),
+  },
+  {
     path: 'increments',
     title: 'Increments',
     canMatch: [permissionGuard],

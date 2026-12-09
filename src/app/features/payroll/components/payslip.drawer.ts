@@ -30,6 +30,8 @@ import {
   type Payslip,
   type RunStatus,
   type SlipPaymentInput,
+  attendanceText,
+  type EmailResult,
 } from '../data-access/payroll.models';
 
 /** Hold, pay-mode and part-payment actions on a run's payslip (D109); only for payroll managers. */
@@ -39,6 +41,8 @@ export interface PayslipPayActions {
   release: () => Observable<Payslip>;
   setMode: (mode: PayMode) => Observable<Payslip>;
   pay: (input: SlipPaymentInput) => Observable<Payslip>;
+  /** Emails this payslip (D110); paid or locked runs. */
+  email?: () => Observable<EmailResult>;
   /** Called after any change so the run can refresh its totals. */
   changed: () => void;
 }
@@ -226,6 +230,77 @@ const SLIP_ERRORS: Record<string, string> = {
             </p>
           </section>
         }
+        @if (s.ytd; as y) {
+          <section aria-label="Year to date" class="mt-4 rounded-md border border-border">
+            <h3 class="border-b border-border px-3 py-2 text-sm font-medium text-fg">
+              Year to date
+              <span class="font-normal text-fg-muted"
+                >· tax year {{ y.fiscal_year }}, {{ y.months }}
+                {{ y.months === 1 ? 'month' : 'months' }}</span
+              >
+            </h3>
+            <dl class="grid grid-cols-2 gap-3 px-3 py-2 text-sm sm:grid-cols-4">
+              <div>
+                <dt class="text-xs text-fg-muted">Gross</dt>
+                <dd class="tabular-nums text-fg">{{ y.gross_minor | money }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-fg-muted">Income tax</dt>
+                <dd class="tabular-nums text-fg">{{ y.tax_minor | money }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-fg-muted">Deductions</dt>
+                <dd class="tabular-nums text-fg">{{ y.deductions_minor | money }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-fg-muted">Net</dt>
+                <dd class="font-medium tabular-nums text-fg" data-testid="ytd-net">
+                  {{ y.net_minor | money }}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        }
+        @if (s.leave?.length) {
+          <section aria-label="Leave balance" class="mt-4 rounded-md border border-border">
+            <h3 class="border-b border-border px-3 py-2 text-sm font-medium text-fg">
+              Leave balance
+            </h3>
+            <table class="w-full text-sm">
+              <thead class="text-xs text-fg-muted">
+                <tr>
+                  <th class="px-3 py-1.5 text-left font-medium">Type</th>
+                  <th class="px-3 py-1.5 text-right font-medium">Allowed</th>
+                  <th class="px-3 py-1.5 text-right font-medium">Used</th>
+                  <th class="px-3 py-1.5 text-right font-medium">Left</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                @for (l of s.leave; track l.code) {
+                  <tr>
+                    <td class="px-3 py-1.5 text-fg">{{ l.name }}</td>
+                    <td class="px-3 py-1.5 text-right tabular-nums">{{ l.allowed }}</td>
+                    <td class="px-3 py-1.5 text-right tabular-nums">{{ l.used }}</td>
+                    <td class="px-3 py-1.5 text-right font-medium tabular-nums">
+                      {{ l.remaining }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <p class="border-t border-border px-3 py-2 text-xs text-fg-muted">
+              This year's balance as it stands today.
+            </p>
+          </section>
+        }
+        @if (s.attendance; as a) {
+          <p
+            class="mt-4 rounded-md border border-border px-3 py-2 text-sm text-fg"
+            data-testid="slip-attendance"
+          >
+            <span class="font-medium">Attendance this month:</span> {{ attText(a) }}
+          </p>
+        }
         <section aria-label="Payment" class="mt-4 rounded-md border border-border">
           <div
             class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2"
@@ -405,9 +480,29 @@ const SLIP_ERRORS: Record<string, string> = {
             <ui-icon name="circle-check" [size]="14" /> Paid on {{ date(s.paid_on) }}
           </p>
         }
+        @if (s.email_count) {
+          <p class="mt-1 flex items-center gap-1 text-xs text-fg-muted" data-testid="slip-emailed">
+            <ui-icon name="mail" [size]="14" /> Emailed
+            {{ s.email_count === 1 ? 'once' : s.email_count + ' times'
+            }}{{ s.emailed_at ? ', last on ' + date(s.emailed_at.slice(0, 10)) : '' }}
+          </p>
+        }
       }
       <div drawer-footer>
         <button uiButton variant="ghost" type="button" (click)="ref.close()">Close</button>
+        @if (canEmail()) {
+          <button
+            uiButton
+            variant="outline"
+            icon="mail"
+            type="button"
+            [disabled]="!slip() || slip()!.held"
+            [loading]="emailing()"
+            (click)="email()"
+          >
+            Email
+          </button>
+        }
         <button
           uiButton
           variant="outline"
@@ -442,6 +537,37 @@ export class PayslipDrawer {
   protected readonly deductions = computed(() =>
     (this.slip()?.lines ?? []).filter((l) => l.kind === 'deduction'),
   );
+
+  // ── Payslips out (D110) ──
+  protected readonly attText = attendanceText;
+  protected readonly emailing = signal(false);
+  protected readonly canEmail = computed(() => {
+    const a = this.data.actions;
+    return !!a?.email && (a.runStatus === 'paid' || a.runStatus === 'locked');
+  });
+
+  protected async email(): Promise<void> {
+    const a = this.data.actions;
+    if (!a?.email || this.emailing()) return;
+    this.emailing.set(true);
+    try {
+      const res = await firstValueFrom(a.email());
+      if (res.sent) {
+        this.toast.success('Payslip emailed');
+        this.show(await firstValueFrom(this.data.load()));
+        a.changed();
+      } else if (res.no_email.length) {
+        this.toast.warning('No email address', 'Add an email to the staff record first.');
+      } else {
+        this.toast.warning('Not emailed', 'Release the payslip first.');
+      }
+    } catch (e) {
+      const p = toProblem(e);
+      this.toast.error('Couldn’t email the payslip', SLIP_ERRORS[p.code] ?? p.detail);
+    } finally {
+      this.emailing.set(false);
+    }
+  }
 
   // ── Payment (D109) ──
   protected readonly payState = SLIP_PAY_STATE;

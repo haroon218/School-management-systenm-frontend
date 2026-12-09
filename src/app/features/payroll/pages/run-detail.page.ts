@@ -47,6 +47,7 @@ import {
   RUN_STATUS,
   SLIP_PAY_STATE,
   slipPayState,
+  emailResultText,
   type RunStatus,
   type PayrollRun,
   type PayslipRow,
@@ -113,6 +114,18 @@ import {
             (click)="bankFile()"
           >
             Bank file
+          </button>
+        }
+        @if (r.status === 'paid' || r.status === 'locked') {
+          <button
+            *hasPermission="manage"
+            uiButton
+            variant="outline"
+            icon="mail"
+            [loading]="busy() === 'email'"
+            (click)="emailAll()"
+          >
+            Email payslips
           </button>
         }
         @switch (r.status) {
@@ -201,6 +214,11 @@ import {
         }
         @if (r.paid_on) {
           <span>Paid {{ date(r.paid_on) }}{{ r.payment_ref ? ' · ' + r.payment_ref : '' }}</span>
+        }
+        @if (r.emailed_count) {
+          <span data-testid="run-emailed"
+            >{{ r.emailed_count }} of {{ r.employees }} payslips emailed</span
+          >
         }
         @if (r.status === 'computed' || r.status === 'draft') {
           <button
@@ -453,6 +471,34 @@ export class RunDetailPage {
       .closed.subscribe((ok) => ok && this.toast.success('Run marked paid'));
   }
 
+  protected async emailAll(): Promise<void> {
+    const r = this.run();
+    if (!r) return;
+    const again = r.emailed_count
+      ? ` ${r.emailed_count} were emailed before and will get it again.`
+      : '';
+    const ok = await this.dialogs.confirm({
+      title: 'Email payslips?',
+      message: `Each staff member on the ${periodLabel(r.period)} run gets their payslip in full by email. Held payslips are skipped.${again}`,
+      confirmText: 'Email payslips',
+    });
+    if (!ok) return;
+    this.busy.set('email');
+    try {
+      const res = await firstValueFrom(this.api.emailPayslips(r.id));
+      const missing = res.no_email.map((n) => n.employee_name).join(', ');
+      if (res.no_email.length)
+        this.toast.warning(emailResultText(res), `No email address for ${missing}.`);
+      else this.toast.success(emailResultText(res));
+      await this.refresh();
+    } catch (e) {
+      const p = toProblem(e);
+      this.toast.error('Couldn’t email payslips', RUN_ERRORS[p.code] ?? p.detail);
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
   protected async remove(): Promise<void> {
     const r = this.run();
     if (!r) return;
@@ -484,6 +530,7 @@ export class RunDetailPage {
             release: () => this.api.releasePayslip(runId, row.id),
             setMode: (mode) => this.api.setPayMode(runId, row.id, mode),
             pay: (input) => this.api.paySlip(runId, row.id, input),
+            email: () => this.api.emailPayslips(runId, [row.id]),
             changed: () => void this.refresh(),
           }
         : undefined;

@@ -297,6 +297,8 @@ export interface PayslipRow {
   hold_reason?: string | null;
   paid_minor?: number;
   outstanding_minor?: number;
+  /** When the payslip was last emailed (D110). */
+  emailed_at?: string | null;
 }
 
 export interface PayrollRun extends PayrollRunSummary {
@@ -313,6 +315,8 @@ export interface PayrollRun extends PayrollRunSummary {
   held_count?: number;
   paid_minor?: number;
   outstanding_minor?: number;
+  /** Payslips emailed at least once (D110). */
+  emailed_count?: number;
   payslips: PayslipRow[];
 }
 
@@ -334,6 +338,92 @@ export interface Payslip extends PayslipRow {
   arrears?: ArrearMonth[];
   /** Payments made against this payslip (D109). */
   payments?: SlipPayment[];
+  /** What the school chose to show (D110); null when not shown. */
+  ytd?: SlipYTD | null;
+  leave?: SlipLeave[] | null;
+  attendance?: SlipAttendance | null;
+  email_count?: number;
+}
+
+// ── Payslips out (P6, API D110) ──
+
+export interface PayslipOptions {
+  email_on_lock: boolean;
+  show_ytd: boolean;
+  show_leave: boolean;
+  show_attendance: boolean;
+}
+
+export const DEFAULT_PAYSLIP_OPTIONS: PayslipOptions = {
+  email_on_lock: false,
+  show_ytd: true,
+  show_leave: false,
+  show_attendance: false,
+};
+
+/** Tax year to date: approved, paid or locked months plus this payslip. */
+export interface SlipYTD {
+  fiscal_year: string;
+  from_period: string;
+  months: number;
+  gross_minor: number;
+  tax_minor: number;
+  deductions_minor: number;
+  net_minor: number;
+  employer_minor: number;
+}
+
+/** A leave type's balance for the payslip's calendar year, as it stands now. */
+export interface SlipLeave {
+  name: string;
+  code: string;
+  is_paid: boolean;
+  allowed: number;
+  used: number;
+  remaining: number;
+}
+
+export interface SlipAttendance {
+  marked: number;
+  present: number;
+  late: number;
+  half_day: number;
+  absent: number;
+  on_leave: number;
+  left_early: number;
+  overtime_minutes: number;
+}
+
+export interface EmailResult {
+  sent: number;
+  held: number;
+  no_email: { payslip_id: string; employee_name: string; employee_code: string }[];
+}
+
+/** "20 present · 2 late · 1 absent · 1h 35m overtime" — same wording as the API's email. */
+export function attendanceText(a: SlipAttendance): string {
+  if (!a.marked) return 'No attendance marked';
+  const parts: string[] = [];
+  const add = (n: number, label: string) => n > 0 && parts.push(`${n} ${label}`);
+  add(a.present, 'present');
+  add(a.late, 'late');
+  add(a.half_day, 'half day');
+  add(a.absent, 'absent');
+  add(a.on_leave, 'on leave');
+  add(a.left_early, 'left early');
+  if (a.overtime_minutes > 0)
+    parts.push(
+      `${Math.floor(a.overtime_minutes / 60)}h ${String(a.overtime_minutes % 60).padStart(2, '0')}m overtime`,
+    );
+  return parts.join(' · ');
+}
+
+/** Toast text for an email request: "9 payslips emailed · 2 without an email address". */
+export function emailResultText(r: EmailResult): string {
+  const parts = [`${r.sent} ${r.sent === 1 ? 'payslip' : 'payslips'} emailed`];
+  if (r.no_email.length) parts.push(`${r.no_email.length} without an email address`);
+  if (r.held) parts.push(`${r.held} held`);
+  return parts.join(' · ');
 }
 
 export interface SlipPayment {

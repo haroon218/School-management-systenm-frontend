@@ -65,6 +65,9 @@ import {
   type SalaryStructure,
   type SalaryStructureInput,
   type SlipPaymentInput,
+  type PayslipOptions,
+  type EmailResult,
+  DEFAULT_PAYSLIP_OPTIONS,
   type PayMode,
 } from './payroll.models';
 
@@ -86,6 +89,20 @@ const fail = (status: number, code: string, detail: string, field?: string) =>
 const DEMO_MARKS: Record<string, { late: number; early: number; overtime: number }> = {
   'emp-3': { late: 4, early: 0, overtime: 0 },
   'emp-4': { late: 0, early: 2, overtime: 360 },
+};
+
+/** Demo staff with no email address on file (P6): they show up as "no email" when payslips are emailed. */
+const NO_EMAIL = new Set(['emp-10', 'emp-12']);
+/** Demo leave allowances this year and what some staff used (P6 payslip leave balance). */
+const DEMO_LEAVE: { name: string; code: string; allowed: number }[] = [
+  { name: 'Casual leave', code: 'CL', allowed: 10 },
+  { name: 'Sick leave', code: 'SL', allowed: 8 },
+  { name: 'Annual leave', code: 'AL', allowed: 14 },
+];
+const DEMO_LEAVE_USED: Record<string, Record<string, number>> = {
+  'emp-1': { CL: 2, SL: 1 },
+  'emp-6': { CL: 4.5 },
+  'emp-9': { AL: 5 },
 };
 
 const STAFF: [string, string][] = [
@@ -192,6 +209,7 @@ export class PayrollDemoBackend {
     member_number: string | null;
   }[] = [];
   private readonly fyStart = 7;
+  private slipOpts: PayslipOptions = { ...DEFAULT_PAYSLIP_OPTIONS };
 
   constructor() {
     // A salaried tax table for this tax year and the last one.
@@ -774,10 +792,129 @@ export class PayrollDemoBackend {
       row.paid_minor = sl.paid_minor ?? 0;
       row.outstanding_minor = row.net_minor - row.paid_minor;
       sl.outstanding_minor = row.outstanding_minor;
+      row.emailed_at = sl.emailed_at ?? null;
     }
+    run.emailed_count = run.payslips.filter((p) => p.emailed_at).length;
     run.held_count = run.payslips.filter((p) => p.held).length;
     run.paid_minor = run.payslips.reduce((a, p) => a + (p.paid_minor ?? 0), 0);
     run.outstanding_minor = run.net_minor - run.paid_minor;
+  }
+
+  // ── Payslips out (P6, API D110) ──
+
+  payslipOptions(): PayslipOptions {
+    return { ...this.slipOpts };
+  }
+
+  setPayslipOptions(o: PayslipOptions): PayslipOptions {
+    this.slipOpts = { ...o };
+    return { ...this.slipOpts };
+  }
+
+  emailPayslips(runId: string, ids?: string[]): EmailResult {
+    const run = this.findRun(runId);
+    if (run.status !== 'paid' && run.status !== 'locked')
+      throw fail(409, 'email_not_ready', 'Payslips can be emailed once the run is paid or locked.');
+    if (ids?.some((id) => !run.payslips.some((p) => p.id === id)))
+      throw fail(404, 'not_found', 'Payslip not found.');
+    return this.sendEmails(run, ids);
+  }
+
+  private sendEmails(run: PayrollRun, ids?: string[]): EmailResult {
+    const out: EmailResult = { sent: 0, held: 0, no_email: [] };
+    const now = new Date().toISOString();
+    for (const row of run.payslips) {
+      if (ids && !ids.includes(row.id)) continue;
+      const sl = this.slips.get(row.id)!;
+      if (sl.held) {
+        out.held++;
+      } else if (NO_EMAIL.has(sl.employee_id)) {
+        out.no_email.push({
+          payslip_id: sl.id,
+          employee_name: sl.employee_name,
+          employee_code: sl.employee_code,
+        });
+      } else {
+        sl.emailed_at = now;
+        sl.email_count = (sl.email_count ?? 0) + 1;
+        out.sent++;
+      }
+    }
+    this.totals(run);
+    return out;
+  }
+
+  /** A copy of the payslip with what the school chose to show. */
+  private withExtras(sl: Payslip): Payslip {
+    const o = this.slipOpts;
+    const out: Payslip = {
+      ...sl,
+      email_count: sl.email_count ?? 0,
+      ytd: null,
+      leave: null,
+      attendance: null,
+    };
+    if (o.show_ytd) {
+      const fy = fiscalYearOf(`${sl.period}-01`, this.fyStart);
+      const from = `${fy}-${String(this.fyStart).padStart(2, '0')}`;
+      const months = [...this.slips.values()].filter(
+        (x) =>
+          x.employee_id === sl.employee_id &&
+          x.period >= from &&
+          x.period <= sl.period &&
+          (x.id === sl.id ||
+            (x.period < sl.period && ['approved', 'paid', 'locked'].includes(x.run_status))),
+      );
+      const sum = (f: (x: Payslip) => number) => months.reduce((a, x) => a + f(x), 0);
+      out.ytd = {
+        fiscal_year: `${fy}–${String((fy + 1) % 100).padStart(2, '0')}`,
+        from_period: from,
+        months: months.length,
+        gross_minor: sum((x) => x.gross_minor),
+        tax_minor: sum((x) =>
+          x.lines
+            .filter((l) => l.kind === 'deduction' && l.code === 'TAX')
+            .reduce((a, l) => a + l.amount_minor, 0),
+        ),
+        deductions_minor: sum((x) => x.deductions_minor),
+        net_minor: sum((x) => x.net_minor),
+        employer_minor: sum((x) => x.employer_minor ?? 0),
+      };
+    }
+    if (o.show_leave) {
+      const used = DEMO_LEAVE_USED[sl.employee_id] ?? {};
+      out.leave = DEMO_LEAVE.map((t) => ({
+        name: t.name,
+        code: t.code,
+        is_paid: true,
+        allowed: t.allowed,
+        used: used[t.code] ?? 0,
+        remaining: Math.max(t.allowed - (used[t.code] ?? 0), 0),
+      }));
+    }
+    if (o.show_attendance) {
+      const [y, m] = sl.period.split('-').map(Number);
+      let working = 0;
+      for (let d = 1; d <= sl.days_in_month; d++) {
+        const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+        if (wd !== 0) working++; // the demo school works Monday to Saturday
+      }
+      const marks = DEMO_MARKS[sl.employee_id];
+      const late = marks?.late ?? 0;
+      const absent = Math.floor(sl.absent_days);
+      const onLeave = Math.floor(sl.unpaid_leave_days);
+      out.attendance = {
+        marked: working,
+        present: working - late - absent - onLeave,
+        late,
+        half_day: 0,
+        absent,
+        on_leave: onLeave,
+        left_early: marks?.early ?? 0,
+        overtime_minutes: marks?.overtime ?? 0,
+      };
+    }
+    return out;
   }
 
   // ── Holds and part-payments (P5, API D109) ──
@@ -823,7 +960,7 @@ export class PayrollDemoBackend {
     sl.held = hold;
     sl.hold_reason = hold ? reason?.trim() || null : null;
     this.totals(run);
-    return sl;
+    return this.withExtras(sl);
   }
 
   setPayMode(runId: string, id: string, mode: PayMode): Payslip {
@@ -836,7 +973,7 @@ export class PayrollDemoBackend {
     sl.bank_name = mode === 'bank' ? acct.bank_name : null;
     sl.account_number = mode === 'bank' ? acct.account_number : null;
     this.totals(run);
-    return sl;
+    return this.withExtras(sl);
   }
 
   paySlip(runId: string, id: string, input: SlipPaymentInput): Payslip {
@@ -852,7 +989,7 @@ export class PayrollDemoBackend {
     this.addPayment(sl, amount, input.paid_on, input.mode ?? sl.pay_mode, input.reference);
     sl.paid_on = input.paid_on;
     this.totals(run);
-    return sl;
+    return this.withExtras(sl);
   }
 
   // ── Arrears and increments (P4, API D108) ──
@@ -1523,7 +1660,10 @@ export class PayrollDemoBackend {
       run.approved_at = null;
       run.approved_by_name = '';
     }
-    if (action === 'lock') run.locked_at = new Date().toISOString();
+    if (action === 'lock') {
+      run.locked_at = new Date().toISOString();
+      if (this.slipOpts.email_on_lock) this.sendEmails(run);
+    }
     for (const p of run.payslips) this.slips.get(p.id)!.run_status = run.status;
     return run;
   }
@@ -1558,7 +1698,7 @@ export class PayrollDemoBackend {
   payslip(runId: string, id: string): Payslip {
     const sl = this.slips.get(id);
     if (!sl || sl.payroll_run_id !== runId) throw fail(404, 'not_found', 'Payslip not found.');
-    return sl;
+    return this.withExtras(sl);
   }
 
   bankCsv(id: string): string {
@@ -1613,7 +1753,7 @@ export class PayrollDemoBackend {
       !['approved', 'paid', 'locked'].includes(sl.run_status)
     )
       throw fail(404, 'not_found', 'Payslip not found.');
-    return sl;
+    return this.withExtras(sl);
   }
 
   account(employeeId: string): PayAccount {

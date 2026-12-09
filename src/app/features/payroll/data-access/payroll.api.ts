@@ -29,6 +29,8 @@ import type {
   Payslip,
   PayMode,
   SlipPaymentInput,
+  PayslipOptions,
+  EmailResult,
   PayrollRun,
   PayrollRunSummary,
   RunAction,
@@ -197,6 +199,30 @@ export class PayrollApi {
 
   myPayslip(id: string): Observable<Payslip> {
     return this.demo((d) => d.myPayslip(id)) ?? this.req('GET', `/my/payslips/${id}`);
+  }
+
+  // ── Payslips out (P6, API D110) ──
+
+  payslipOptions(): Observable<PayslipOptions> {
+    return this.demo((d) => d.payslipOptions()) ?? this.req('GET', '/payroll/payslip-options');
+  }
+
+  setPayslipOptions(o: PayslipOptions): Observable<PayslipOptions> {
+    return (
+      this.demo((d) => d.setPayslipOptions(o)) ?? this.req('PUT', '/payroll/payslip-options', o)
+    );
+  }
+
+  /** Emails a paid or locked run's payslips — all, or the ones given. */
+  emailPayslips(runId: string, payslipIds?: string[]): Observable<EmailResult> {
+    return (
+      this.demo((d) => d.emailPayslips(runId, payslipIds)) ??
+      this.req(
+        'POST',
+        `/payroll/runs/${runId}/email`,
+        payslipIds ? { payslip_ids: payslipIds } : {},
+      )
+    );
   }
 
   // ── Holds and part-payments (P5, API D109) ──
